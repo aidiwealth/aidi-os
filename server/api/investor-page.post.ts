@@ -2,7 +2,7 @@
 import { z } from 'zod'
 const url = z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Links must start with http:// or https://')
 const Body = z.object({ slug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,40}$/), published: z.boolean(), headline: z.string().trim().max(200).default(''), about: z.string().trim().max(60000).default(''),
-  website: url.default(''), deck_url: url.default(''), contact_email: z.string().trim().max(254).default(''), metrics: z.array(z.string().max(70)).max(8), show_sectors: z.boolean().optional(), period_type: z.enum(['month', 'quarter', 'year']), logo_id: z.string().uuid().nullable().optional(), cover_id: z.string().uuid().nullable().optional(), board_id: z.string().uuid().nullable().optional(), deck_id: z.string().uuid().nullable().optional(), forecast_id: z.union([z.string().uuid(), z.literal('group')]).nullable().optional(), captable_id: z.string().uuid().nullable().optional(), captable_detail: z.enum(['summary', 'holders']).optional(), room: z.boolean().optional(), email_gate: z.boolean().optional(), cash_with_securities: z.boolean().optional() })
+  website: url.default(''), deck_url: url.default(''), contact_email: z.string().trim().max(254).default(''), metrics: z.array(z.string().max(70)).max(8), show_sectors: z.boolean().optional(), period_type: z.enum(['month', 'quarter', 'year']), logo_id: z.string().uuid().nullable().optional(), cover_id: z.string().uuid().nullable().optional(), board_id: z.string().uuid().nullable().optional(), deck_id: z.string().uuid().nullable().optional(), forecast_id: z.union([z.string().uuid(), z.literal('group')]).nullable().optional(), captable_id: z.string().uuid().nullable().optional(), captable_detail: z.enum(['summary', 'holders']).optional(), room: z.boolean().optional(), room_id: z.string().uuid().optional(), email_gate: z.boolean().optional(), cash_with_securities: z.boolean().optional() })
 export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'gp', 'admin')
   const b = Body.safeParse(await readBody(event))
@@ -21,11 +21,14 @@ export default defineEventHandler(async (event) => {
     if (d.room && !(await enabledModules()).has('fundraising')) throw apiError('upgrade', 'The data room comes with the Startup plan.', 402)
     const cur = (await db().query<{ room_link_id: string | null }>('SELECT room_link_id FROM financials.public_pages LIMIT 1')).rows[0]?.room_link_id
     if (d.room) {
-      if (cur && (await db().query('SELECT 1 FROM fundraise.links WHERE id = $1', [cur])).rowCount) await db().query('UPDATE fundraise.links SET revoked = false, expires_at = NULL WHERE id = $1', [cur])
+      // The button opens one data room only: the one chosen, else the current one, else the first.
+      const old = cur ? (await db().query<{ room_id: string }>('SELECT room_id FROM fundraise.links WHERE id = $1', [cur])).rows[0] : undefined
+      const rid = await roomId(d.room_id ?? old?.room_id)
+      if (cur && old) await db().query('UPDATE fundraise.links SET revoked = false, expires_at = NULL, room_id = $2, file_ids = \'{}\' WHERE id = $1', [cur, rid])
       else {
         let slug = 'data-room', n = 1
         while ((await db().query('SELECT 1 FROM fundraise.links WHERE slug = $1', [slug])).rowCount) slug = 'data-room-' + (++n)
-        const lid = (await one<{ id: string }>("INSERT INTO fundraise.links (name, file_ids, token_hash, require_email, allow_download, expires_at, created_by, slug) VALUES ('Investor page', '{}', $1, true, false, NULL, $2, $3) RETURNING id", [sha256(randomToken()), user.userId, slug])).id
+        const lid = (await one<{ id: string }>("INSERT INTO fundraise.links (name, file_ids, token_hash, require_email, allow_download, expires_at, created_by, slug, room_id) VALUES ('Investor page', '{}', $1, true, false, NULL, $2, $3, $4) RETURNING id", [sha256(randomToken()), user.userId, slug, rid])).id
         await db().query('UPDATE financials.public_pages SET room_link_id = $1', [lid])
       }
     } else if (cur) await db().query('UPDATE fundraise.links SET revoked = true WHERE id = $1', [cur])

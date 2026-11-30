@@ -7,10 +7,11 @@ export default defineEventHandler(async (event) => {
   // Each part on its own, all at once rather than one after another.
   const [room, cash_sec, visitors, ents, metrics, me, invites] = await Promise.all([
     (async () => { const on = await enabledModules(); if (!on.has('fundraising')) return { available: false }
-      const files = Number((await db().query<{ n: string }>('SELECT count(*) AS n FROM fundraise.files')).rows[0]?.n ?? 0)
       const lid = (r.rows[0] as { room_link_id?: string | null } | undefined)?.room_link_id
-      const l = lid ? (await db().query<{ views: number; revoked: boolean }>('SELECT views, revoked FROM fundraise.links WHERE id = $1', [lid])).rows[0] : undefined
-      return { available: true, files, on: !!l && !l.revoked, views: l?.views ?? 0 } })(),
+      const l = lid ? (await db().query<{ views: number; revoked: boolean; room_id: string }>('SELECT views, revoked, room_id FROM fundraise.links WHERE id = $1', [lid])).rows[0] : undefined
+      const rooms = (await db().query<{ id: string; name: string; files: number }>('SELECT r.id, r.name, (SELECT count(*)::int FROM fundraise.files f WHERE f.room_id = r.id) AS files FROM fundraise.rooms r ORDER BY r.created_at')).rows
+      const room_id = l?.room_id ?? rooms[0]?.id ?? null
+      return { available: true, rooms, room_id, files: rooms.find((x) => x.id === room_id)?.files ?? 0, on: !!l && !l.revoked, views: l?.views ?? 0 } })(),
     (async () => ({ has: !!(await db().query("SELECT 1 FROM financials.statements WHERE coalesce((lines->>'investments')::numeric, 0) <> 0 LIMIT 1").catch(() => ({ rowCount: 0 }))).rowCount, on: await investorCashPolicy() }))(),
     (async () => { const v = await db().query<{ email: string; name: string | null; created_at: string; last_viewed_at: string; views: number }>('SELECT email, name, created_at, last_viewed_at, views FROM financials.page_access ORDER BY last_viewed_at DESC LIMIT 50').catch(() => ({ rows: [] })); const n = (await db().query<{ n: number }>('SELECT count(*)::int AS n FROM financials.page_access').catch(() => ({ rows: [{ n: 0 }] }))).rows[0]?.n ?? 0; return { total: n, recent: v.rows } })(),
     custEntities().catch(() => []),

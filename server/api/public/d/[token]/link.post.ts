@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   const email = (d.email || signed?.email || '').toLowerCase()
   if (l.require_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw apiError('email', 'Enter your email to view.', 400)
   setOrgContext(l.organization_id)
-  const f = (await db().query<{ name: string; link_url: string }>('SELECT name, link_url FROM fundraise.folders WHERE id = $1 AND ($2::uuid IS NULL OR room_id = $2) AND link_url IS NOT NULL', [d.folder_id, l.room_id ?? null])).rows[0]
+  const f = (await db().query<{ name: string; link_url: string }>('SELECT name, link_url FROM fundraise.folders WHERE id = $1 AND room_id = $2 AND link_url IS NOT NULL', [d.folder_id, l.room_id])).rows[0]
   if (!f) throw apiError('not_found', 'Not found', 404)
   await db().query('UPDATE fundraise.links SET views = views + 1, last_viewed_at = now() WHERE id = $1', [l.id])
   await logActivity(l.organization_id, email, 'file_viewed', 'Opened the ' + f.name + ' folder (outside Finvry)')
