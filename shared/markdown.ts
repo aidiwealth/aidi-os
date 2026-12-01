@@ -62,5 +62,5 @@ export function mdRender(src: string, st: MdStyles = {}): string {
 // Plain text from Markdown (for PDFs and text email parts).
 export function mdPlain(s: string): string {
   s = s.replace(/<table[\s\S]*?<\/table>/gi, (h) => '\n' + h.replace(/<\/(th|td)>/gi, ' | ').replace(/<\/tr>/gi, '\n').replace(/<[^>]+>/g, '').replace(/ \| \n/g, '\n') + '\n')
-  return s.replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (_, e: string) => ({ lt: '<', gt: '>', amp: '&', quot: '"', '#39': "'", nbsp: ' ' } as Record<string, string>)[e] ?? '').replace(/\[([^\]]+)\]\((\S+?)\)/g, '$1 ($2)').replace(/\*\*|__|~~|`/g, '').replace(/(^|\W)[*_](\S.*?)[*_](?=\W|$)/g, '$1$2').replace(/\\([\\`*_{}\[\]()#+\-.!>~|])/g, '$1')
+  return s.replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (_, e: string) => ({ lt: '<', gt: '>', amp: '&', quot: '"', '#39': "'", nbsp: ' ' } as Record<string, string>)[e] ?? '').replace(/\[([^\]]+)\]\((\S+?)\)/g, '$1 ($2)').replace(/\*\*|__|~~|`/g, '').replace(/(^|\W)[*_](\S.*?)[*_](?=\W|$)/g, '$1$2').replace(/\\\n/g, '\n').replace(/^\\$/gm, '').replace(/<(https?:\/\/[^>\s]+)>/g, '$1').replace(/\\([\\`*_{}\[\]()#+\-.!>~|])/g, '$1').replace(/\n{3,}/g, '\n\n').trim()
 }

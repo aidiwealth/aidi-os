@@ -1,4 +1,4 @@
-// A 60-second signed link to one document, after checking access. Every view is written to the audit log.
+// A 60-second signed link to one document (?inline=1 opens it in the browser), after checking access. Every view is written to the audit log.
 import { z } from 'zod'
 export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'gp', 'team', 'family', 'services')
@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   if (scope && d.area === 'org' && d.uploaded_by !== user.userId && !(d.entity_id && scope.split(',').includes(d.entity_id))) throw apiError('not_found', 'Document not found', 404)
   await rateLimit('doc_download', user.userId, 120, 60 * 60 * 1000)
   const ext = d.storage_key.split('.').pop() ?? 'bin'
-  const url = await signedGetUrl({ key: d.storage_key, filename: d.title.replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 80) + '.' + ext, seconds: 60 })
+  const url = await signedGetUrl({ key: d.storage_key, filename: d.title.replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 80) + '.' + ext, seconds: 60, inline: getQuery(event).inline === '1' })
   await audit({ event, actorUserId: user.userId, action: 'document.download', objectType: 'document', objectId: id.data, entityId: d.entity_id ?? undefined, detail: { sensitivity: d.sensitivity } })
   return { url }
 })

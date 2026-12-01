@@ -43,6 +43,14 @@ async function lookup() {
   finally { looking.value = false }
 }
 function manual() { looked.value = true; const v = q.value.trim(); if (/\./.test(v)) f.website = v; else f.company = v }
+// The deck: a link, or a file (PDF or image, e.g. a YC one-pager) uploaded to the deal after it is saved.
+const deckFile = ref<File | null>(null), deckIn = ref<HTMLInputElement | null>(null)
+function pickDeck(e: Event) { const x = (e.target as HTMLInputElement).files?.[0] ?? null; msg.value = ''
+  if (x && !/\.(pdf|png|jpe?g|webp)$/i.test(x.name)) { msg.value = 'Upload the deck as a PDF or an image (PNG, JPG or WebP).'; return }
+  if (x && x.size > 25 * 1024 * 1024) { msg.value = 'The deck can be up to 25 MB.'; return }
+  deckFile.value = x }
+const clearDeck = () => { deckFile.value = null; if (deckIn.value) deckIn.value.value = '' }
+async function uploadDeck(dealId: string) { if (!deckFile.value) return; const fd = new FormData(); fd.append('file', deckFile.value); await $fetch('/api/pipeline/' + dealId + '/deck', { method: 'POST', body: fd }) }
 const addFounder = () => f.founders.push({ name: '', role: '', linkedin: '' })
 async function save() {
   busy.value = true; msg.value = ''
@@ -52,10 +60,12 @@ async function save() {
       const n = (s: string) => (s.replace(/[^0-9]/g, '') ? Number(s.replace(/[^0-9]/g, '')) : null)
       const { source: _s, stage: _st, vehicle_entity_id: _v, referred_by: _r, ...rest } = f
       await $fetch('/api/pipeline/' + props.deal!.id, { method: 'PATCH', body: { ...rest, round: f.round || null, raise_usd: n(f.raise_usd), valuation_usd: n(f.valuation_usd), founded: n(f.founded), founders: f.founders.filter((x) => x.name.trim()), from_ai: [...ai.value] } })
+      await uploadDeck(String(props.deal!.id))
       emit('saved'); emit('close'); return
     }
     const r = await $fetch<{ id: string }>('/api/pipeline', { method: 'POST', body: { ...f, round: f.round || undefined, raise_usd: num(f.raise_usd), valuation_usd: num(f.valuation_usd), founded: num(f.founded),
       founders: f.founders.filter((x) => x.name.trim()), ai_unchecked: [...ai.value], sources: sources.value } })
+    try { await uploadDeck(r.id) } catch (e) { msg.value = 'The deal was added, but the deck did not upload: ' + errOf(e, 'try again on the deal page.') ; busy.value = false; setTimeout(() => navigateTo('/pipeline/' + r.id), 2500); return }
     await navigateTo('/pipeline/' + r.id)
   } catch (e) { msg.value = errOf(e, 'Could not add the deal.') } finally { busy.value = false }
 }
@@ -107,6 +117,7 @@ async function save() {
         <label class="label"><span class="lt">Lead investor <i v-if="isAi('lead_investor')" class="ai">AI</i></span><input v-model="f.lead_investor" maxlength="200" @input="touched('lead_investor')"></label>
         <label class="label sp2"><span class="lt">Backed by <i v-if="isAi('investors')" class="ai">AI</i></span><input v-model="f.investors" maxlength="1000" placeholder="Earlier investors" @input="touched('investors')"></label>
         <label class="label sp2">Deck link<input v-model="f.deck_url" maxlength="1000" placeholder="https://"></label>
+        <div class="label sp2"><span class="lt">Or upload the deck</span><span class="dku"><input ref="deckIn" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" class="vh" @change="pickDeck"><button type="button" class="btn secondary sm" @click="deckIn?.click()">{{ deckFile ? 'Change file' : (editing && deal?.deck_document_id ? 'Replace uploaded deck' : 'Choose PDF or image') }}</button><span v-if="deckFile" class="dkn">{{ deckFile.name }} <button type="button" class="lnk" @click="clearDeck">remove</button></span><span v-else-if="editing && deal?.deck_document_id" class="muted dkn">A deck is uploaded</span><span v-else class="muted dkn">For one-pagers and decks without a link · up to 25 MB</span></span></div>
         <div class="label full4" :class="{ aied: isAi('traction') }"><span class="lt">Traction <i v-if="isAi('traction')" class="ai">AI</i></span><ClientOnly><RichEditor v-model="f.traction" compact videos :min-height="80" :max-length="5000" placeholder="Revenue, users, growth, key customers" @update:model-value="touched('traction')" /></ClientOnly></div>
       </div>
 
@@ -145,4 +156,7 @@ input, select, textarea { font: inherit; font-size: 14px; letter-spacing: normal
 .ft { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--c-rule); } .error { color: var(--c-danger); margin: 0; }
 .mng { color: var(--c-blue-deep); text-decoration: none; } .fb { display: flex; gap: 8px; flex: none; }
 @media (max-width: 720px) { .g2, .g4 { grid-template-columns: 1fr 1fr; } .sp2, .full4 { grid-column: 1 / -1; } .fr { grid-template-columns: 1fr 1fr; } }
+.dku { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 38px; }
+.dkn { font-size: 13px; overflow-wrap: anywhere; }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 </style>

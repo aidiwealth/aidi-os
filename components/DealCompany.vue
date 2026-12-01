@@ -23,6 +23,12 @@ const show = (k: string, v: unknown): string => {
 const facts = computed(() => [['sector', 'Sector'], ['business_model', 'Model'], ['hq', 'Based in'], ['founded', 'Founded'], ['team_size', 'Team'], ['lead_investor', 'Lead investor'], ['investors', 'Backed by']]
   .map(([k, l]) => ({ k: k!, l: l!, v: k === 'hq' ? [d.value.city, d.value.country].filter(Boolean).join(', ') : show(k!, d.value[k!]), ai: k === 'hq' ? un.value.has('city') || un.value.has('country') : un.value.has(k!) })).filter((x) => x.v))
 const links = computed(() => [['website', 'Website'], ['linkedin', 'LinkedIn'], ['deck_url', 'Deck']].filter(([k]) => d.value[k!]).map(([k, l]) => ({ k: k!, l: l!, u: String(d.value[k!]), ai: un.value.has(k!) })))
+// An uploaded deck (PDF or image): opened from a short-lived signed link; images also show as a preview.
+const deckErr = ref('')
+async function openDeck() { deckErr.value = ''; const w = window.open('', '_blank'); try { const r = await $fetch<{ url: string }>('/api/documents/' + d.value.deck_document_id + '/download?inline=1'); if (w) w.location.href = r.url; else window.location.href = r.url } catch (e) { w?.close(); deckErr.value = errOf(e, 'Could not open the deck.') } }
+async function dropDeck() { deckErr.value = ''; try { await $fetch('/api/pipeline/' + d.value.id + '/deck', { method: 'DELETE' }); emit('changed') } catch (e) { deckErr.value = errOf(e, 'Could not remove it.') } }
+const preview = ref('')
+watch(() => [d.value.deck_document_id, d.value.deck_mime], () => { preview.value = d.value.deck_document_id && String(d.value.deck_mime ?? '').startsWith('image/') ? '/api/pipeline/' + d.value.id + '/deck?v=' + d.value.deck_document_id : '' }, { immediate: true })
 const empty = computed(() => !facts.value.length && !d.value.description && !(d.value.founders ?? []).length && !d.value.traction)
 
 // Update with AI
@@ -60,6 +66,9 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleDateString('en-GB', 
       <div v-if="(d.founders ?? []).length" class="blk"><p class="sh">Founders <i v-if="un.has('founders')" class="ai">AI</i></p>
         <ul class="fo"><li v-for="p in d.founders" :key="p.name"><b>{{ p.name }}</b><span v-if="p.role">{{ p.role }}</span><a v-if="p.linkedin" :href="p.linkedin" target="_blank" rel="noopener">LinkedIn</a></li></ul></div>
       <div v-if="d.traction" class="blk"><p class="sh">Traction <i v-if="un.has('traction')" class="ai">AI</i></p><RichView :md="String(d.traction)" class="tr" /></div>
+      <div v-if="d.deck_document_id" class="blk"><p class="sh">Deck</p>
+        <button v-if="preview" type="button" class="dkp" title="Open the deck" @click="openDeck"><img :src="preview" alt="Deck" @error="preview = ''"></button>
+        <p class="dka"><button type="button" class="btn secondary sm" @click="openDeck">Open deck ({{ String(d.deck_mime ?? '').includes('pdf') ? 'PDF' : 'image' }})</button><button type="button" class="lnk" @click="dropDeck">Remove</button><span v-if="deckErr" class="error">{{ deckErr }}</span></p></div>
       <p v-if="links.length || d.referred_by" class="lks"><a v-for="x in links" :key="x.k" :href="x.u" target="_blank" rel="noopener">{{ x.l }} ↗</a><span v-if="d.referred_by" class="muted">Referred by {{ d.referred_by }}</span></p>
       <p v-if="d.ai_sources?.length" class="muted sm2">AI looked it up {{ when(d.ai_looked_up_at) }} · <button type="button" class="lnk" @click="showSrc = !showSrc">{{ showSrc ? 'hide' : d.ai_sources.length + ' source' + (d.ai_sources.length === 1 ? '' : 's') }}</button></p>
       <ul v-if="showSrc" class="src"><li v-for="s in d.ai_sources" :key="s.url"><a :href="s.url" target="_blank" rel="noopener">{{ s.title || s.url }}</a></li></ul>
@@ -95,4 +104,7 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleDateString('en-GB', 
 .df { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; } .df th { text-align: left; font-weight: 500; font-size: 11.5px; color: var(--c-muted); padding: 6px 8px; border-bottom: 1px solid var(--c-rule-strong); }
 .df td { padding: 8px; border-bottom: 1px solid var(--c-rule); vertical-align: top; cursor: pointer; } .df td:first-child { width: 28px; } .df td:nth-child(2) { white-space: nowrap; color: var(--c-ink-soft); } .df .now { color: var(--c-muted); } .df tr.on td:last-child { color: var(--c-navy); } .df input { width: auto; }
 .sd summary { cursor: pointer; color: var(--c-blue-deep); font-size: 13px; }
+.dkp { display: block; padding: 0; border: 1px solid var(--c-rule); background: var(--c-paper-2); cursor: zoom-in; max-width: 100%; }
+.dkp img { display: block; max-width: 100%; max-height: 420px; height: auto; }
+.dka { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; flex-wrap: wrap; }
 </style>

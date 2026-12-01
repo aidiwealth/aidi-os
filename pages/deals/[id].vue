@@ -4,7 +4,7 @@ const id = route.params.id as string
 interface Detail { summary: string[]; strengths: string[]; concerns: string[]; questions_for_founder: string[]; flags: string[] }
 interface ScreeningRow { id: string; created_at: string; score: number; recommendation: string; thesis_fit: number; team_score: number; market_score: number; traction_score: number; detail: Detail; model: string; prompt_version: string; cost_usd: string | null }
 interface DecisionRow { id: string; decision: string; note: string; decided_at: string; decided_by: string }
-interface Pitch { id: string; received_at: string; founder_name: string; email: string | null; company: string; website: string | null; deck_url: string | null; country: string | null; stage: string; sector: string | null; raising_usd: string | null; one_liner: string; description: string; traction: string | null; team: string | null; female_founder: boolean | null; status: string }
+interface Pitch { id: string; received_at: string; founder_name: string; email: string | null; company: string; website: string | null; deck_url: string | null; country: string | null; stage: string; sector: string | null; raising_usd: string | null; one_liner: string; description: string; traction: string | null; team: string | null; female_founder: boolean | null; status: string; source: string; deck_document_id?: string | null; details?: { city?: string | null; founded?: number | null; business_model?: string | null; team_size?: string | null; lead_investor?: string | null; investors?: string | null; valuation_usd?: string | null; linkedin?: string | null; unchecked?: string[] } }
 const { data, error, refresh } = await useFetch<{ pitch: Pitch; screenings: ScreeningRow[]; decisions: DecisionRow[]; failedRuns: number; dealId: string | null }>('/api/deals/' + id)
 useHead({ title: () => (data.value?.pitch.company ?? 'Pitch') })
 const REC: Record<string, string> = { prioritise: 'Prioritise', review: 'Review', likely_pass: 'Likely pass' }
@@ -28,6 +28,15 @@ async function rescreen() {
   catch (e) { msg.value = errText(e) } finally { busy.value = false }
 }
 const money = (v: string | null) => (v ? '$' + Number(v).toLocaleString('en-US') : '—')
+const ROUND: Record<string, string> = { pre_seed: 'Pre-seed', seed: 'Seed', series_a: 'Series A', series_b: 'Series B', later: 'Later' }
+// A pitch made from a pipeline deal: the deal's details, AI-filled ones marked until someone checks them on the deal.
+const fromDeal = computed(() => data.value?.pitch.source === 'pipeline')
+const extra = computed(() => { const p = data.value?.pitch; if (!p || !fromDeal.value) return []; const x = p.details ?? {}, ai = new Set(x.unchecked ?? [])
+  return ([['Sector', p.sector, 'sector'], ['Model', x.business_model, 'business_model'], ['Based in', [x.city, p.country].filter(Boolean).join(', '), 'city'], ['Founded', x.founded ? String(x.founded) : null, 'founded'],
+    ['Team size', x.team_size, 'team_size'], ['Stage', p.stage ? ROUND[p.stage] ?? p.stage : null, 'round'], ['Valuation', x.valuation_usd ? money(x.valuation_usd) : null, 'valuation_usd'],
+    ['Lead investor', x.lead_investor, 'lead_investor'], ['Investors', x.investors, 'investors']] as [string, string | null | undefined, string][])
+    .filter(([, v]) => v).map(([k, v, key]) => ({ k, v: v!, ai: ai.has(key) || (key === 'city' && ai.has('country')) })) })
+async function openDeck() { const w = window.open('', '_blank'); try { const r = await $fetch<{ url: string }>('/api/documents/' + data.value!.pitch.deck_document_id + '/download?inline=1'); if (w) w.location.href = r.url; else window.location.href = r.url } catch (e) { w?.close(); msg.value = errText(e) } }
 const when = (s: string) => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const { data: loanApp } = await useFetch<{ id: string; status: string; amount: number; currency: string; business: { score: number; band: string } | null; founders: { name: string; score: number; band: string }[] | null } | null>('/api/credit/applications/by-pitch/' + id, { key: 'loan-app-' + id })
 </script>
@@ -51,11 +60,14 @@ const { data: loanApp } = await useFetch<{ id: string; status: string; amount: n
             <dt>Founder</dt><dd>{{ data.pitch.founder_name }}<template v-if="data.pitch.email"> · <a :href="'mailto:' + data.pitch.email">{{ data.pitch.email }}</a></template></dd>
             <dt>Raising</dt><dd>{{ money(data.pitch.raising_usd) }}</dd>
             <dt>Website</dt><dd><a v-if="safeUrl(data.pitch.website)" :href="safeUrl(data.pitch.website)!" target="_blank" rel="noopener noreferrer">{{ data.pitch.website }}</a><span v-else>{{ data.pitch.website ?? '—' }}</span></dd>
-            <dt>Deck</dt><dd><a v-if="safeUrl(data.pitch.deck_url)" :href="safeUrl(data.pitch.deck_url)!" target="_blank" rel="noopener noreferrer">Open deck</a><span v-else>—</span></dd>
-            <dt>Received</dt><dd>{{ when(data.pitch.received_at) }}</dd>
+            <dt>Deck</dt><dd><a v-if="safeUrl(data.pitch.deck_url)" :href="safeUrl(data.pitch.deck_url)!" target="_blank" rel="noopener noreferrer">Open deck</a><template v-if="data.pitch.deck_document_id"><template v-if="safeUrl(data.pitch.deck_url)"> · </template><a href="#" @click.prevent="openDeck">Open uploaded deck</a></template><span v-if="!safeUrl(data.pitch.deck_url) && !data.pitch.deck_document_id">—</span></dd>
+            <template v-for="e in extra" :key="e.k"><dt>{{ e.k }}</dt><dd>{{ e.v }}<span v-if="e.ai" class="aitag" title="Filled by AI from the web; not checked yet">AI</span></dd></template>
+            <dt v-if="fromDeal && safeUrl(data.pitch.details?.linkedin ?? null)">LinkedIn</dt><dd v-if="fromDeal && safeUrl(data.pitch.details?.linkedin ?? null)"><a :href="safeUrl(data.pitch.details!.linkedin!)!" target="_blank" rel="noopener noreferrer">Company page</a></dd>
+            <dt>{{ fromDeal ? 'Added' : 'Received' }}</dt><dd>{{ when(data.pitch.received_at) }}</dd>
           </dl>
-          <h3>What they're building</h3><p class="pre">{{ data.pitch.description }}</p>
-          <h3>Traction</h3><p class="pre">{{ data.pitch.traction ?? '—' }}</p>
+          <p v-if="fromDeal" class="muted fd">Added from the investment pipeline. It follows the deal: edit details on the <NuxtLink v-if="data.dealId" :to="'/pipeline/' + data.dealId">deal page</NuxtLink><template v-else>deal page</template>, and each screening reads the latest.</p>
+          <h3>What they're building</h3><RichView v-if="fromDeal" :md="data.pitch.description" /><p v-else class="pre">{{ data.pitch.description }}</p>
+          <h3>Traction</h3><RichView v-if="fromDeal && data.pitch.traction" :md="data.pitch.traction" /><p v-else class="pre">{{ data.pitch.traction ?? '—' }}</p>
           <h3>Team</h3><p class="pre">{{ data.pitch.team ?? '—' }}</p>
         </div>
       </div>
@@ -108,9 +120,11 @@ const { data: loanApp } = await useFetch<{ id: string; status: string; amount: n
 .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; align-items: start; }
 .col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 h2 { margin-bottom: 12px; } h3 { font-family: var(--font-body); font-size: 12px; letter-spacing: 0; color: var(--c-muted); margin: 18px 0 6px; font-weight: 500; }
-.facts { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 0; }
+.facts { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0; }
 .facts dt { color: var(--c-muted); } .facts dd { margin: 0; overflow-wrap: anywhere; }
 .pre { white-space: pre-wrap; margin: 0; }
+.aitag { display: inline-block; margin-left: 6px; padding: 0 5px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--c-blue-deep); background: var(--c-signal-soft); vertical-align: 2px; }
+.fd { font-size: 13px; margin: 10px 0 0; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .btn.sm { padding: 6px 12px; font-size: 13px; }
 .advice { color: var(--c-muted); font-size: 12px; margin: 0 0 12px; }
