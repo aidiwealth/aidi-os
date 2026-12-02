@@ -9,6 +9,8 @@ const COLS = [
 ]
 const ROUND: Record<string, string> = { pre_seed: 'Pre-seed', seed: 'Seed', series_a: 'Series A', series_b: 'Series B', later: 'Later' }
 const showPassed = ref(false)
+const exPassed = ref(false)
+const exportUrl = (format: 'csv' | 'xlsx') => '/api/pipeline/export?' + new URLSearchParams({ format, vehicle: vehicle.value, passed: exPassed.value ? '1' : '0' }).toString()
 // Screen all: every open deal never screened, one at a time in the background; progress is checked every few seconds.
 const sa = ref<{ unscreened: number; running: { total: number; done: number; failed: number } | null } | null>(null), saMsg = ref('')
 let saTimer: ReturnType<typeof setTimeout> | undefined
@@ -57,6 +59,7 @@ async function drop(ev: DragEvent, stage: string) {
         <select v-model="vehicle" aria-label="Filter by vehicle"><option value="">All funds</option><option v-for="v in vehicles" :key="v.id" :value="v.id">{{ v.name }}</option></select>
         <button v-if="sa?.running" class="btn secondary" type="button" disabled>Screening {{ sa.running.done + sa.running.failed }} of {{ sa.running.total }}…</button>
         <button v-else-if="sa?.unscreened" class="btn secondary" type="button" :title="'Screen the ' + sa.unscreened + ' open deals never screened, in the background'" @click="screenAll">Screen all ({{ sa.unscreened }})</button>
+        <details class="dd"><summary class="btn secondary">Download</summary><div class="ddm"><a :href="exportUrl('xlsx')">Excel (.xlsx)</a><a :href="exportUrl('csv')">CSV</a><label><input v-model="exPassed" type="checkbox"> Include passed deals</label><span>{{ vehicle ? (vehicles.find((v) => v.id === vehicle)?.name ?? 'One fund') : 'All funds' }} · every detail and the latest AI screening</span></div></details>
         <button class="btn" type="button" @click="adding = true">Add deal</button>
       </div>
     </div>
@@ -126,4 +129,6 @@ input, select { font: inherit; font-size: 14px; letter-spacing: normal; text-tra
 .nm { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .sc { flex: none; font-size: 11px; font-weight: 600; padding: 1px 6px; font-variant-numeric: tabular-nums; }
 .sc.hi { background: var(--c-blue-deep); color: #fff; } .sc.mid { background: var(--c-signal-soft); color: var(--c-blue-deep); } .sc.lo { background: var(--c-paper-2); color: var(--c-muted); border: 1px solid var(--c-rule); }
+.dd { position: relative; } .dd summary { list-style: none; cursor: pointer; } .dd summary::-webkit-details-marker { display: none; } .ddm { position: absolute; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--c-rule-strong); box-shadow: 0 12px 28px -12px rgba(12,26,46,.3); z-index: 5; min-width: 220px; display: flex; flex-direction: column; padding: 6px; } .ddm a { padding: 8px 10px; color: var(--c-ink); text-decoration: none; font-size: 13.5px; } .ddm a:hover { background: var(--c-paper-2); } .ddm span { padding: 6px 10px 4px; font-size: 12px; color: var(--c-muted); border-top: 1px solid var(--c-rule); margin-top: 4px; }
+.ddm label { display: flex; gap: 8px; align-items: center; padding: 8px 10px 4px; font-size: 13px; border-top: 1px solid var(--c-rule); margin-top: 4px; }
 </style>

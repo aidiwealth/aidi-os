@@ -15,7 +15,7 @@ export async function sendTable(event: H3Event, o: { file: string; title: string
     setHeader(event, 'Content-Disposition', 'attachment; filename="' + name + '.xlsx"')
     return Buffer.from(await wb.xlsx.writeBuffer())
   }
-  const q = (v: unknown) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
+  const q = (v: unknown) => { let s = v === null || v === undefined ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
   const lines = [q(o.title), q(o.period), '', o.cols.map((c) => q(c.label)).join(','), ...o.rows.map((r) => o.cols.map((c) => q(r[c.key])).join(','))]
   if (o.totals?.length) { lines.push(''); for (const t of o.totals) for (const [cur, v] of Object.entries(t.values)) lines.push(q(t.label + ' (' + cur + ')') + ',' + v.toFixed(2)) }
   setHeader(event, 'Content-Type', 'text/csv; charset=utf-8')
