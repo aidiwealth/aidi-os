@@ -31,6 +31,10 @@ async function savePf() { pf.busy = true; pf.msg = ''; try { await $fetch('/api/
 // Reading receipts with AI (payments and rental expenses), Aidi OS only.
 const rai = ref<boolean | null>(null); watchEffect(() => { if (data.value) rai.value = (data.value as { receipt_ai?: boolean | null }).receipt_ai ?? null })
 async function toggleRai() { const on = !rai.value; rai.value = on; try { await $fetch('/api/settings/receipt-ai', { method: 'POST', body: { on } }) } catch { rai.value = !on } }
+// AI screening: how many screenings one person can run an hour (admins and GPs; everyone else). Aidi OS only.
+const sl = reactive({ admin: '', team: '', busy: false, saved: false, msg: '', max: 1000, defaults: { admin: 200, team: 20 }, on: false })
+watchEffect(() => { const x = (data.value as { screen_limits?: { admin: number; team: number; max: number; defaults: { admin: number; team: number } } | null } | null)?.screen_limits; if (x && !sl.on) Object.assign(sl, { admin: String(x.admin), team: String(x.team), max: x.max, defaults: x.defaults, on: true }) })
+async function saveSl() { sl.busy = true; sl.msg = ''; try { await $fetch('/api/settings/screening-limits', { method: 'POST', body: { admin: Number(sl.admin), team: Number(sl.team) } }); sl.saved = true; setTimeout(() => (sl.saved = false), 1500) } catch (e) { sl.msg = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.' } finally { sl.busy = false } }
 async function copy() { if (!data.value) return; await navigator.clipboard.writeText(data.value.pitchUrl); copied.value = true; setTimeout(() => (copied.value = false), 1500) }
 </script>
 
@@ -52,6 +56,15 @@ async function copy() { if (!data.value) return; await navigator.clipboard.write
       </form>
       <div class="col">
         <div v-if="data.org.kind === 'company'" class="card"><CompanyProfile /></div>
+        <div v-if="sl.on" class="card">
+          <h2>AI screening limit</h2><p class="muted small">Screenings one person can run in an hour, across Screen with AI, re-screens and Screen all. A safety cap against runaway use and cost.</p>
+          <form class="slf" @submit.prevent="saveSl">
+            <label class="label">Admins and GPs<input v-model="sl.admin" type="number" min="1" :max="sl.max" step="1" required><span class="muted small">Default {{ sl.defaults.admin }}</span></label>
+            <label class="label">Team<input v-model="sl.team" type="number" min="1" :max="sl.max" step="1" required><span class="muted small">Default {{ sl.defaults.team }}</span></label>
+            <button class="btn" :disabled="sl.busy">{{ sl.saved ? 'Saved' : 'Save' }}</button>
+          </form>
+          <p v-if="sl.msg" class="error" role="alert">{{ sl.msg }}</p>
+        </div>
         <div v-if="rai !== null" class="card">
           <div class="rai"><div><h2>Read receipts with AI</h2><p class="muted small">AI fills amount, date and vendor from attached receipts. Each read is an AI run.</p></div><button type="button" class="switch" role="switch" :aria-checked="rai" aria-label="Read receipts with AI" @click="toggleRai"><span /></button></div>
         </div>
@@ -101,6 +114,8 @@ textarea { resize: vertical; } .hint { font-size: 12px; color: var(--c-muted); l
 @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
 .pfi { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid var(--c-rule-strong); } .dev code { font-size: 11.5px; word-break: break-all; } .lnk { background: none; border: 0; color: var(--c-blue-deep); cursor: pointer; font: inherit; padding: 0; } .err { color: var(--c-danger); }
 .lcn { background: #f3f8fc; border-left: 3px solid #5fa8d3; padding: 9px 12px; font-size: 13.5px; color: var(--c-ink-soft); margin: 0 0 10px; }
+.slf { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: start; margin-top: 12px; } .slf .btn { margin-top: 22px; } .slf .small { display: block; margin-top: 4px; }
+@media (max-width: 560px) { .slf { grid-template-columns: 1fr; } .slf .btn { margin-top: 0; } }
 .rai { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; } .rai h2 { margin: 0 0 4px; } .rai p { margin: 0; }
 .switch { flex: none; width: 44px; height: 24px; border: 1px solid var(--c-rule-strong); background: #e7e7e4; position: relative; cursor: pointer; padding: 0; } .switch span { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: #fff; border: 1px solid var(--c-rule-strong); transition: left .15s; }
 .switch[aria-checked="true"] { background: var(--c-navy); border-color: var(--c-navy); } .switch[aria-checked="true"] span { left: 22px; border-color: var(--c-navy); }

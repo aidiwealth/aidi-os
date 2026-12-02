@@ -9,6 +9,14 @@ const COLS = [
 ]
 const ROUND: Record<string, string> = { pre_seed: 'Pre-seed', seed: 'Seed', series_a: 'Series A', series_b: 'Series B', later: 'Later' }
 const showPassed = ref(false)
+// Screen all: every open deal never screened, one at a time in the background; progress is checked every few seconds.
+const sa = ref<{ unscreened: number; running: { total: number; done: number; failed: number } | null } | null>(null), saMsg = ref('')
+let saTimer: ReturnType<typeof setTimeout> | undefined
+async function saPoll() { try { const was = sa.value?.running; const now = await $fetch<{ unscreened: number; running: { total: number; done: number; failed: number } | null }>('/api/pipeline/screen-all'); sa.value = now; if (was && (!now.running || now.running.done !== was.done)) await refresh() } catch { /* try again */ }
+  clearTimeout(saTimer); if (sa.value?.running) saTimer = setTimeout(saPoll, 5000) }
+async function screenAll() { saMsg.value = ''; try { const r = await $fetch<{ queued: number }>('/api/pipeline/screen-all', { method: 'POST' }); if (!r.queued) saMsg.value = 'Every open deal has been screened.'; await saPoll() }
+  catch (e) { saMsg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not start.' } }
+onMounted(saPoll); onBeforeUnmount(() => clearTimeout(saTimer))
 const { data: entities } = await useFetch<{ id: string; name: string; kind: string }[]>('/api/entities')
 const vehicles = computed(() => (entities.value ?? []).filter((e) => ['fund', 'spv'].includes(e.kind)))
 const vehicle = ref('')
@@ -47,10 +55,13 @@ async function drop(ev: DragEvent, stage: string) {
       <h1>Pipeline</h1>
       <div class="tools">
         <select v-model="vehicle" aria-label="Filter by vehicle"><option value="">All funds</option><option v-for="v in vehicles" :key="v.id" :value="v.id">{{ v.name }}</option></select>
+        <button v-if="sa?.running" class="btn secondary" type="button" disabled>Screening {{ sa.running.done + sa.running.failed }} of {{ sa.running.total }}…</button>
+        <button v-else-if="sa?.unscreened" class="btn secondary" type="button" :title="'Screen the ' + sa.unscreened + ' open deals never screened, in the background'" @click="screenAll">Screen all ({{ sa.unscreened }})</button>
         <button class="btn" type="button" @click="adding = true">Add deal</button>
       </div>
     </div>
 
+    <p v-if="saMsg" class="muted" role="status">{{ saMsg }}</p>
     <AddDealDialog :open="adding" :vehicles="vehicles" @close="adding = false" />
 
     <p v-if="error" class="error" role="alert">Could not load the pipeline.</p>
@@ -62,7 +73,7 @@ async function drop(ev: DragEvent, stage: string) {
         <h2>{{ c.label }} <span>{{ col(c.v).length }}</span></h2>
         <div class="list">
         <NuxtLink v-for="d in col(c.v)" :key="d.id" :to="'/pipeline/' + d.id" class="cardlet" :class="{ dragging: drag.id === d.id }" draggable="true" :title="'Drag to another stage, or open ' + d.company" @dragstart="dragStart($event, d.id)" @dragend="dragEnd">
-          <b>{{ d.company }}</b>
+          <b class="nm">{{ d.company }}<span v-if="d.score !== null" class="sc" :class="d.score >= 70 ? 'hi' : d.score >= 50 ? 'mid' : 'lo'" :title="'AI screening score ' + d.score + '/100'">{{ d.score }}</span></b>
           <span v-if="d.one_liner" class="one">{{ d.one_liner }}</span>
           <span v-if="d.sector || d.country" class="meta">{{ [d.sector, d.country].filter(Boolean).join(' · ') }}</span>
           <span class="meta">{{ [d.round ? ROUND[d.round] : '', money(d.raise_usd)].filter(Boolean).join(' · ') }}</span>
@@ -112,4 +123,7 @@ input, select { font: inherit; font-size: 14px; letter-spacing: normal; text-tra
 .mfrm { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .mfrm label.label { display: flex; flex-direction: column; gap: 6px; } .mfrm .btn, .mfrm .hint, .mfrm .error { grid-column: 1 / -1; } .mfrm .btn { justify-self: start; }
 .dk { display: flex; gap: 10px; margin: 16px 0; flex-wrap: wrap; } .k { flex: 1; min-width: 120px; background: #fff; border: 1px solid var(--c-rule); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; } .k em { font-style: normal; font-size: 12px; color: var(--c-muted); } .k b { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
 .cardlet { transition: border-color .12s, box-shadow .12s, transform .12s; } .cardlet:hover { border-color: var(--c-navy) !important; box-shadow: 0 6px 18px rgba(12,26,46,.08); transform: translateY(-1px); } .none { color: var(--c-muted); font-size: 12.5px; text-align: center; padding: 14px 0; }
+.nm { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.sc { flex: none; font-size: 11px; font-weight: 600; padding: 1px 6px; font-variant-numeric: tabular-nums; }
+.sc.hi { background: var(--c-blue-deep); color: #fff; } .sc.mid { background: var(--c-signal-soft); color: var(--c-blue-deep); } .sc.lo { background: var(--c-paper-2); color: var(--c-muted); border: 1px solid var(--c-rule); }
 </style>

@@ -1,4 +1,5 @@
 // Workspace settings for admins: details, screening thesis, notifications, default vehicle, plan and usage.
+import { SCREEN_LIMIT_DEFAULTS, SCREEN_LIMIT_MAX } from '../../utils/screen-limit'
 export default defineEventHandler(async (event) => {
   await requireRole(event, 'admin')
   const org = await currentOrg()
@@ -16,6 +17,7 @@ export default defineEventHandler(async (event) => {
     plan: { name: u.plan_name, seat_limit: u.seat_limit, storage_gb: u.storage_gb, ai_runs_month: u.ai_runs_month },
     usage: { members: u.members, storage_bytes: Number(u.storage), ai_runs: u.ai },
     receipt_ai: org.kind === 'company' ? null : s.receipt_ai !== false,
+    screen_limits: org.kind === 'company' ? null : { ...(await screenLimits()), defaults: SCREEN_LIMIT_DEFAULTS, max: SCREEN_LIMIT_MAX },
     pitchUrl: (await appUrl()) + '/api/public/pitch?org=' + org.slug,
     pitchFormUrl: (s.pitch_form_url as string | undefined) || (org.slug === 'the-aidi-group' ? 'https://aidiventures.com/pitch' : '')
   }
