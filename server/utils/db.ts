@@ -43,16 +43,18 @@ async function checkout(): Promise<pg.PoolClient> {
   const scope = (e?.context.entityScope as string | undefined) ?? ''
   // Customer revenue: the company it is for (app.cust_entity, see 142_entity_customers.sql); empty reads every company.
   const cust = (e?.context.custEntity as string | undefined) ?? ''
+  // Hidden subsidiaries (197_entity_hidden_cost_centre.sql): only admins read their figures.
+  const hid = ((e?.context.user as { roles?: string[] } | undefined)?.roles ?? []).includes('admin') ? 'on' : 'off'
   const client = await getPool().connect()
   if (held.has(client)) {
     held.delete(client); applied.delete(client)
     try { await client.query('ROLLBACK') } catch (err) { client.release(err as Error); throw err }
   }
   // Pooled connections keep their settings; only send them again when this request needs different ones.
-  const key = org + '|' + bypass + '|' + scope + '|' + cust
+  const key = org + '|' + bypass + '|' + scope + '|' + cust + '|' + hid
   if (applied.get(client) === key) return client
   try {
-    await client.query("SELECT set_config('app.org_id', $1, false), set_config('app.bypass', $2, false), set_config('app.entity_scope', $3, false), set_config('app.cust_entity', $4, false)", [org, bypass, scope, cust])
+    await client.query("SELECT set_config('app.org_id', $1, false), set_config('app.bypass', $2, false), set_config('app.entity_scope', $3, false), set_config('app.cust_entity', $4, false), set_config('app.see_hidden', $5, false)", [org, bypass, scope, cust, hid])
     applied.set(client, key)
   } catch (err) { applied.delete(client); client.release(err as Error); throw err }
   return client

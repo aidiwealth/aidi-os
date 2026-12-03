@@ -15,7 +15,7 @@ export const GROWTH_SECTIONS: { key: string; module: string; title: string; desc
 async function scopeOf(subject: string): Promise<ForecastScope | null> {
   const org = await currentOrg(); if (org?.kind !== 'company') return null
   const ents = await custEntities(), currency = await subjectCurrency(subject)
-  if (subject === 'group') return { group: ents.length > 1, entity: ents.length > 1 ? null : ents.find((e) => e.main)?.id ?? null, name: org.name, currency, main: false, companies: ents }
+  if (subject === 'group') return { group: ents.length > 1, entity: ents.length > 1 ? null : ents.find((e) => e.main)?.id ?? null, name: org.name, currency, main: false, companies: ents.filter((e) => !e.hidden) }
   const id = subject.startsWith('entity:') ? subject.slice(7) : '', e = ents.find((x) => x.id === id)
   return e ? { group: false, entity: e.id, name: e.name, currency, main: e.main, companies: ents } : null
 }

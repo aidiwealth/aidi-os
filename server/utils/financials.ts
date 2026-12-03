@@ -84,9 +84,13 @@ async function loadStatementsBase(subject: string, periodType: string, currency:
   // A company with subsidiaries adds them all up and takes out intercompany balances and trading (see intercompany.ts).
   // Other currencies convert at the company's book rate for that month (fx-book.ts: its own rate, else its nearest own
   // rate, else that month's recorded daily rate, else today's), and each row says which rate each company used.
+  // A hidden subsidiary is never added in, for anyone (197_entity_hidden_cost_centre.sql).
   const company = (await currentOrg())?.kind === 'company'
-  const r = await db().query<{ period_end: string; lines: L; detail: Record<string, number> | null; currency: string; who: string | null; kpis: Record<string, number> | null; entity_id: string | null }>(`SELECT to_char(s.period_end, 'YYYY-MM-DD') AS period_end, s.lines, s.detail, s.kpis, s.currency, coalesce(e.name, c.name) AS who, s.entity_id FROM financials.statements s
-      LEFT JOIN portfolio.companies c ON c.id = s.company_id LEFT JOIN core.entities e ON e.id = s.entity_id WHERE s.period_type = $1 AND ($3 OR s.currency = $2) AND (s.entity_id IS NOT NULL OR c.relationship = 'subsidiary') ORDER BY s.period_end`, [periodType, currency, company])
+  const r0 = await db().query<{ period_end: string; lines: L; detail: Record<string, number> | null; currency: string; who: string | null; kpis: Record<string, number> | null; entity_id: string | null; mkey: string; cost_centre: boolean }>(`SELECT to_char(s.period_end, 'YYYY-MM-DD') AS period_end, s.lines, s.detail, s.kpis, s.currency, coalesce(e.name, c.name) AS who, s.entity_id,
+      coalesce(s.entity_id::text, 'c:' || s.company_id::text) AS mkey, coalesce(e.group_role = 'cost_centre', false) AS cost_centre FROM financials.statements s
+      LEFT JOIN portfolio.companies c ON c.id = s.company_id LEFT JOIN core.entities e ON e.id = s.entity_id WHERE s.period_type = $1 AND ($3 OR s.currency = $2) AND (s.entity_id IS NOT NULL OR c.relationship = 'subsidiary')
+        AND NOT coalesce(e.hidden, false) ORDER BY s.period_end`, [periodType, currency, company])
+  const r = { rows: completePeriods(r0.rows, periodType) }
   const tagged = new Set((await db().query<{ name: string }>('SELECT lower(name) AS name FROM financials.accounts WHERE intercompany').catch(() => ({ rows: [] as { name: string }[] }))).rows.map((x) => x.name))
   const kpiRules = ((await currentOrg())?.settings.kpi_rules ?? {}) as Record<string, KpiRule>
   const book = await rateBook()
@@ -118,6 +122,24 @@ async function loadStatementsBase(subject: string, periodType: string, currency:
   })
 }
 
+
+// The group only shows a period once every operating company has reported it. A company that has reported before but
+// not yet for this period (and reported within the last few periods, so it is late rather than stopped) holds the
+// period back; otherwise the group's newest month would be one company alone (e.g. a small subsidiary that closes its
+// books earlier). A cost centre is added in where the group has the period, but never creates or holds back a period.
+export function completePeriods<T extends { period_end: string; mkey: string; cost_centre: boolean }>(rows: T[], periodType: string): T[] {
+  const ops = rows.filter((x) => !x.cost_centre)
+  if (!ops.length) return rows
+  const periods = [...new Set(ops.map((x) => x.period_end))].sort()
+  // Late, not stopped: its last report is at most a quarter (a year, for yearly figures) before this period.
+  const window = periodType === 'year' ? 12 : 3
+  const mi = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7))
+  const span = new Map<string, { first: string; last: string }>()
+  for (const x of ops) { const s = span.get(x.mkey); if (!s) span.set(x.mkey, { first: x.period_end, last: x.period_end }); else { if (x.period_end < s.first) s.first = x.period_end; if (x.period_end > s.last) s.last = x.period_end } }
+  const has = new Set(ops.map((x) => x.mkey + '|' + x.period_end))
+  const keep = new Set(periods.filter((p) => ![...span.entries()].some(([k, s]) => !has.has(k + '|' + p) && s.first < p && s.last < p && mi(p) - mi(s.last) <= window)))
+  return rows.filter((x) => keep.has(x.period_end))
+}
 
 export async function subjectName(subject: string): Promise<string> {
   const s = parseSubject(subject)

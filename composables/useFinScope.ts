@@ -4,8 +4,8 @@
 // some companies opens on their first; Aidi OS opens on the group.
 export interface FinSubjects {
   company: { subject: string; name: string; currency: string; reporting: string | null; rate_as_of: string | null; structure?: 'single' | 'group' | null; group_name?: string } | null
-  pages: { id: string; name: string; currency: string | null; main: boolean }[]; subs_hidden?: number
-  entities: { id: string; name: string; kind: string }[]; companies: { id: string; name: string; relationship: string }[]
+  pages: { id: string; name: string; currency: string | null; main: boolean; hidden?: boolean; group_role?: string }[]; subs_hidden?: number
+  entities: { id: string; name: string; kind: string; hidden?: boolean }[]; companies: { id: string; name: string; relationship: string }[]
   currencies: string[]; paid: boolean; lines: { key: string; label: string; section: string }[]; derived: { key: string; label: string }[]
 }
 export interface FinOption { value: string; label: string; sub: string; group: boolean }
@@ -22,12 +22,12 @@ export async function useFinScope() {
   // portfolio and group companies.
   const options = computed<FinOption[]>(() => {
     if (co.value) {
-      const ps = pages.value.map((p) => ({ value: 'entity:' + p.id, label: p.name, sub: (p.main ? 'Company' : 'Subsidiary') + (p.currency ? ' · ' + p.currency : ''), group: false }))
+      const ps = pages.value.map((p) => ({ value: 'entity:' + p.id, label: p.name, sub: (p.main ? 'Company' : p.group_role === 'cost_centre' ? 'Cost centre' : 'Subsidiary') + (p.currency ? ' · ' + p.currency : '') + (p.hidden ? ' · Hidden, not in the group' : ''), group: false }))
       return pages.value.length > 1 && !scoped.value ? [{ value: 'group', label: 'Group', sub: 'Consolidated', group: true }, ...ps] : ps
     }
     const s = subj.value
     return [...(scoped.value ? [] : [{ value: 'group', label: 'Group', sub: 'Consolidated', group: true }]),
-      ...(s?.entities ?? []).map((e) => ({ value: 'entity:' + e.id, label: e.name, sub: e.kind === 'fund' ? 'Fund' : e.kind === 'spv' ? 'SPV' : 'Entity', group: false })),
+      ...(s?.entities ?? []).map((e) => ({ value: 'entity:' + e.id, label: e.name, sub: (e.kind === 'fund' ? 'Fund' : e.kind === 'spv' ? 'SPV' : 'Entity') + (e.hidden ? ' · Hidden, not in the group' : ''), group: false })),
       // Aidi OS: only the group's own entities and subsidiaries; portfolio companies have their own pages in Portfolio.
       ...(s?.companies ?? []).filter((c) => c.relationship === 'subsidiary').map((c) => ({ value: 'company:' + c.id, label: c.name, sub: 'Subsidiary', group: false }))]
   })

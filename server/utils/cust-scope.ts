@@ -3,10 +3,18 @@
 // always works on it, so its uploads and settings land on it. Someone limited to some companies only ever gets one of
 // theirs, never the group.
 import type { H3Event } from 'h3'
-export interface CustEntity { id: string; name: string; currency: string | null; main: boolean }
+export interface CustEntity { id: string; name: string; currency: string | null; main: boolean; hidden?: boolean; group_role?: string }
+// A hidden subsidiary is listed for admins only (marked hidden) and never counts towards the group: group sums use
+// groupEntities().
 export async function custEntities(): Promise<CustEntity[]> {
   const subs = await subsidiariesAllowed()
-  return (await db().query<CustEntity>("SELECT id, name, currency, parent_id IS NULL AS main FROM core.entities WHERE kind = 'operating' AND status <> 'closed'" + (subs ? '' : ' AND parent_id IS NULL') + ' ORDER BY (parent_id IS NOT NULL), created_at').catch(() => ({ rows: [] as CustEntity[] }))).rows
+  const rows = (await db().query<CustEntity>("SELECT id, name, currency, parent_id IS NULL AS main, hidden, group_role FROM core.entities WHERE kind = 'operating' AND status <> 'closed'" + (subs ? '' : ' AND parent_id IS NULL') + ' ORDER BY (parent_id IS NOT NULL), created_at').catch(() => ({ rows: [] as CustEntity[] }))).rows
+  return seesHidden() ? rows : rows.filter((e) => !e.hidden)
+}
+export async function groupEntities(): Promise<CustEntity[]> { return (await custEntities()).filter((e) => !e.hidden) }
+// Admins see hidden subsidiaries (and their own figures); nobody else does, public links included.
+export function seesHidden(): boolean {
+  try { return ((useEvent().context.user as { roles?: string[] } | undefined)?.roles ?? []).includes('admin') } catch { return false }
 }
 // Subsidiaries (their own Financials, customers and forecasts, and the group) are part of the Scale plan. On another
 // plan they are kept but not shown, and come back when the company moves to Scale. Aidi OS is not limited.

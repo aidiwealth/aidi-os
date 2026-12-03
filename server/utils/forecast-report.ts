@@ -46,7 +46,7 @@ export async function forecastPack(o: { subject?: string; id?: string; currency?
     return pack(f.name, f.ename ?? org.name, f.assumptions.currency || base, [{ a: f.assumptions, k: 1 }], f.assumptions)
   }
   const ents = await custEntities()
-  const ids = o.subject?.startsWith('entity:') ? [o.subject.slice(7)] : o.subject === 'group' && ents.length > 1 ? ents.map((e) => e.id) : [ents.find((e) => e.main)?.id ?? (await companyEntityId())].filter(Boolean) as string[]
+  const ids = o.subject?.startsWith('entity:') ? [o.subject.slice(7)] : o.subject === 'group' && ents.length > 1 ? ents.filter((e) => !e.hidden).map((e) => e.id) : [ents.find((e) => e.main)?.id ?? (await companyEntityId())].filter(Boolean) as string[]
   const fs = (await db().query<F>('SELECT id, entity_id, name, is_main, assumptions FROM financials.forecasts WHERE entity_id = ANY($1::uuid[]) ORDER BY is_main DESC, updated_at DESC', [ids])).rows
   const use = ids.map((id) => fs.find((f) => f.entity_id === id)).filter((x): x is F => !!x)
   if (!use.length) return null

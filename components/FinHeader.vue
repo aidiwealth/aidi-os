@@ -14,7 +14,7 @@ const title = (v: string, label: string) => (v === 'group' ? (co.value && mainNa
 const heading = computed(() => (current.value ? title(current.value.value, current.value.label) : 'Financials'))
 const meta = computed(() => {
   if (!current.value) return ''
-  if (current.value.group) return 'Consolidated · ' + currencyOf('group') + ' · ' + (co.value ? pages.value.length + ' companies' : 'every fund and entity')
+  if (current.value.group) return 'Consolidated · ' + currencyOf('group') + ' · ' + (co.value ? pages.value.filter((p) => !p.hidden).length + ' companies' : 'every fund and entity')
   return current.value.sub
 })
 // The same switcher as every other page (CompanyMenu); with edit rights it also opens for a lone company, to add one.

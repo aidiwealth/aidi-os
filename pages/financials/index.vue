@@ -4,7 +4,7 @@ const { canPath } = useModuleAccess()
 // Financials. Finvry companies: always their own company. Aidi OS: the group (consolidated) or any fund, entity or company.
 useHead({ title: 'Financials' })
 interface Line { key: string; label: string; section: string }
-interface Subjects { company: { subject: string; name: string; currency: string; reporting: string | null; rate_as_of: string | null; structure?: 'single' | 'group' | null } | null; entities: { id: string; name: string; kind: string }[]; companies: { id: string; name: string; relationship: string }[]; currencies: string[]; lines: Line[]; derived: { key: string; label: string }[]; pages?: { id: string; name: string; currency: string | null; main: boolean }[]; paid?: boolean }
+interface Subjects { company: { subject: string; name: string; currency: string; reporting: string | null; rate_as_of: string | null; structure?: 'single' | 'group' | null } | null; entities: { id: string; name: string; kind: string }[]; companies: { id: string; name: string; relationship: string }[]; currencies: string[]; lines: Line[]; derived: { key: string; label: string }[]; pages?: { id: string; name: string; currency: string | null; main: boolean; hidden?: boolean; group_role?: string }[]; paid?: boolean }
 interface St { id: string | null; period_end: string; period_type: string; currency: string; lines: Record<string, number>; kpis: Record<string, number>; detail?: Record<string, number>; notes: string | null; show_to_lps: boolean; source: string; derived: Record<string, number | null>; cf_generated?: boolean; parts?: { who: string; currency: string; rate: number; uses: { quote: string; month: string; per_usd: number; source: 'book' | 'book_near' | 'history' | 'daily'; from_month?: string }[]; lines: Record<string, number> }[]; left_out?: string[]; eliminated?: { receivables: number; payables: number; equity: number; unreconciled: number; income: number; costs: number; items: { line: string; name: string; value: number; who: string }[] } }
 // The company (or the group) being viewed lives in the address (?s=), shared with every Financials sub-page.
 const fs = await useFinScope()
@@ -41,12 +41,13 @@ async function addSub() {
   try { const r = await $fetch<{ subject: string }>('/api/financials/subsidiaries', { method: 'POST', body: { name: subForm.name, currency: subForm.currency, country: subForm.country } }); await refreshNuxtData(); subForm.open = false; subForm.name = ''; pickPage(r.subject) }
   catch (e) { subForm.msg = errOf(e, 'Could not add the subsidiary.') } finally { subForm.busy = false }
 }
-const ren = reactive({ open: false, name: '', currency: '', busy: false, msg: '' })
+const ren = reactive({ open: false, name: '', currency: '', role: 'operating', hidden: false, busy: false, msg: '' })
+const isAdmin = computed(() => (useNuxtData<{ roles: string[] }>('me').data.value?.roles ?? []).includes('admin'))
 const curPage = computed(() => pages.value.find((x) => 'entity:' + x.id === subject.value) ?? null)
-function openRename() { if (!curPage.value) return; Object.assign(ren, { open: true, name: curPage.value.name, currency: curPage.value.currency ?? baseCo.value?.currency ?? 'USD', msg: '' }) }
+function openRename() { if (!curPage.value) return; Object.assign(ren, { open: true, name: curPage.value.name, currency: curPage.value.currency ?? baseCo.value?.currency ?? 'USD', role: curPage.value.group_role ?? 'operating', hidden: !!curPage.value.hidden, msg: '' }) }
 async function saveRename() {
   ren.busy = true; ren.msg = ''
-  try { await $fetch('/api/financials/subsidiaries/' + curPage.value!.id, { method: 'POST', body: { name: ren.name, currency: curPage.value!.main ? undefined : ren.currency } }); await refreshNuxtData(); ren.open = false; if (!curPage.value?.main) currency.value = ren.currency }
+  try { await $fetch('/api/financials/subsidiaries/' + curPage.value!.id, { method: 'POST', body: { name: ren.name, currency: curPage.value!.main ? undefined : ren.currency, group_role: curPage.value!.main ? undefined : ren.role, hidden: curPage.value!.main || !isAdmin.value ? undefined : ren.hidden } }); await refreshNuxtData(); ren.open = false; if (!curPage.value?.main) currency.value = ren.currency }
   catch (e) { ren.msg = errOf(e, 'Could not rename.') } finally { ren.busy = false }
 }
 async function removeSub() {
@@ -431,6 +432,11 @@ const SECS = [['pl', 'Profit and loss', 'Revenue, costs and profit for the perio
     <AppModal :open="ren.open" :title="curPage?.main ? 'Rename this page' : 'Subsidiary'" @close="ren.open = false">
       <form id="renf" class="frm" @submit.prevent="saveRename"><label class="label">Name shown on this Financials page<input v-model="ren.name" required minlength="2" maxlength="120"></label>
         <label v-if="!curPage?.main" class="label">Currency<select v-model="ren.currency"><option v-for="c in ['USD', 'NGN', 'GBP', 'EUR', 'CAD', 'KES', 'GHS', 'ZAR', 'EGP', 'RWF', 'AED']" :key="c" :value="c">{{ c }}</option></select></label>
+        <fieldset v-if="!curPage?.main" class="grole"><legend>In the group</legend>
+          <label class="opt"><input v-model="ren.role" type="radio" value="operating"> <span><b>Operating company</b><em>Added into the group. A group month waits until this company has reported it.</em></span></label>
+          <label class="opt"><input v-model="ren.role" type="radio" value="cost_centre"> <span><b>Cost centre (pass-through)</b><em>Added into the group, but its months never set the group's latest month or hold it back. For a company that mainly carries costs or assets for the group.</em></span></label>
+        </fieldset>
+        <label v-if="!curPage?.main && isAdmin" class="opt hid"><input v-model="ren.hidden" type="checkbox"> <span><b>Hide this subsidiary</b><em>Only admins see it. Investors, board and investor links, viewers and the team see nothing from it, and its numbers are left out of the group for everyone.</em></span></label>
         <p v-if="ren.msg" class="error">{{ ren.msg }}</p></form>
       <template #foot><button v-if="!curPage?.main" class="link del" type="button" @click="removeSub">Remove subsidiary</button><button class="btn secondary" type="button" @click="ren.open = false">Cancel</button><button class="btn" type="submit" form="renf" :disabled="ren.busy">Save</button></template>
     </AppModal>
@@ -483,4 +489,7 @@ td { padding: 11px 14px; border-bottom: 1px solid var(--c-rule); font-size: 13.5
 .secf { border: 1px solid var(--c-rule-strong); padding: 10px 14px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; } .secf legend { font-size: 12.5px; font-weight: 500; padding: 0 4px; } .secf label { display: flex; gap: 8px; align-items: center; }
 .bnk { display: flex; justify-content: space-between; align-items: center; gap: 14px; border: 1px solid var(--c-rule-strong); background: #f6f8fb; padding: 11px 16px; font-size: 13.5px; margin-bottom: 12px; } .bnk .btn.sm { height: 30px; padding: 0 12px; font-size: 13px; flex: none; }
 .bdt { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .bdt th { text-align: left; font-weight: 500; font-size: 12px; color: var(--c-muted); padding: 6px 8px; border-bottom: 1px solid var(--c-rule); } .bdt td { padding: 7px 8px; border-bottom: 1px solid var(--c-rule); } .bdt .r { text-align: right; } .bdt .mut { color: var(--c-muted); font-size: 12px; }
+.grole { border: 1px solid var(--c-rule); padding: 10px 12px 4px; margin: 4px 0 0; } .grole legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.opt { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; cursor: pointer; } .opt input { margin-top: 3px; } .opt b { display: block; font-size: 14px; font-weight: 600; } .opt em { display: block; font-style: normal; font-size: 12.5px; color: var(--c-muted); line-height: 1.45; }
+.opt.hid { border: 1px solid var(--c-rule); padding: 10px 12px; margin-top: 4px; }
 </style>
