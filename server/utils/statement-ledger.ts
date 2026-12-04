@@ -25,7 +25,7 @@ export async function syncStatementLedger(): Promise<number> {
   await db().query(`INSERT INTO banking.balances (entity_id, account_label, as_of, balance, currency, source)
     SELECT DISTINCT ON (${STMT_LABEL_SQL}, s.period_end) a.entity_id, ${STMT_LABEL_SQL}, s.period_end, s.closing_balance, a.currency, 'statement'
       FROM banking.statements s JOIN banking.accounts a ON a.id = s.account_id WHERE a.active AND s.source <> 'feed' AND s.closing_balance IS NOT NULL ORDER BY ${STMT_LABEL_SQL}, s.period_end, s.created_at DESC
-    ON CONFLICT (organization_id, account_label, as_of) DO UPDATE SET balance = EXCLUDED.balance, currency = EXCLUDED.currency, entity_id = EXCLUDED.entity_id, source = 'statement', updated_at = now()`)
+    ON CONFLICT (organization_id, account_label, as_of) WHERE plaid_account_id IS NULL DO UPDATE SET balance = EXCLUDED.balance, currency = EXCLUDED.currency, entity_id = EXCLUDED.entity_id, source = 'statement', updated_at = now()`)
   // New transactions, a company at a time.
   const rows = (await db().query<{ id: string; d: string; description: string; amount: number; entity_id: string | null; currency: string; bank_name: string; account_name: string; last4: string | null }>(
     `SELECT t.id, t.txn_date::text AS d, t.description, t.amount::float AS amount, a.entity_id, a.currency, a.bank_name, a.account_name, a.last4

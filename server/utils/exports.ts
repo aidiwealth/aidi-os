@@ -21,7 +21,7 @@ export const EXPORTS: Record<string, Kind> = {
     const r = (await db().query<{ d: string; account: string | null; vendor: string; description: string; direction: string; amount: number; currency: string; category: string | null; category_by: string; source: string; company: string | null }>(
       `SELECT l.txn_date::text AS d, l.account_label AS account, l.vendor, l.description, l.direction, l.amount::float, l.currency, l.category, l.category_by, l.source, e.name AS company
          FROM banking.ledger l LEFT JOIN core.entities e ON e.id = coalesce(l.entity_id, $4::uuid)
-        WHERE l.txn_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR coalesce(l.entity_id, $4::uuid) = $3) ORDER BY l.txn_date, l.created_at LIMIT 200000`, [from, to, sc.group ? null : sc.entity, main])).rows
+        WHERE l.txn_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR coalesce(l.entity_id, $4::uuid) = $3) AND NOT ($3::uuid IS NULL AND core.entity_hidden(coalesce(l.entity_id, $4::uuid))) ORDER BY l.txn_date, l.created_at LIMIT 200000`, [from, to, sc.group ? null : sc.entity, main])).rows
     const cats = new Map(STD_CATS.map((c) => [c.key, c.label])), cat = (k: string | null) => (k ? cats.get(k) ?? k.replace(/^cat:[a-z_]+:/, '') : '')
     const BY: Record<string, string> = { auto: 'Suggested', ai: 'AI', rule: 'Your rule', manual: 'Set by you' }
     const rows: Cell[][] = []
@@ -35,7 +35,7 @@ export const EXPORTS: Record<string, Kind> = {
     const { sc, title } = await scopeName(event), main = await companyEntityId(), rate = await rateTo(sc.currency)
     const r = (await db().query<{ m: string; category: string | null; vendor: string; currency: string; amt: number }>(
       `SELECT to_char(txn_date, 'YYYY-MM') AS m, category, vendor, currency, sum(amount)::float AS amt FROM banking.ledger
-        WHERE direction = 'out' AND coalesce(category, '') NOT IN ('transfer', 'investment') AND txn_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR coalesce(entity_id, $4::uuid) = $3) GROUP BY 1, 2, 3, 4`, [from, to, sc.group ? null : sc.entity, main])).rows
+        WHERE direction = 'out' AND coalesce(category, '') NOT IN ('transfer', 'investment') AND txn_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR coalesce(entity_id, $4::uuid) = $3) AND NOT ($3::uuid IS NULL AND core.entity_hidden(coalesce(entity_id, $4::uuid))) GROUP BY 1, 2, 3, 4`, [from, to, sc.group ? null : sc.entity, main])).rows
     const cats = new Map(STD_CATS.map((c) => [c.key, c.label])), cat = (k: string | null) => (k ? cats.get(k) ?? k.replace(/^cat:[a-z_]+:/, '') : 'Uncategorised')
     const months = [...new Set(r.map((x) => x.m))].sort(), byCat = new Map<string, Record<string, number>>(), byVen = new Map<string, { cat: string; total: number }>()
     for (const x of r) { const v = x.amt * await rate(x.currency), c = cat(x.category), o = byCat.get(c) ?? {}; o[x.m] = (o[x.m] ?? 0) + v; byCat.set(c, o); const vv = byVen.get(x.vendor) ?? { cat: c, total: 0 }; vv.total += v; byVen.set(x.vendor, vv) }

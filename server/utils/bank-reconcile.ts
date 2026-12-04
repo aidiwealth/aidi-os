@@ -11,7 +11,7 @@ export async function saveBalances(entityId: string | null, account: string, cur
   const last = new Map<string, { date: string; balance: number }>()
   for (const p of points) { if (p.balance === null || !Number.isFinite(p.balance) || !p.date) continue; const m = p.date.slice(0, 7), ex = last.get(m); if (!ex || p.date >= ex.date) last.set(m, { date: p.date, balance: p.balance }) }
   for (const v of last.values()) await db().query(`INSERT INTO banking.balances (entity_id, account_label, as_of, balance, currency, source) VALUES ($1,$2,$3,$4,$5,$6)
-    ON CONFLICT (organization_id, account_label, as_of) DO UPDATE SET balance = EXCLUDED.balance, entity_id = EXCLUDED.entity_id, currency = EXCLUDED.currency, source = EXCLUDED.source, updated_at = now()`, [entityId, account.slice(0, 160), v.date, Math.round(v.balance * 100) / 100, currency, source])
+    ON CONFLICT (organization_id, account_label, as_of) WHERE plaid_account_id IS NULL DO UPDATE SET balance = EXCLUDED.balance, entity_id = EXCLUDED.entity_id, currency = EXCLUDED.currency, source = EXCLUDED.source, updated_at = now()`, [entityId, account.slice(0, 160), v.date, Math.round(v.balance * 100) / 100, currency, source])
   return last.size
 }
 
@@ -30,7 +30,8 @@ const close = (a: number, b: number, rel: number, abs: number) => Math.abs(a - b
 export async function reconView(sc: { group: boolean; entity: string | null; currency: string }, monthsBack = 12) {
   const cur = sc.currency, rate = await rateTo(cur), main = await companyEntityId(), ent = sc.group ? null : sc.entity
   const scope = sc.group ? 'group' : ent ?? 'group', subject = sc.group ? 'group' : ent ? 'entity:' + ent : 'group'
-  const inScope = (e: string | null) => ent === null || (e ?? main) === ent
+  const hidden = sc.group ? new Set((await db().query<{ id: string }>('SELECT id FROM core.entities WHERE hidden')).rows.map((r) => r.id)) : null
+  const inScope = (e: string | null) => { const id = e ?? main; return (ent === null || id === ent) && !(hidden && id && hidden.has(id)) }
   // Financials: cash and the P&L lines per month.
   const fin = new Map<string, Record<string, number | null>>()
   for (const r of (await loadStatements(subject, 'month', cur).catch(() => [])).filter((r) => r.period_type === 'month')) fin.set(String(r.period_end).slice(0, 7), deriveLines(r.lines as Lines, 1))
@@ -51,8 +52,11 @@ export async function reconView(sc: { group: boolean; entity: string | null; cur
   }
   // Balances: saved points plus the live feed's today, for the accounts in scope.
   const anchors = new Map<string, { as_of: string; balance: number; currency: string }[]>()
-  const saved = (await db().query<{ entity_id: string | null; account_label: string; as_of: string; balance: string; currency: string }>('SELECT entity_id, account_label, as_of::text, balance::text, currency FROM banking.balances')).rows
-  for (const b of [...saved.map((s) => ({ ...s, balance: Number(s.balance) })), ...(await feedAnchors())]) {
+  const saved = (await db().query<{ entity_id: string | null; account_label: string; as_of: string; balance: string; currency: string; source: string; plaid_account_id: string | null }>('SELECT entity_id, account_label, as_of::text, balance::text, currency, source, plaid_account_id FROM banking.balances')).rows
+  // A feed row with no account is the old shared balance. Once an account has its own row, that leftover is not cash.
+  const owned = new Set(saved.filter((s) => s.source === 'bank_feed' && s.plaid_account_id).map((s) => s.account_label))
+  const points = saved.filter((s) => !(s.source === 'bank_feed' && !s.plaid_account_id && owned.has(s.account_label)))
+  for (const b of [...points.map((s) => ({ ...s, balance: Number(s.balance) })), ...(await feedAnchors())]) {
     if (!inScope(b.entity_id)) continue
     ;(anchors.get(b.account_label) ?? anchors.set(b.account_label, []).get(b.account_label)!).push({ as_of: b.as_of, balance: b.balance, currency: b.currency })
     if (!acctCur.has(b.account_label)) { acctCur.set(b.account_label, b.currency); acctEnt.set(b.account_label, b.entity_id) }

@@ -60,7 +60,7 @@ export async function replacePlaidItem(oldId: string, newId: string): Promise<{ 
 
 export async function syncPlaidItem(it: PItem): Promise<{ added: number; modified: number; removed: number }> {
   // Accounts skipped (duplicates of ones already connected, or taken out) are not here, so their payments are left out.
-  const accts = new Map((await db().query<{ account_id: string; name: string; mask: string | null; type: string | null; subtype: string | null; entity_id: string | null }>('SELECT account_id, name, mask, type, subtype, entity_id FROM banking.plaid_accounts WHERE item_id = $1', [it.id])).rows.map((a) => [a.account_id, a]))
+  const accts = new Map((await db().query<{ id: string; account_id: string; name: string; mask: string | null; type: string | null; subtype: string | null; entity_id: string | null }>('SELECT id, account_id, name, mask, type, subtype, entity_id FROM banking.plaid_accounts WHERE item_id = $1', [it.id])).rows.map((a) => [a.account_id, a]))
   const cardKeys = await cardIssuerKeys(), token = decryptText(it.access_token_enc)
   const pages = async (start: string | null) => {
     const out: SyncPage = { added: [], modified: [], removed: [], next_cursor: start ?? '', has_more: true }
@@ -79,7 +79,7 @@ export async function syncPlaidItem(it: PItem): Promise<{ added: number; modifie
     if (t.pending || !a || (isDebt(a) && !isCard(a))) return null
     const card = isCard(a), cardPay = card ? t.amount < 0 && CARD_PAY.test(t.name) : t.amount > 0 && cardKeys.some((k) => vendorKey(t.name, t.merchant_name).key.startsWith(k)) && (CARD_PAY.test(t.name) || ['LOAN_PAYMENTS', 'TRANSFER_OUT'].includes(t.personal_finance_category?.primary ?? ''))
     // The bank reports money out as a positive amount.
-    return { entity: a.entity_id ?? it.entity_id, ref: t.transaction_id, date: t.date, description: t.name, vendor: t.merchant_name ?? null, amount: -t.amount, currency: t.iso_currency_code || t.unofficial_currency_code || 'USD', account: feedLabel(it.institution, a), bank_category: t.personal_finance_category?.primary ?? null, category: cardPay ? 'transfer' : card && t.amount < 0 ? 'other_income' : undefined }
+    return { entity: a.entity_id ?? it.entity_id, plaid: a.id, ref: t.transaction_id, date: t.date, description: t.name, vendor: t.merchant_name ?? null, amount: -t.amount, currency: t.iso_currency_code || t.unofficial_currency_code || 'USD', account: feedLabel(it.institution, a), bank_category: t.personal_finance_category?.primary ?? null, category: cardPay ? 'transfer' : card && t.amount < 0 ? 'other_income' : undefined }
   }
   const added = await addToLedger('bank_feed', p.added.map(toRail).filter((x): x is RailTxn => !!x), it.entity_id ?? await companyEntityId())
   let modified = 0
