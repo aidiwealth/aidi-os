@@ -6,7 +6,7 @@ interface Up { id: string; file_name: string | null; file_kind: string; period_s
 export interface UpAcc { key: string; label: string; entity_id: string | null; entity: string | null; currency: string; balance: number | null; as_of: string | null; count: number; from: string | null; to: string | null; sheet: boolean; uploads: Up[]
   kind?: 'bank' | 'brokerage'; cash?: number | null; holdings?: number | null; accrued?: number | null; include_holdings?: boolean; valuation_as_of?: string | null; recon?: { months: number; off: { month: string; why: string }[] } | null }
 export interface LiveAcc { id: string; item_id: string; name: string; mask: string | null; subtype: string | null; debt?: boolean; currency: string; current: string | null; available: string | null; updated_at: string; institution: string | null; error: string | null; entity_id?: string | null; entity?: string | null }
-export interface Skipped { id: string; item_id: string; name: string; mask: string | null; institution: string | null; reason: string; kept_in: string | null }
+export interface Skipped { id: string; item_id: string; name: string; mask: string | null; institution: string | null; reason: string; kept_in: string | null; dup_item?: string | null }
 export interface LiveData { available?: boolean; manage?: boolean; enabled: boolean; env: string; items: { id: string; institution: string | null; error: string | null; history_from?: string | null; short?: boolean }[]; accounts: LiveAcc[]; companies?: { id: string; name: string }[]; skipped?: Skipped[] }
 const props = defineProps<{ live: LiveData | null; uploaded: { accounts: UpAcc[] } | null; group?: boolean; ng?: boolean; entity?: string | null }>()
 const emit = defineEmits<{ upload: [a: UpAcc | null]; valuation: [a: UpAcc | null]; sheet: []; changed: []; refreshLive: [] }>()
@@ -64,6 +64,45 @@ async function useSkipped(s: Skipped) {
   try { await $fetch('/api/plaid/skipped/' + s.id, { method: 'POST', body: props.entity ? { entity_id: props.entity } : {} }); emit('changed') } catch (e) { msg.value = err(e) } finally { busy.value = '' }
 }
 const skipped = computed(() => props.live?.skipped ?? [])
+
+// Manage: one card per bank login (a bank connected twice shows as "login 1 of 2"), its accounts inside it, and the
+// accounts it skipped as one quiet line; statements grouped by company with the months they cover.
+const menu = ref('')
+const toggleMenu = (k: string) => { menu.value = menu.value === k ? '' : k }
+const closeMenu = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('.mw')) menu.value = '' }
+onMounted(() => document.addEventListener('click', closeMenu)); onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
+const reviewOpen = ref<string[]>([])
+const companies = computed(() => props.live?.companies ?? [])
+const mainCo = computed(() => companies.value[0]?.id ?? null)
+const conns = computed(() => {
+  const items = props.live?.items ?? []
+  return items.map((it) => {
+    const same = items.filter((x) => (x.institution ?? '') === (it.institution ?? ''))
+    return { ...it, nth: same.length > 1 ? same.indexOf(it) + 1 : 0, of: same.length, accounts: live.value.filter((a) => a.item_id === it.id), skipped: skipped.value.filter((x) => x.item_id === it.id) }
+  })
+})
+// Where a skipped duplicate is counted: "your other Chase login" when the same bank is connected twice.
+function keptWhere(x: Skipped) {
+  const k = conns.value.find((c) => c.id === x.dup_item)
+  return (k ? (k.of > 1 ? 'your other ' + (k.institution ?? 'bank') + ' login' : 'your ' + (k.institution ?? 'bank') + ' connection') : 'another connection') + (x.kept_in && companies.value.length > 1 ? ' (' + x.kept_in + ')' : '')
+}
+const masks = (xs: Skipped[]) => xs.map((x) => (x.mask ? '••' + x.mask : x.name)).join(', ')
+const liveTotal = computed(() => live.value.length)
+// Statement accounts by company, busiest first; the bar shows the months their statements cover.
+const MON = (d: string | null) => (d ? new Date(d.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : '')
+const span = computed(() => {
+  const t = (d: string) => new Date(d.slice(0, 10) + 'T00:00:00Z').getTime(), now = Date.now()
+  const froms = ups.value.map((a) => a.from).filter(Boolean) as string[]
+  const start = froms.length ? Math.min(...froms.map(t)) : now
+  return { start, now, w: Math.max(now - start, 1), t }
+})
+const bar = (a: UpAcc) => { const s = span.value; if (!a.from || !a.to) return null; return { left: ((s.t(a.from) - s.start) / s.w) * 100 + '%', right: Math.max(0, ((s.now - s.t(a.to)) / s.w) * 100) + '%' } }
+const stale = (a: UpAcc) => !!a.to && a.kind !== 'brokerage' && Date.now() - new Date(a.to.slice(0, 10)).getTime() > 62 * 86400000
+const upGroups = computed(() => {
+  const m = new Map<string, UpAcc[]>()
+  for (const a of [...ups.value].sort((x, y) => y.count - x.count)) { const k = a.entity ?? ''; if (!m.has(k)) m.set(k, []); m.get(k)!.push(a) }
+  return [...m.entries()].map(([name, accts]) => ({ name, accts, payments: accts.reduce((n, a) => n + a.count, 0), cur: [...new Set(accts.map((a) => SYM[a.currency]?.trim() || a.currency))].join(' · ') }))
+})
 const brief = (v: number, c: string) => briefMoney(v, c)
 const mon = (ym: string) => new Date(ym + '-15T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 function add(k: 'bank' | 'statement' | 'sheet') { addOpen.value = false; if (k === 'bank') void pl.connect(); else if (k === 'sheet') emit('sheet'); else emit('upload', null) }
@@ -118,39 +157,78 @@ function add(k: 'bank' | 'statement' | 'sheet') { addOpen.value = false; if (k =
     <p v-if="attention.length && !manage" class="warn">{{ attention.map((i) => (i.institution ?? 'A bank') + ' needs you to sign in again').join(' · ') }}. <button class="lk" type="button" @click="pl.reconnect(attention[0]!.id)">Reconnect</button></p>
 
     <div v-if="manage" class="mg">
-      <template v-if="live.length">
-        <h3>Live connections</h3>
-        <div v-for="it in props.live?.items ?? []" :key="it.id" class="row"><b>{{ it.institution ?? 'Bank' }}</b><span class="mut">{{ it.error ? 'Needs attention' : live.filter((a) => a.item_id === it.id).length + (live.filter((a) => a.item_id === it.id).length === 1 ? ' account' : ' accounts') }}{{ it.history_from ? ' · since ' + day(it.history_from) : '' }}</span><button v-if="it.short && !it.error" class="lk" type="button" @click="twoYears(it)">Get 2 years of history</button>
-          <span class="sp" /><button v-if="it.error" class="lk" type="button" @click="pl.reconnect(it.id)">Reconnect</button><button v-else class="lk" type="button" @click="pl.resync(it.id, it.institution)">Start over</button><button class="lk" type="button" @click="pl.disconnect(it.id, it.institution)">Disconnect</button><button class="lk red" type="button" @click="pl.disconnect(it.id, it.institution, true)">Disconnect and delete</button></div>
-        <div v-for="a in live" :key="'m' + a.id" class="row la"><span class="fn">{{ a.institution ?? 'Bank' }} · {{ a.name }}{{ a.mask ? ' ··' + a.mask : '' }}</span><span class="sp" />
-          <label v-if="(props.live?.companies ?? []).length > 1" class="co">Company <select :value="a.entity_id ?? ''" :disabled="busy === a.id" @change="moveAcc(a, ($event.target as HTMLSelectElement).value)"><option v-for="c in props.live?.companies ?? []" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
-          <button class="lk red" type="button" :disabled="busy === a.id" @click="removeAcc(a)">Take out</button></div>
-        <div v-if="(props.live?.items ?? []).length > 1" class="row all"><span class="mut">Clear every live bank's payments and bring them in again</span><span class="sp" /><button class="lk" type="button" @click="pl.resetAll()">Start over with all</button></div>
-      </template>
-      <template v-if="skipped.length">
-        <h3>Not used</h3>
-        <div v-for="s in skipped" :key="s.id" class="row la"><span class="fn">{{ s.institution ?? 'Bank' }} · {{ s.name }}{{ s.mask ? ' ··' + s.mask : '' }}</span><span class="mut">{{ s.reason === 'duplicate' ? 'Already connected' + (s.kept_in ? ' under ' + s.kept_in : '') + ', so not added twice' : 'Taken out' }}</span><span class="sp" />
-          <button class="lk" type="button" :disabled="busy === s.id" @click="useSkipped(s)">{{ s.reason === 'duplicate' ? 'Use it anyway' : 'Use it again' }}</button></div>
-      </template>
-      <template v-if="ups.length">
-        <h3>From statements</h3>
-        <div v-for="a in ups" :key="a.key" class="acc">
-          <button class="row ah" type="button" :aria-expanded="open === a.key" @click="open = open === a.key ? '' : a.key"><b>{{ a.label }}</b><span class="mut">{{ group && a.entity ? a.entity + ' · ' : '' }}{{ a.count.toLocaleString('en-US') }} payments{{ a.uploads.length ? ' · ' + a.uploads.length + ' statement' + (a.uploads.length === 1 ? '' : 's') : '' }}</span><span class="sp" />
-            <svg :class="{ up: open === a.key }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" /></svg></button>
-          <div v-if="open === a.key" class="ab">
-            <div v-for="u in a.uploads" :key="u.id" class="ur"><span class="fn">{{ u.file_name ?? 'Statement' }}</span><span class="mut">{{ day(u.period_start) }} – {{ day(u.period_end) }}</span><span class="sp" />
-              <button class="lk red" type="button" :disabled="busy === u.id" @click="del(a, u)">{{ busy === u.id ? 'Deleting…' : 'Delete' }}</button></div>
-            <p v-if="!a.uploads.length && a.count" class="mut ur">Older upload or linked sheet</p>
-            <template v-if="a.kind === 'brokerage'">
-              <div class="ur"><span class="fn">Month-end valuations</span><span class="mut">{{ a.recon?.months ?? 0 }} month{{ a.recon?.months === 1 ? '' : 's' }}{{ a.valuation_as_of ? ' to ' + day(a.valuation_as_of) : '' }}</span><span class="sp" />
-                <span :class="a.recon?.off.length ? 'bad' : 'good'">{{ !a.recon?.months ? 'None yet' : a.recon.off.length ? new Set(a.recon.off.map((o) => o.month)).size + ' month(s) do not reconcile' : 'Reconciles every month' }}</span></div>
-              <p v-for="o in (a.recon?.off ?? []).slice(0, 4)" :key="o.month + o.why" class="mut ur">{{ mon(o.month) }}: {{ o.why }}</p>
-              <label class="ur chk"><input type="checkbox" :checked="a.include_holdings !== false" @change="setHoldings(a, ($event.target as HTMLInputElement).checked)"> Count holdings in the total{{ a.accrued ? ' (accrued interest of ' + fmt(a.accrued, a.currency) + ' is not counted)' : '' }}</label>
+      <section v-if="conns.length" class="ms">
+        <div class="msh"><h3>Live bank connections</h3><span class="mut">{{ conns.length }} {{ conns.length === 1 ? 'login' : 'logins' }} · {{ liveTotal }} {{ liveTotal === 1 ? 'account' : 'accounts' }}</span><span class="sp" />
+          <button v-if="conns.length > 1" class="lk" type="button" @click="pl.resetAll()">Start over with all</button>
+          <button v-if="canConnect" class="lk" type="button" :disabled="plBusy" @click="pl.connect()">+ Connect a bank</button></div>
+        <div class="conns">
+          <div v-for="c in conns" :key="c.id" class="conn">
+            <div class="ch"><span class="mono" aria-hidden="true">{{ (c.institution ?? 'B').slice(0, 1).toUpperCase() }}</span>
+              <div class="ct"><b>{{ c.institution ?? 'Bank' }}</b><span>{{ c.history_from ? 'Since ' + day(c.history_from) : 'Connected' }}{{ c.nth ? ' · login ' + c.nth + ' of ' + c.of : '' }}</span></div><span class="sp" />
+              <span v-if="c.error" class="st bad">Needs sign-in</span><span v-else-if="c.short" class="st warn">Recent payments only</span><span v-else class="st"><i />Up to date</span>
+              <button v-if="c.error" class="btn sm" type="button" @click="pl.reconnect(c.id)">Sign in again</button>
+              <div class="mw"><button class="dots" type="button" :aria-expanded="menu === 'c' + c.id" aria-label="Connection options" @click="toggleMenu('c' + c.id)">⋯</button>
+                <div v-if="menu === 'c' + c.id" class="menu" role="menu">
+                  <button v-if="c.short && !c.error" type="button" @click="menu = ''; twoYears(c)">Get 2 years of history<small>Sign in again; older payments come in</small></button>
+                  <button v-if="!c.error" type="button" @click="menu = ''; pl.resync(c.id, c.institution)">Start over<small>Clear its payments and bring them in again</small></button>
+                  <button v-else type="button" @click="menu = ''; pl.reconnect(c.id)">Sign in again<small>The bank needs you to reconnect</small></button>
+                  <hr><button type="button" @click="menu = ''; pl.disconnect(c.id, c.institution)">Disconnect<small>Keep its payments; stop updating</small></button>
+                  <button class="red" type="button" @click="menu = ''; pl.disconnect(c.id, c.institution, true)">Disconnect and delete<small>Remove the connection and its payments</small></button>
+                </div></div>
+            </div>
+            <div v-for="a in c.accounts" :key="a.id" class="ac" :class="{ solo: companies.length < 2 }">
+              <div class="an"><b>{{ a.name }}</b><em>{{ a.mask ? '••' + a.mask : a.debt ? 'Card' : '' }}</em></div>
+              <div class="bal">{{ a.debt && a.current !== null ? brief(Math.abs(Number(a.current)), a.currency) : a.current === null ? '—' : brief(Number(a.current), a.currency) }}<small v-if="a.debt"> owed</small></div>
+              <select v-if="companies.length > 1" class="pill" :class="{ other: a.entity_id && a.entity_id !== mainCo }" :value="a.entity_id ?? ''" :disabled="busy === a.id" :aria-label="'Company for ' + a.name" @change="moveAcc(a, ($event.target as HTMLSelectElement).value)"><option v-for="co in companies" :key="co.id" :value="co.id">{{ co.name }}</option></select>
+              <div class="mw"><button class="x" type="button" :aria-label="'Options for ' + a.name" @click="toggleMenu('a' + a.id)">⋯</button>
+                <div v-if="menu === 'a' + a.id" class="menu" role="menu"><button class="red" type="button" :disabled="busy === a.id" @click="menu = ''; removeAcc(a)">Take out<small>Not this workspace's: leave its money out</small></button></div></div>
+            </div>
+            <p v-if="!c.accounts.length && !c.skipped.length" class="none-a">{{ c.error ? 'Sign in again to see its accounts.' : 'No accounts from this login yet.' }}</p>
+            <template v-for="grp in [c.skipped.filter((x) => x.reason === 'duplicate'), c.skipped.filter((x) => x.reason !== 'duplicate')]" :key="grp.length + (grp[0]?.reason ?? '')">
+              <div v-if="grp.length" class="skip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 7h11M8 12h11M8 17h11M4 7h.01M4 12h.01M4 17h.01" /></svg>
+                <span v-if="grp[0]!.reason === 'duplicate' && grp.length === 1"><b>{{ grp[0]!.name }} {{ grp[0]!.mask ? '••' + grp[0]!.mask : '' }}</b> is already counted in {{ keptWhere(grp[0]!) }}</span>
+                <span v-else-if="grp[0]!.reason === 'duplicate'"><b>{{ grp.length }} accounts</b> ({{ masks(grp) }}) are already counted in {{ keptWhere(grp[0]!) }}, so they aren't added twice</span>
+                <span v-else><b>Taken out:</b> {{ grp.map((x) => x.name + (x.mask ? ' ••' + x.mask : '')).join(', ') }}</span>
+                <span class="sp" />
+                <button v-if="grp.length === 1" class="lk" type="button" :disabled="busy === grp[0]!.id" @click="useSkipped(grp[0]!)">{{ grp[0]!.reason === 'duplicate' ? "It's a different account" : 'Use it again' }}</button>
+                <button v-else class="lk" type="button" @click="reviewOpen = reviewOpen.includes(c.id + grp[0]!.reason) ? reviewOpen.filter((k) => k !== c.id + grp[0]!.reason) : [...reviewOpen, c.id + grp[0]!.reason]">{{ reviewOpen.includes(c.id + grp[0]!.reason) ? 'Hide' : 'Review' }}</button>
+              </div>
+              <template v-if="grp.length > 1 && reviewOpen.includes(c.id + grp[0]!.reason)">
+                <div v-for="x in grp" :key="x.id" class="skip sub"><span>{{ x.name }} {{ x.mask ? '••' + x.mask : '' }}</span><span class="sp" /><button class="lk" type="button" :disabled="busy === x.id" @click="useSkipped(x)">{{ x.reason === 'duplicate' ? "It's a different account" : 'Use it again' }}</button></div>
+              </template>
             </template>
-            <div class="aa"><button class="lk" type="button" @click="emit('valuation', a)">{{ a.kind === 'brokerage' ? '+ Upload valuations' : 'This is a brokerage account' }}</button><button class="lk" type="button" @click="emit('upload', a)">+ Upload statement</button><button class="lk red" type="button" :disabled="busy === a.key" @click="clear(a)">{{ busy === a.key ? 'Clearing…' : 'Clear account' }}</button></div>
           </div>
         </div>
-      </template>
+      </section>
+      <section v-if="ups.length" class="ms">
+        <div class="msh"><h3>From statements</h3><span class="mut">{{ ups.length }} {{ ups.length === 1 ? 'account' : 'accounts' }}</span><span class="sp" /><button class="lk" type="button" @click="emit('upload', null)">+ Upload a statement</button></div>
+        <div v-for="g in upGroups" :key="g.name" class="cog">
+          <div v-if="upGroups.length > 1 || (group && g.name)" class="coh"><b>{{ g.name || 'Accounts' }}</b><span>{{ g.accts.length }} {{ g.accts.length === 1 ? 'account' : 'accounts' }} · {{ g.cur }}{{ g.payments ? ' · ' + g.payments.toLocaleString('en-US') + ' payments' : '' }}</span></div>
+          <div v-for="a in g.accts" :key="a.key" class="acc">
+            <button class="srow" type="button" :aria-expanded="open === a.key" @click="open = open === a.key ? '' : a.key">
+              <span class="sn"><b>{{ a.label }}</b><span v-if="a.kind === 'brokerage'" class="tg">Brokerage</span><span v-if="a.sheet" class="tg">Sheet</span></span>
+              <span class="mut num">{{ a.kind === 'brokerage' && !a.count ? 'Valuations only' : a.count.toLocaleString('en-US') + ' payments' }}</span>
+              <span class="cov"><span class="mut" :class="{ warn: stale(a) }">{{ stale(a) ? 'Last statement ' + MON(a.to) : a.kind === 'brokerage' && !a.from ? (a.valuation_as_of ? 'Month-end to ' + MON(a.valuation_as_of) : 'No valuations yet') : a.from && a.to ? MON(a.from) + ' – ' + MON(a.to) : 'No dates yet' }}</span>
+                <span v-if="bar(a)" class="bar"><i :style="bar(a)!" /></span></span>
+              <span class="num bv">{{ a.balance === null ? '—' : brief(a.balance, a.currency) }}</span>
+              <svg :class="{ up: open === a.key }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" /></svg></button>
+            <div v-if="open === a.key" class="ab">
+              <div v-for="u in a.uploads" :key="u.id" class="ur"><span class="fn">{{ u.file_name ?? 'Statement' }}</span><span class="mut">{{ day(u.period_start) }} – {{ day(u.period_end) }}</span><span class="sp" />
+                <button class="lk red" type="button" :disabled="busy === u.id" @click="del(a, u)">{{ busy === u.id ? 'Deleting…' : 'Delete' }}</button></div>
+              <p v-if="!a.uploads.length && a.count" class="mut ur">Older upload or linked sheet</p>
+              <template v-if="a.kind === 'brokerage'">
+                <div class="ur"><span class="fn">Month-end valuations</span><span class="mut">{{ a.recon?.months ?? 0 }} month{{ a.recon?.months === 1 ? '' : 's' }}{{ a.valuation_as_of ? ' to ' + day(a.valuation_as_of) : '' }}</span><span class="sp" />
+                  <span :class="a.recon?.off.length ? 'bad' : 'good'">{{ !a.recon?.months ? 'None yet' : a.recon.off.length ? new Set(a.recon.off.map((o) => o.month)).size + ' month(s) do not reconcile' : 'Reconciles every month' }}</span></div>
+                <p v-for="o in (a.recon?.off ?? []).slice(0, 4)" :key="o.month + o.why" class="mut ur">{{ mon(o.month) }}: {{ o.why }}</p>
+                <label class="ur chk"><input type="checkbox" :checked="a.include_holdings !== false" @change="setHoldings(a, ($event.target as HTMLInputElement).checked)"> Count holdings in the total{{ a.accrued ? ' (accrued interest of ' + fmt(a.accrued, a.currency) + ' is not counted)' : '' }}</label>
+              </template>
+              <div class="aa"><button class="lk" type="button" @click="emit('valuation', a)">{{ a.kind === 'brokerage' ? '+ Upload valuations' : 'This is a brokerage account' }}</button><button class="lk" type="button" @click="emit('upload', a)">+ Upload statement</button><button class="lk red" type="button" :disabled="busy === a.key" @click="clear(a)">{{ busy === a.key ? 'Clearing…' : 'Clear account' }}</button></div>
+            </div>
+          </div>
+        </div>
+        <p v-if="ups.some((a) => bar(a))" class="cap">Bars show the months each account's statements cover, up to today.</p>
+      </section>
     </div>
     <p v-if="msg || plMsg" class="msg">{{ msg || plMsg }}</p>
   </section>
@@ -195,4 +273,35 @@ function add(k: 'bank' | 'statement' | 'sheet') { addOpen.value = false; if (k =
 .msg { margin: 0; font-size: 13px; color: var(--c-ink-soft); }
 @media (max-width: 640px) { .tr .mut { display: none; } .bc { flex-basis: 210px; } }
 .row.la { font-size: 13px; } .row.la .fn { overflow-wrap: anywhere; } .co { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-muted); } .co select { font: inherit; font-size: 12.5px; padding: 3px 6px; max-width: 200px; }
+.ms + .ms { margin-top: 22px; } .msh { display: flex; align-items: baseline; gap: 12px; margin: 12px 0 10px; flex-wrap: wrap; } .msh h3 { margin: 0 !important; }
+.conns { display: grid; gap: 10px; } .conn { border: 1px solid var(--c-rule-strong); }
+.ch { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--c-paper-3); border-bottom: 1px solid var(--c-rule); flex-wrap: wrap; }
+.mono { width: 28px; height: 28px; display: grid; place-items: center; background: var(--c-navy); color: #fff; font-weight: 600; font-size: 13px; flex: none; }
+.ct b { display: block; color: var(--c-ink); font-size: 14px; font-weight: 600; line-height: 1.3; } .ct span { font-size: 12.5px; color: var(--c-muted); }
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-blue-deep); background: var(--c-signal-soft); padding: 2px 8px; } .st i { width: 6px; height: 6px; border-radius: 50%; background: var(--c-sky); }
+.st.warn { color: var(--c-warn); background: rgba(181,71,8,.08); } .st.bad { color: var(--c-danger); background: rgba(180,35,24,.07); }
+.mw { position: relative; }
+.dots, .x { width: 30px; height: 30px; display: grid; place-items: center; background: #fff; border: 1px solid var(--c-rule-strong); color: var(--c-ink-soft); cursor: pointer; font-size: 16px; line-height: 1; } .x { border-color: transparent; background: none; color: var(--c-muted); } .x:hover, .dots:hover { color: var(--c-navy); }
+.menu { position: absolute; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--c-rule-strong); box-shadow: 0 12px 28px -12px rgba(12,26,46,.3); min-width: 240px; padding: 6px; z-index: 6; }
+.menu button { display: block; width: 100%; text-align: left; background: none; border: 0; font: inherit; padding: 8px 10px; font-size: 13.5px; color: var(--c-ink); cursor: pointer; } .menu button:hover { background: var(--c-paper-2); }
+.menu button small { display: block; color: var(--c-muted); font-size: 12px; } .menu hr { border: 0; border-top: 1px solid var(--c-rule); margin: 4px 0; } .menu .red { color: var(--c-danger); }
+.ac { display: grid; grid-template-columns: minmax(0, 1fr) 130px 200px 30px; align-items: center; gap: 12px; padding: 9px 12px; border-top: 1px solid var(--c-rule); } .ch + .ac { border-top: 0; }
+.ac.solo { grid-template-columns: minmax(0, 1fr) 130px 30px; }
+.an { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .an b { color: var(--c-ink); font-weight: 500; font-size: 13.5px; } .an em { font-style: normal; color: var(--c-muted); font-size: 12.5px; margin-left: 8px; }
+.bal { text-align: right; font-variant-numeric: tabular-nums; color: var(--c-ink); font-weight: 500; font-size: 13.5px; } .bal small { color: var(--c-muted); font-weight: 400; }
+.pill { appearance: none; border: 1px solid var(--c-rule-strong); background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%236e737b' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center; font: inherit; font-size: 13px; padding: 5px 26px 5px 10px; width: 100%; color: var(--c-ink); cursor: pointer; }
+.pill.other { background-color: var(--c-signal-soft); border-color: transparent; color: var(--c-blue-deep); font-weight: 500; }
+.none-a { margin: 0; padding: 10px 12px; font-size: 13px; color: var(--c-muted); }
+.skip { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px dashed var(--c-rule-strong); font-size: 12.5px; color: var(--c-muted); } .skip svg { width: 14px; height: 14px; flex: none; } .skip b { color: var(--c-ink-soft); font-weight: 500; }
+.skip.sub { border-top: 1px solid var(--c-rule); padding-left: 36px; }
+.cog + .cog { margin-top: 12px; } .coh { display: flex; align-items: baseline; gap: 10px; padding: 8px 0 6px; border-bottom: 1px solid var(--c-rule-strong); flex-wrap: wrap; } .coh b { color: var(--c-ink); font-size: 13.5px; font-weight: 600; } .coh span { font-size: 12px; color: var(--c-muted); }
+.srow { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 130px 190px 110px 16px; gap: 12px; align-items: center; padding: 10px 0; border: 0; border-bottom: 1px solid var(--c-rule); background: none; font: inherit; text-align: left; cursor: pointer; } .srow:hover { background: var(--c-paper-3); }
+.srow svg { width: 14px; height: 14px; color: var(--c-muted); transition: transform .15s; } .srow svg.up { transform: rotate(180deg); }
+.sn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sn b { color: var(--c-ink); font-weight: 500; font-size: 13.5px; } .tg { font-size: 11px; padding: 1px 6px; background: var(--c-paper-2); color: var(--c-muted); margin-left: 8px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; } .bv { color: var(--c-ink); font-size: 13.5px; }
+.cov { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .cov .mut { font-size: 12px; } .cov .warn { color: var(--c-warn); }
+.bar { height: 4px; background: var(--c-paper-2); position: relative; display: block; } .bar i { position: absolute; top: 0; bottom: 0; background: var(--c-sky); }
+.cap { font-size: 12px; color: var(--c-muted); margin: 10px 0 0; }
+@media (max-width: 720px) { .ac { grid-template-columns: minmax(0, 1fr) auto 30px; } .ac .pill { grid-column: 1 / -1; grid-row: 2; } .ac.solo { grid-template-columns: minmax(0, 1fr) auto 30px; }
+  .srow { grid-template-columns: minmax(0, 1fr) auto 16px; } .srow .num:not(.bv), .srow .cov { display: none; } }
 </style>

@@ -40,11 +40,11 @@ export default defineEventHandler(async (event): Promise<Record<string, unknown>
   const ents = org.kind === 'company' ? await custEntities() : []
   const entName = new Map(ents.map((e) => [e.id, e.name]))
   // Accounts a connection returned that are not used: duplicates of ones already connected, or taken out by hand.
-  const skipped = manage ? (await db().query<{ id: string; item_id: string; name: string; mask: string | null; reason: string; dup_entity: string | null; institution: string | null }>(
-    `SELECT s.id, s.item_id, s.name, s.mask, s.reason, coalesce(k.entity_id, ki.entity_id) AS dup_entity, i.institution FROM banking.plaid_skipped s JOIN banking.plaid_items i ON i.id = s.item_id
+  const skipped = manage ? (await db().query<{ id: string; item_id: string; name: string; mask: string | null; reason: string; dup_entity: string | null; dup_item: string | null; institution: string | null }>(
+    `SELECT s.id, s.item_id, s.name, s.mask, s.reason, coalesce(k.entity_id, ki.entity_id) AS dup_entity, k.item_id AS dup_item, i.institution FROM banking.plaid_skipped s JOIN banking.plaid_items i ON i.id = s.item_id
        LEFT JOIN banking.plaid_accounts k ON k.id = s.duplicate_of LEFT JOIN banking.plaid_items ki ON ki.id = k.item_id WHERE s.skip ORDER BY i.institution, s.name`)).rows
     .filter((s) => !scopeIds.length || s.reason !== 'duplicate' || inLimit(s.dup_entity ?? main))
-    .map((s) => ({ id: s.id, item_id: s.item_id, name: s.name, mask: s.mask, institution: s.institution, reason: s.reason, kept_in: s.reason === 'duplicate' ? entName.get(s.dup_entity ?? main ?? '') ?? null : null })) : []
+    .map((s) => ({ id: s.id, item_id: s.item_id, name: s.name, mask: s.mask, institution: s.institution, reason: s.reason, dup_item: s.dup_item, kept_in: s.reason === 'duplicate' ? entName.get(s.dup_entity ?? main ?? '') ?? null : null })) : []
   const to = (org.settings.reporting_currency as string) || (org.settings.currency as string) || 'USD'
   // Cards and loans are money owed, not cash: shown apart and left out of the bank balance.
   const accts = accts0.map((a) => ({ ...a, debt: isDebt(a) }))
