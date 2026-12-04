@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
     await db().query('DELETE FROM banking.accounts WHERE id = ANY($1::uuid[])', [own])
   }
   await db().query("DELETE FROM banking.ledger WHERE source = 'bank_feed' AND plaid_account_id = $1", [a.id])
-  await db().query("DELETE FROM banking.balances WHERE source = 'bank_feed' AND plaid_account_id = $1", [a.id]).catch(() => {})
+  await db().query("DELETE FROM banking.balances WHERE source = 'bank_feed' AND (plaid_account_id = $1 OR (plaid_account_id IS NULL AND account_label = $2))", [a.id, label]).catch(() => {})
   await db().query('DELETE FROM banking.plaid_accounts WHERE id = $1', [a.id])
   await audit({ event, actorUserId: user.userId, action: 'plaid.account_removed', objectType: 'plaid_account', objectId: a.id, detail: { label } })
   return { ok: true }

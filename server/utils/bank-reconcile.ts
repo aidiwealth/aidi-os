@@ -52,8 +52,11 @@ export async function reconView(sc: { group: boolean; entity: string | null; cur
   }
   // Balances: saved points plus the live feed's today, for the accounts in scope.
   const anchors = new Map<string, { as_of: string; balance: number; currency: string }[]>()
-  const saved = (await db().query<{ entity_id: string | null; account_label: string; as_of: string; balance: string; currency: string }>('SELECT entity_id, account_label, as_of::text, balance::text, currency FROM banking.balances')).rows
-  for (const b of [...saved.map((s) => ({ ...s, balance: Number(s.balance) })), ...(await feedAnchors())]) {
+  const saved = (await db().query<{ entity_id: string | null; account_label: string; as_of: string; balance: string; currency: string; source: string; plaid_account_id: string | null }>('SELECT entity_id, account_label, as_of::text, balance::text, currency, source, plaid_account_id FROM banking.balances')).rows
+  // A feed row with no account is the old shared balance. Once an account has its own row, that leftover is not cash.
+  const owned = new Set(saved.filter((s) => s.source === 'bank_feed' && s.plaid_account_id).map((s) => s.account_label))
+  const points = saved.filter((s) => !(s.source === 'bank_feed' && !s.plaid_account_id && owned.has(s.account_label)))
+  for (const b of [...points.map((s) => ({ ...s, balance: Number(s.balance) })), ...(await feedAnchors())]) {
     if (!inScope(b.entity_id)) continue
     ;(anchors.get(b.account_label) ?? anchors.set(b.account_label, []).get(b.account_label)!).push({ as_of: b.as_of, balance: b.balance, currency: b.currency })
     if (!acctCur.has(b.account_label)) { acctCur.set(b.account_label, b.currency); acctEnt.set(b.account_label, b.entity_id) }

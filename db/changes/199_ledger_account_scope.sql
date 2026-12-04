@@ -44,6 +44,10 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS balances_label_day ON banking.balances (organization_id, account_label, as_of) WHERE plaid_account_id IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS balances_plaid_day ON banking.balances (organization_id, plaid_account_id, as_of) WHERE plaid_account_id IS NOT NULL;
 
+-- A feed balance left without an account is a shared label. It is not any one account's cash, and a later per-account
+-- row must not sit beside it.
+DELETE FROM banking.balances WHERE source = 'bank_feed' AND plaid_account_id IS NULL;
+
 -- The account's own company when it has one. An account with none stays with its connection, and only when that
 -- connection is visible. There is no fallback to some other company the caller can see: a hidden connection must
 -- not become an in-scope operating company.
