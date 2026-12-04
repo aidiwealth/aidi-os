@@ -30,8 +30,9 @@ CREATE POLICY hidden_entity ON banking.plaid_accounts AS RESTRICTIVE FOR ALL
   USING (core.is_bypass() OR core.see_hidden() OR NOT core.entity_hidden(coalesce(plaid_accounts.entity_id, (SELECT i.entity_id FROM banking.plaid_items i WHERE i.id = plaid_accounts.item_id)))) WITH CHECK (true);
 
 -- Duplicates already in: the same bank, account name, last digits and type in two connections of one workspace. The
--- first connection's account is kept; the later one is skipped, with its copies of the payments (the later of each
--- identical pair) removed, and the payments left following the kept account's company.
+-- first connection's account is kept; the later one is skipped. A payment is removed only when its source_ref is that
+-- duplicate account's own reference. Two real payments on the same day, with the same amount, direction and
+-- description, stay. Payments left follow the kept account's company.
 CREATE TEMP TABLE dup ON COMMIT DROP AS
   WITH a AS (
     SELECT pa.id, pa.item_id, pa.account_id, pa.name, pa.mask, pa.type, pa.subtype, pa.currency, pa.entity_id, i.organization_id AS org, i.institution, i.entity_id AS item_entity, i.created_at AS item_created
@@ -43,11 +44,12 @@ CREATE TEMP TABLE dup ON COMMIT DROP AS
 INSERT INTO banking.plaid_skipped (organization_id, item_id, account_id, name, mask, type, subtype, currency, reason, duplicate_of)
   SELECT org, item_id, account_id, name, mask, type, subtype, currency, 'duplicate', keep_id FROM dup ON CONFLICT (account_id) DO NOTHING;
 
-WITH g AS (
-  SELECT l.id, row_number() OVER (g ORDER BY l.created_at, l.id) AS rn, count(*) OVER g AS n FROM banking.ledger l
-   WHERE l.source = 'bank_feed' AND EXISTS (SELECT 1 FROM dup d WHERE d.org = l.organization_id AND d.label = l.account_label)
-  WINDOW g AS (PARTITION BY l.organization_id, l.account_label, l.txn_date, l.amount, l.direction, l.description))
-DELETE FROM banking.ledger WHERE id IN (SELECT id FROM g WHERE n >= 2 AND rn > ceil(n / 2.0));
+DELETE FROM banking.ledger l
+ USING dup d
+ WHERE l.source = 'bank_feed'
+   AND l.organization_id = d.org
+   AND l.account_label = d.label
+   AND l.source_ref = d.account_id;
 
 UPDATE banking.ledger l SET entity_id = coalesce(k.entity_id, ki.entity_id, l.entity_id)
   FROM dup d JOIN banking.plaid_accounts k ON k.id = d.keep_id JOIN banking.plaid_items ki ON ki.id = k.item_id
