@@ -17,44 +17,45 @@ export const feedLabel = (inst: string | null, a: { name: string; mask: string |
 export async function resyncPlaidItem(id: string): Promise<{ removed: number; added: number }> {
   const it = (await db().query<PItem>(`SELECT ${ITEM_COLS} FROM banking.plaid_items WHERE id = $1`, [id])).rows[0]
   if (!it) return { removed: 0, added: 0 }
-  const kept = (await db().query<{ source_ref: string; category: string }>("SELECT source_ref, category FROM banking.ledger WHERE source = 'bank_feed' AND (account_label = ANY($1::text[]) OR ($2::text IS NOT NULL AND account_label LIKE $2)) AND category_by = 'manual' AND category IS NOT NULL", await feedMatch(it))).rows
+  const ids = await liveAccountIds(it.id)
+  const kept = ids.length ? (await db().query<{ source_ref: string; category: string }>("SELECT source_ref, category FROM banking.ledger WHERE source = 'bank_feed' AND plaid_account_id = ANY($1::uuid[]) AND category_by = 'manual' AND category IS NOT NULL", [ids])).rows : []
   const removed = await clearFeed(it)
   await db().query('UPDATE banking.plaid_items SET tx_cursor = NULL, needs_sync = true WHERE id = $1', [id])
   const r = await syncPlaidItem({ ...it, tx_cursor: null })
-  for (const k of kept) await db().query("UPDATE banking.ledger SET category = $2, category_by = 'manual' WHERE source = 'bank_feed' AND source_ref = $1", [k.source_ref, k.category])
+  for (const k of kept) await db().query("UPDATE banking.ledger SET category = $2, category_by = 'manual' WHERE source = 'bank_feed' AND source_ref = $1 AND plaid_account_id = ANY($3::uuid[])", [k.source_ref, k.category, ids])
   return { removed, added: r.added }
 }
 
-// The account names a connection's payments are kept under; when no other connection is with the same bank, any
-// account name from that bank (so payments under an account the bank has since renamed are included too).
-async function feedMatch(it: PItem): Promise<[string[], string | null]> {
-  const labels = (await db().query<{ name: string; mask: string | null }>('SELECT name, mask FROM banking.plaid_accounts WHERE item_id = $1', [it.id])).rows.map((a) => feedLabel(it.institution, a))
-  const alone = !(await db().query('SELECT 1 FROM banking.plaid_items WHERE id <> $1 AND coalesce(institution, \'\') = coalesce($2, \'\') AND wm_client_id IS NULL', [it.id, it.institution])).rowCount
-  return [labels, alone ? (it.institution ?? 'Bank').replace(/[%_\\]/g, '\\$&') + ' · %' : null]
+// The live accounts on this connection. Payments and balances are deleted by these ids, never by the account name.
+async function liveAccountIds(itemId: string): Promise<string[]> {
+  return (await db().query<{ id: string }>('SELECT id FROM banking.plaid_accounts WHERE item_id = $1', [itemId])).rows.map((a) => a.id)
 }
 // Remove a connection's payments from Banking, and with balances its saved daily balances too (the connection stays).
+// Only the accounts on this connection. Another account at the same bank, or one whose name starts with the bank, stays.
 export async function clearFeed(it: PItem, balances = false): Promise<number> {
-  const [labels, like] = await feedMatch(it)
-  const n = (await db().query("DELETE FROM banking.ledger WHERE source = 'bank_feed' AND (account_label = ANY($1::text[]) OR ($2::text IS NOT NULL AND account_label LIKE $2))", [labels, like])).rowCount ?? 0
-  if (balances) await db().query("DELETE FROM banking.balances WHERE source = 'bank_feed' AND (account_label = ANY($1::text[]) OR ($2::text IS NOT NULL AND account_label LIKE $2))", [labels, like])
+  const ids = await liveAccountIds(it.id)
+  if (!ids.length) return 0
+  const n = (await db().query("DELETE FROM banking.ledger WHERE source = 'bank_feed' AND plaid_account_id = ANY($1::uuid[])", [ids])).rowCount ?? 0
+  if (balances) await db().query("DELETE FROM banking.balances WHERE source = 'bank_feed' AND plaid_account_id = ANY($1::uuid[])", [ids])
   return n
 }
 export async function plaidItem(id: string): Promise<PItem | undefined> { return (await db().query<PItem>(`SELECT ${ITEM_COLS} FROM banking.plaid_items WHERE id = $1 AND wm_client_id IS NULL`, [id])).rows[0] }
 
 // A bank connected again to bring in two years of history (history length is fixed when a bank is first connected):
-// the new connection's payments replace the old one's. Only for the same bank; categories set by hand are put back
-// on the same payments (same account, day, amount and direction); "always" rules apply anyway.
+// the new connection's payments replace the old one's. Only the old connection's own accounts are cleared, by their
+// id. Categories set by hand are put back on the new connection's accounts (same account, day, amount and direction).
 export async function replacePlaidItem(oldId: string, newId: string): Promise<{ replaced: boolean; removed: number; added: number }> {
   const [o, n] = await Promise.all([oldId, newId].map(async (id) => (await db().query<PItem>(`SELECT ${ITEM_COLS} FROM banking.plaid_items WHERE id = $1`, [id])).rows[0]))
   if (!o || !n) return { replaced: false, removed: 0, added: 0 }
   if ((o.institution ?? '').toLowerCase() !== (n.institution ?? '').toLowerCase()) { await syncPlaidItem(n); return { replaced: false, removed: 0, added: 0 } }
-  const labels = (await db().query<{ name: string; mask: string | null }>('SELECT name, mask FROM banking.plaid_accounts WHERE item_id = $1', [oldId])).rows.map((a) => feedLabel(o.institution, a))
-  const kept = (await db().query<{ account_label: string; d: string; amount: string; direction: string; category: string }>("SELECT account_label, txn_date::text AS d, amount::text, direction, category FROM banking.ledger WHERE source = 'bank_feed' AND account_label = ANY($1::text[]) AND category_by = 'manual' AND category IS NOT NULL", [labels])).rows
-  const removed = (await db().query("DELETE FROM banking.ledger WHERE source = 'bank_feed' AND account_label = ANY($1::text[])", [labels])).rowCount ?? 0
+  const oldIds = await liveAccountIds(oldId)
+  const kept = oldIds.length ? (await db().query<{ account_label: string; d: string; amount: string; direction: string; category: string }>("SELECT account_label, txn_date::text AS d, amount::text, direction, category FROM banking.ledger WHERE source = 'bank_feed' AND plaid_account_id = ANY($1::uuid[]) AND category_by = 'manual' AND category IS NOT NULL", [oldIds])).rows : []
+  const removed = oldIds.length ? (await db().query("DELETE FROM banking.ledger WHERE source = 'bank_feed' AND plaid_account_id = ANY($1::uuid[])", [oldIds])).rowCount ?? 0 : 0
   await plaid('/item/remove', { access_token: decryptText(o.access_token_enc) }).catch(() => {})
   await db().query('DELETE FROM banking.plaid_items WHERE id = $1', [oldId])
   const r = await syncPlaidItem(n)
-  for (const k of kept) await db().query("UPDATE banking.ledger SET category = $5, category_by = 'manual' WHERE source = 'bank_feed' AND account_label = $1 AND txn_date = $2 AND amount = $3 AND direction = $4", [k.account_label, k.d, k.amount, k.direction, k.category])
+  const newIds = await liveAccountIds(newId)
+  for (const k of kept) if (newIds.length) await db().query("UPDATE banking.ledger SET category = $5, category_by = 'manual' WHERE source = 'bank_feed' AND plaid_account_id = ANY($6::uuid[]) AND account_label = $1 AND txn_date = $2 AND amount = $3 AND direction = $4", [k.account_label, k.d, k.amount, k.direction, k.category, newIds])
   return { replaced: true, removed, added: r.added }
 }
 
