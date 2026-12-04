@@ -11,7 +11,7 @@ export async function saveBalances(entityId: string | null, account: string, cur
   const last = new Map<string, { date: string; balance: number }>()
   for (const p of points) { if (p.balance === null || !Number.isFinite(p.balance) || !p.date) continue; const m = p.date.slice(0, 7), ex = last.get(m); if (!ex || p.date >= ex.date) last.set(m, { date: p.date, balance: p.balance }) }
   for (const v of last.values()) await db().query(`INSERT INTO banking.balances (entity_id, account_label, as_of, balance, currency, source) VALUES ($1,$2,$3,$4,$5,$6)
-    ON CONFLICT (organization_id, account_label, as_of) DO UPDATE SET balance = EXCLUDED.balance, entity_id = EXCLUDED.entity_id, currency = EXCLUDED.currency, source = EXCLUDED.source, updated_at = now()`, [entityId, account.slice(0, 160), v.date, Math.round(v.balance * 100) / 100, currency, source])
+    ON CONFLICT (organization_id, account_label, as_of) WHERE plaid_account_id IS NULL DO UPDATE SET balance = EXCLUDED.balance, entity_id = EXCLUDED.entity_id, currency = EXCLUDED.currency, source = EXCLUDED.source, updated_at = now()`, [entityId, account.slice(0, 160), v.date, Math.round(v.balance * 100) / 100, currency, source])
   return last.size
 }
 

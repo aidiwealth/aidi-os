@@ -7,22 +7,42 @@ ALTER TABLE banking.balances ADD COLUMN IF NOT EXISTS plaid_account_id uuid REFE
 CREATE INDEX IF NOT EXISTS ledger_plaid_acct ON banking.ledger (plaid_account_id) WHERE plaid_account_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS balances_plaid_acct ON banking.balances (plaid_account_id) WHERE plaid_account_id IS NOT NULL;
 
--- Stamp a row only when one live account in the workspace has that label. A shared label is left unset, so a later
--- move or removal cannot rewrite the other account.
+-- Stamp a row only when one live account in the workspace has that label, and no skipped duplicate used it. A shared
+-- label is left unset, so the copies are not assigned to the account that was kept.
 UPDATE banking.ledger l SET plaid_account_id = x.id
   FROM (
     SELECT pa.organization_id, coalesce(i.institution, 'Bank') || ' · ' || pa.name || coalesce(' ··' || nullif(pa.mask, ''), '') AS label, (array_agg(pa.id ORDER BY pa.id))[1] AS id
       FROM banking.plaid_accounts pa JOIN banking.plaid_items i ON i.id = pa.item_id
      WHERE i.wm_client_id IS NULL
      GROUP BY 1, 2 HAVING count(*) = 1) x
- WHERE l.source = 'bank_feed' AND l.plaid_account_id IS NULL AND l.organization_id = x.organization_id AND l.account_label = x.label;
+ WHERE l.source = 'bank_feed' AND l.plaid_account_id IS NULL AND l.organization_id = x.organization_id AND l.account_label = x.label
+   AND NOT EXISTS (
+     SELECT 1 FROM banking.plaid_skipped s JOIN banking.plaid_items si ON si.id = s.item_id
+      WHERE s.reason = 'duplicate' AND s.organization_id = x.organization_id
+        AND coalesce(si.institution, 'Bank') || ' · ' || s.name || coalesce(' ··' || nullif(s.mask, ''), '') = x.label);
 UPDATE banking.balances b SET plaid_account_id = x.id
   FROM (
     SELECT pa.organization_id, coalesce(i.institution, 'Bank') || ' · ' || pa.name || coalesce(' ··' || nullif(pa.mask, ''), '') AS label, (array_agg(pa.id ORDER BY pa.id))[1] AS id
       FROM banking.plaid_accounts pa JOIN banking.plaid_items i ON i.id = pa.item_id
      WHERE i.wm_client_id IS NULL
      GROUP BY 1, 2 HAVING count(*) = 1) x
- WHERE b.source = 'bank_feed' AND b.plaid_account_id IS NULL AND b.organization_id = x.organization_id AND b.account_label = x.label;
+ WHERE b.source = 'bank_feed' AND b.plaid_account_id IS NULL AND b.organization_id = x.organization_id AND b.account_label = x.label
+   AND NOT EXISTS (
+     SELECT 1 FROM banking.plaid_skipped s JOIN banking.plaid_items si ON si.id = s.item_id
+      WHERE s.reason = 'duplicate' AND s.organization_id = x.organization_id
+        AND coalesce(si.institution, 'Bank') || ' · ' || s.name || coalesce(' ··' || nullif(s.mask, ''), '') = x.label);
+
+-- One balance row per live account per day. Rows with no account stay unique on the label, for statements and sheets.
+DO $$
+DECLARE c text;
+BEGIN
+  SELECT con.conname INTO c FROM pg_constraint con
+   WHERE con.conrelid = 'banking.balances'::regclass AND con.contype = 'u'
+     AND pg_get_constraintdef(con.oid) LIKE '%account_label%' AND pg_get_constraintdef(con.oid) LIKE '%as_of%';
+  IF c IS NOT NULL THEN EXECUTE format('ALTER TABLE banking.balances DROP CONSTRAINT %I', c); END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS balances_label_day ON banking.balances (organization_id, account_label, as_of) WHERE plaid_account_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS balances_plaid_day ON banking.balances (organization_id, plaid_account_id, as_of) WHERE plaid_account_id IS NOT NULL;
 
 -- The account's own company when it has one. An account with none stays with its connection, and only when that
 -- connection is visible. There is no fallback to some other company the caller can see: a hidden connection must

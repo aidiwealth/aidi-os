@@ -34,7 +34,13 @@ export async function syncFeedStatements(itemId?: string): Promise<number> {
 async function syncOne(pa: { id: string; name: string; mask: string | null; subtype: string | null; currency: string | null; current: number | null; institution: string | null; entity_id: string | null }): Promise<number> {
   const label = feedLabel(pa.institution, pa)
   const txns = (await db().query<{ ref: string; d: string; description: string; amt: number; entity_id: string | null; currency: string }>(
-    "SELECT source_ref AS ref, txn_date::text AS d, description, (CASE WHEN direction = 'in' THEN amount ELSE -amount END)::float AS amt, entity_id, currency FROM banking.ledger WHERE source = 'bank_feed' AND (plaid_account_id = $2 OR (plaid_account_id IS NULL AND account_label = $1)) ORDER BY txn_date, created_at", [label, pa.id])).rows
+    `SELECT source_ref AS ref, txn_date::text AS d, description, (CASE WHEN direction = 'in' THEN amount ELSE -amount END)::float AS amt, entity_id, currency FROM banking.ledger
+      WHERE source = 'bank_feed' AND (plaid_account_id = $2 OR (plaid_account_id IS NULL AND account_label = $1
+        AND NOT EXISTS (SELECT 1 FROM banking.plaid_accounts oa JOIN banking.plaid_items oi ON oi.id = oa.item_id
+          WHERE oi.wm_client_id IS NULL AND oa.id <> $2 AND coalesce(oi.institution, 'Bank') || ' · ' || oa.name || coalesce(' ··' || nullif(oa.mask, ''), '') = $1)
+        AND NOT EXISTS (SELECT 1 FROM banking.plaid_skipped s JOIN banking.plaid_items si ON si.id = s.item_id
+          WHERE s.reason = 'duplicate' AND coalesce(si.institution, 'Bank') || ' · ' || s.name || coalesce(' ··' || nullif(s.mask, ''), '') = $1)))
+      ORDER BY txn_date, created_at`, [label, pa.id])).rows
   if (pa.current === null && !txns.length) return 0
   const currency = pa.currency || txns[0]?.currency || 'USD', entity = pa.entity_id ?? txns.find((t) => t.entity_id)?.entity_id ?? null
   const last4 = /^\d{4}$/.test(pa.mask ?? '') ? pa.mask : null
@@ -67,7 +73,7 @@ async function syncOne(pa: { id: string; name: string; mask: string | null; subt
       ON CONFLICT (account_id, feed_ref) WHERE feed_ref IS NOT NULL DO UPDATE SET statement_id = EXCLUDED.statement_id, txn_date = EXCLUDED.txn_date, description = EXCLUDED.description, amount = EXCLUDED.amount, balance = EXCLUDED.balance`, [st, acct, JSON.stringify(rows)])
     keepRefs.push(...rows.map((r) => r.ref))
     await db().query(`INSERT INTO banking.balances (entity_id, account_label, as_of, balance, currency, source, plaid_account_id) VALUES ($1, $2, $3, $4, $5, 'bank_feed', $6)
-      ON CONFLICT (organization_id, account_label, as_of) DO UPDATE SET balance = EXCLUDED.balance, currency = EXCLUDED.currency, entity_id = EXCLUDED.entity_id, plaid_account_id = coalesce(banking.balances.plaid_account_id, EXCLUDED.plaid_account_id), updated_at = now() WHERE banking.balances.source = 'bank_feed' AND (banking.balances.plaid_account_id IS NULL OR banking.balances.plaid_account_id = EXCLUDED.plaid_account_id)`, [entity, label.slice(0, 160), end > today ? today : end, closing / 100, currency, pa.id])
+      ON CONFLICT (organization_id, plaid_account_id, as_of) WHERE plaid_account_id IS NOT NULL DO UPDATE SET balance = EXCLUDED.balance, currency = EXCLUDED.currency, entity_id = EXCLUDED.entity_id, account_label = EXCLUDED.account_label, updated_at = now() WHERE banking.balances.source = 'bank_feed'`, [entity, label.slice(0, 160), end > today ? today : end, closing / 100, currency, pa.id])
     closing = opening
   }
   // Payments the bank has since removed, and months no longer covered.
