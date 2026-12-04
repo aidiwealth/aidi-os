@@ -68,11 +68,8 @@ async function syncOne(pa: { id: string; name: string; mask: string | null; subt
       SELECT $1, $2, x.d, x.description, x.amt, x.bal, x.ref FROM jsonb_to_recordset($3::jsonb) AS x(ref text, d date, description text, amt numeric, bal numeric)
       ON CONFLICT (account_id, feed_ref) WHERE feed_ref IS NOT NULL DO UPDATE SET statement_id = EXCLUDED.statement_id, txn_date = EXCLUDED.txn_date, description = EXCLUDED.description, amount = EXCLUDED.amount, balance = EXCLUDED.balance`, [st, acct, JSON.stringify(rows)])
     keepRefs.push(...rows.map((r) => r.ref))
-    const asOf = end > today ? today : end
     await db().query(`INSERT INTO banking.balances (entity_id, account_label, as_of, balance, currency, source, plaid_account_id) VALUES ($1, $2, $3, $4, $5, 'bank_feed', $6)
-      ON CONFLICT (organization_id, plaid_account_id, as_of) WHERE plaid_account_id IS NOT NULL DO UPDATE SET balance = EXCLUDED.balance, currency = EXCLUDED.currency, entity_id = EXCLUDED.entity_id, account_label = EXCLUDED.account_label, updated_at = now() WHERE banking.balances.source = 'bank_feed'`, [entity, label.slice(0, 160), asOf, closing / 100, currency, pa.id])
-    // The old row has no account. Cash reads by label, so it would keep that amount beside this account's own row.
-    await db().query("DELETE FROM banking.balances WHERE source = 'bank_feed' AND plaid_account_id IS NULL AND account_label = $1 AND as_of = $2", [label.slice(0, 160), asOf])
+      ON CONFLICT (organization_id, plaid_account_id, as_of) WHERE plaid_account_id IS NOT NULL DO UPDATE SET balance = EXCLUDED.balance, currency = EXCLUDED.currency, entity_id = EXCLUDED.entity_id, account_label = EXCLUDED.account_label, updated_at = now() WHERE banking.balances.source = 'bank_feed'`, [entity, label.slice(0, 160), end > today ? today : end, closing / 100, currency, pa.id])
     closing = opening
   }
   // Payments the bank has since removed, and months no longer covered.
