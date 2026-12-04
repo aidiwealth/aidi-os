@@ -9,7 +9,8 @@ function loadScript(): Promise<void> {
   })
 }
 interface St { id: string; institution: string | null; error: string | null; syncing: boolean; payments: number }
-export function usePlaidLink(changed: () => unknown) {
+// entity: the company the person is on; a new connection's accounts belong to it (each can be moved later).
+export function usePlaidLink(changed: () => unknown, entity?: () => string | null | undefined) {
   const busy = ref(false), msg = ref('')
   // While a bank is bringing in payments: which banks, how many so far, and whether it has finished. Banks send a new
   // connection's history in the background, so a new bank counts as finished once its payments arrive (or after five
@@ -45,7 +46,7 @@ export function usePlaidLink(changed: () => unknown) {
     try {
       await loadScript()
       const { link_token } = await $fetch<{ link_token: string }>('/api/plaid/link-token', { method: 'POST' })
-      P().create({ token: link_token, onSuccess: async (public_token: string, meta: { institution?: { name?: string } }) => { try { const before = new Set((await status() ?? []).map((i) => i.id)); progress.value = { banks: meta.institution?.name ?? 'your bank', payments: 0, done: false, slow: false }; await $fetch('/api/plaid/exchange', { method: 'POST', body: { public_token, institution: meta.institution?.name, ...(rep ? { replaces: rep } : {}) } }); await changed(); void follow({ before }) } catch (e) { progress.value = null; msg.value = errMsg(e, 'Could not connect.') } }, onExit: () => { busy.value = false } }).open()
+      P().create({ token: link_token, onSuccess: async (public_token: string, meta: { institution?: { name?: string } }) => { try { const before = new Set((await status() ?? []).map((i) => i.id)); progress.value = { banks: meta.institution?.name ?? 'your bank', payments: 0, done: false, slow: false }; await $fetch('/api/plaid/exchange', { method: 'POST', body: { public_token, institution: meta.institution?.name, ...(rep ? { replaces: rep } : {}), ...(!rep && entity?.() ? { entity_id: entity() } : {}) } }); await changed(); void follow({ before }) } catch (e) { progress.value = null; msg.value = errMsg(e, 'Could not connect.') } }, onExit: () => { busy.value = false } }).open()
     } catch (e) { const x = e as { statusCode?: number }; msg.value = x.statusCode ? errMsg(e, 'Could not start the connection. Try again in a minute.') : 'Could not open the bank window. Check your connection or ad blocker.' } finally { busy.value = false }
   }
   // The bank needs the person to sign in again (update mode for that connection).

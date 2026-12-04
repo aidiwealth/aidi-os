@@ -23,7 +23,7 @@ export async function syncFeedStatements(itemId?: string): Promise<number> {
   // Accounts whose bank was disconnected: kept as history, switched off so their last balance is not counted twice.
   await db().query("UPDATE banking.accounts a SET active = false WHERE a.plaid_account_id IS NULL AND a.active AND EXISTS (SELECT 1 FROM banking.statements s WHERE s.account_id = a.id AND s.source = 'feed') AND NOT EXISTS (SELECT 1 FROM banking.statements s WHERE s.account_id = a.id AND s.source <> 'feed')")
   const accts = (await db().query<{ id: string; name: string; mask: string | null; subtype: string | null; currency: string | null; current: number | null; institution: string | null; entity_id: string | null }>(
-    `SELECT pa.id, pa.name, pa.mask, pa.subtype, pa.currency, pa.current::float AS current, i.institution, i.entity_id
+    `SELECT pa.id, pa.name, pa.mask, pa.subtype, pa.currency, pa.current::float AS current, i.institution, coalesce(pa.entity_id, i.entity_id) AS entity_id
        FROM banking.plaid_accounts pa JOIN banking.plaid_items i ON i.id = pa.item_id
       WHERE i.wm_client_id IS NULL AND pa.type = 'depository' AND ($1::uuid IS NULL OR i.id = $1)`, [itemId ?? null])).rows
   let n = 0

@@ -21,12 +21,31 @@ export async function plaid<T>(path: string, body: Record<string, unknown>): Pro
   return j
 }
 interface PAcct { account_id: string; name: string; official_name?: string; mask?: string; type?: string; subtype?: string; balances: { current: number | null; available: number | null; iso_currency_code: string | null; unofficial_currency_code: string | null } }
+// Balances for a connection's accounts. An account the bank returns that is already connected in this workspace (the
+// same bank, name, last digits and type, e.g. one login shared by two companies) is skipped, not added twice; so is
+// one taken out by hand (banking.plaid_skipped, 198_bank_account_company.sql).
 export async function refreshItem(itemRowId: string, accessTokenEnc: string): Promise<void> {
   try {
     const j = await plaid<{ accounts: PAcct[] }>('/accounts/balance/get', { access_token: decryptText(accessTokenEnc) })
-    for (const a of j.accounts) await db().query(`INSERT INTO banking.plaid_accounts (item_id, account_id, name, mask, type, subtype, currency, current, available, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now())
+    const it = (await db().query<{ institution: string | null; wm_client_id: string | null }>('SELECT institution, wm_client_id FROM banking.plaid_items WHERE id = $1', [itemRowId])).rows[0], inst = it?.institution ?? null
+    const skipped = new Map((await db().query<{ account_id: string; skip: boolean }>('SELECT account_id, skip FROM banking.plaid_skipped WHERE item_id = $1', [itemRowId])).rows.map((r) => [r.account_id, r.skip]))
+    for (const a of j.accounts) {
+      if (skipped.get(a.account_id) === true) continue
+      const name = (a.official_name || a.name).slice(0, 200)
+      if (!skipped.has(a.account_id) && a.mask && !(await db().query('SELECT 1 FROM banking.plaid_accounts WHERE account_id = $1', [a.account_id])).rowCount) {
+        const twin = (await db().query<{ id: string }>(`SELECT pa.id FROM banking.plaid_accounts pa JOIN banking.plaid_items i ON i.id = pa.item_id
+            WHERE pa.item_id <> $1 AND i.wm_client_id IS NOT DISTINCT FROM $6 AND lower(coalesce(i.institution, '')) = lower(coalesce($2, '')) AND pa.mask = $3 AND lower(pa.name) = lower($4) AND coalesce(pa.type, '') = coalesce($5, '') LIMIT 1`,
+          [itemRowId, inst, a.mask, name, a.type ?? null, it?.wm_client_id ?? null])).rows[0]
+        if (twin) {
+          await db().query(`INSERT INTO banking.plaid_skipped (item_id, account_id, name, mask, type, subtype, currency, reason, duplicate_of) VALUES ($1,$2,$3,$4,$5,$6,$7,'duplicate',$8) ON CONFLICT (account_id) DO NOTHING`,
+            [itemRowId, a.account_id, name, a.mask, a.type ?? null, a.subtype ?? null, a.balances.iso_currency_code || a.balances.unofficial_currency_code || 'USD', twin.id])
+          continue
+        }
+      }
+      await db().query(`INSERT INTO banking.plaid_accounts (item_id, account_id, name, mask, type, subtype, currency, current, available, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now())
       ON CONFLICT (account_id) DO UPDATE SET name = EXCLUDED.name, current = EXCLUDED.current, available = EXCLUDED.available, currency = EXCLUDED.currency, updated_at = now()`,
-      [itemRowId, a.account_id, (a.official_name || a.name).slice(0, 200), a.mask ?? null, a.type ?? null, a.subtype ?? null, a.balances.iso_currency_code || a.balances.unofficial_currency_code || 'USD', a.balances.current, a.balances.available])
+      [itemRowId, a.account_id, name, a.mask ?? null, a.type ?? null, a.subtype ?? null, a.balances.iso_currency_code || a.balances.unofficial_currency_code || 'USD', a.balances.current, a.balances.available])
+    }
     await db().query('UPDATE banking.plaid_items SET error = NULL WHERE id = $1', [itemRowId])
   } catch (err) { await db().query('UPDATE banking.plaid_items SET error = $2 WHERE id = $1', [itemRowId, String((err as Error).message).slice(0, 300)]) }
 }

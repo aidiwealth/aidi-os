@@ -5,12 +5,13 @@
 interface Up { id: string; file_name: string | null; file_kind: string; period_start: string | null; period_end: string | null; added: number; read: number; created_at: string }
 export interface UpAcc { key: string; label: string; entity_id: string | null; entity: string | null; currency: string; balance: number | null; as_of: string | null; count: number; from: string | null; to: string | null; sheet: boolean; uploads: Up[]
   kind?: 'bank' | 'brokerage'; cash?: number | null; holdings?: number | null; accrued?: number | null; include_holdings?: boolean; valuation_as_of?: string | null; recon?: { months: number; off: { month: string; why: string }[] } | null }
-export interface LiveAcc { id: string; item_id: string; name: string; mask: string | null; subtype: string | null; debt?: boolean; currency: string; current: string | null; available: string | null; updated_at: string; institution: string | null; error: string | null }
-export interface LiveData { available?: boolean; manage?: boolean; enabled: boolean; env: string; items: { id: string; institution: string | null; error: string | null; history_from?: string | null; short?: boolean }[]; accounts: LiveAcc[] }
-const props = defineProps<{ live: LiveData | null; uploaded: { accounts: UpAcc[] } | null; group?: boolean; ng?: boolean }>()
+export interface LiveAcc { id: string; item_id: string; name: string; mask: string | null; subtype: string | null; debt?: boolean; currency: string; current: string | null; available: string | null; updated_at: string; institution: string | null; error: string | null; entity_id?: string | null; entity?: string | null }
+export interface Skipped { id: string; item_id: string; name: string; mask: string | null; institution: string | null; reason: string; kept_in: string | null }
+export interface LiveData { available?: boolean; manage?: boolean; enabled: boolean; env: string; items: { id: string; institution: string | null; error: string | null; history_from?: string | null; short?: boolean }[]; accounts: LiveAcc[]; companies?: { id: string; name: string }[]; skipped?: Skipped[] }
+const props = defineProps<{ live: LiveData | null; uploaded: { accounts: UpAcc[] } | null; group?: boolean; ng?: boolean; entity?: string | null }>()
 const emit = defineEmits<{ upload: [a: UpAcc | null]; valuation: [a: UpAcc | null]; sheet: []; changed: []; refreshLive: [] }>()
 const { sf } = await useCoScope()
-const pl = usePlaidLink(() => emit('changed')), { busy: plBusy, msg: plMsg, progress } = pl
+const pl = usePlaidLink(() => emit('changed'), () => props.entity), { busy: plBusy, msg: plMsg, progress } = pl
 const show = ref<'all' | 'live' | 'up'>('all'), manage = ref(false), open = ref(''), busy = ref(''), msg = ref(''), addOpen = ref(false)
 const SYM: Record<string, string> = { USD: '$', NGN: '₦', GBP: '£', EUR: '€', KES: 'KSh ', GHS: 'GH₵', ZAR: 'R ' }
 const fmt = (v: number | string | null, c: string) => (v === null ? '—' : (Number(v) < 0 ? '−' : '') + (SYM[c] ?? c + ' ') + Math.abs(Number(v)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
@@ -46,6 +47,23 @@ async function twoYears(it: { id: string; institution: string | null }) {
 async function setHoldings(a: UpAcc, on: boolean) {
   try { await sf('/api/treasury/account-settings', { method: 'POST', body: { label: a.label, entity_id: a.entity_id, include_holdings: on } }); emit('changed') } catch (e) { msg.value = err(e) }
 }
+// A live account that belongs to another company in the workspace, or is not the workspace's at all (one bank login
+// can reach several companies' accounts).
+async function moveAcc(a: LiveAcc, entityId: string) {
+  busy.value = a.id; msg.value = ''
+  try { await $fetch('/api/plaid/accounts/' + a.id, { method: 'POST', body: { entity_id: entityId } }); emit('changed') } catch (e) { msg.value = err(e) } finally { busy.value = '' }
+}
+async function removeAcc(a: LiveAcc) {
+  if (!await askConfirm((a.institution ?? 'The bank') + ' ' + a.name + (a.mask ? ' ··' + a.mask : '') + ' stays connected at the bank, but its balance and payments are left out here. You can use it again from Manage.', { title: 'Take this account out?', ok: 'Take it out', danger: true })) return
+  busy.value = a.id; msg.value = ''
+  try { await $fetch('/api/plaid/accounts/' + a.id, { method: 'POST', body: { remove: true } }); emit('changed') } catch (e) { msg.value = err(e) } finally { busy.value = '' }
+}
+async function useSkipped(s: Skipped) {
+  if (s.reason === 'duplicate' && !await askConfirm('It looks like the same account as one already connected' + (s.kept_in ? ' under ' + s.kept_in : '') + '. Using it too counts its balance and payments twice, unless it really is a different account.', { title: 'Use this account too?', ok: 'Use it' })) return
+  busy.value = s.id; msg.value = ''
+  try { await $fetch('/api/plaid/skipped/' + s.id, { method: 'POST', body: props.entity ? { entity_id: props.entity } : {} }); emit('changed') } catch (e) { msg.value = err(e) } finally { busy.value = '' }
+}
+const skipped = computed(() => props.live?.skipped ?? [])
 const brief = (v: number, c: string) => briefMoney(v, c)
 const mon = (ym: string) => new Date(ym + '-15T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 function add(k: 'bank' | 'statement' | 'sheet') { addOpen.value = false; if (k === 'bank') void pl.connect(); else if (k === 'sheet') emit('sheet'); else emit('upload', null) }
@@ -58,7 +76,7 @@ function add(k: 'bank' | 'statement' | 'sheet') { addOpen.value = false; if (k =
       <div class="tr">
         <span v-if="newest" class="mut"><i class="dot" />Live · {{ ago(newest) }}</span>
         <button v-if="live.length" class="ic" type="button" title="Refresh balances" aria-label="Refresh balances" @click="emit('refreshLive')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg></button>
-        <button v-if="count" class="lk" type="button" @click="manage = !manage">{{ manage ? 'Done' : 'Manage' }}</button>
+        <button v-if="count || skipped.length" class="lk" type="button" @click="manage = !manage">{{ manage ? 'Done' : 'Manage' }}</button>
         <div class="add"><button class="btn sm secondary" type="button" :aria-expanded="addOpen" :disabled="plBusy" @click="addOpen = !addOpen">{{ plBusy ? 'Opening…' : '+ Add' }}</button>
           <div v-if="addOpen" class="menu" @mouseleave="addOpen = false">
             <button v-if="canConnect" type="button" @click="add('bank')"><b>Connect a US bank</b><span>Live balances and payments</span></button>
@@ -79,7 +97,7 @@ function add(k: 'bank' | 'statement' | 'sheet') { addOpen.value = false; if (k =
       <template v-if="show !== 'up'">
         <div v-for="a in live" :key="a.id" class="bc" :class="{ debt: a.debt }">
           <div class="r1"><span class="inst">{{ a.institution ?? 'Bank' }}</span><span class="mask">{{ a.mask ? '•• ' + a.mask : '' }}</span></div>
-          <div class="nm" :title="a.name">{{ a.name }}<em v-if="a.subtype">{{ a.subtype }}</em></div>
+          <div class="nm" :title="a.name">{{ a.name }}<em v-if="group && a.entity">{{ a.entity }}</em><em v-else-if="a.subtype">{{ a.subtype }}</em></div>
           <div class="bal">{{ a.debt && a.current !== null ? fmt(Math.abs(Number(a.current)), a.currency) : fmt(a.current, a.currency) }}<small v-if="a.debt"> owed</small></div>
           <div class="ft"><span>{{ a.error ? 'Needs attention' : a.available !== null && a.available !== a.current ? (a.debt ? 'Available ' : 'Available ') + fmt(a.available, a.currency) : '' }}</span><span class="tag"><i class="dot" />Live</span></div>
         </div>
@@ -104,7 +122,15 @@ function add(k: 'bank' | 'statement' | 'sheet') { addOpen.value = false; if (k =
         <h3>Live connections</h3>
         <div v-for="it in props.live?.items ?? []" :key="it.id" class="row"><b>{{ it.institution ?? 'Bank' }}</b><span class="mut">{{ it.error ? 'Needs attention' : live.filter((a) => a.item_id === it.id).length + (live.filter((a) => a.item_id === it.id).length === 1 ? ' account' : ' accounts') }}{{ it.history_from ? ' · since ' + day(it.history_from) : '' }}</span><button v-if="it.short && !it.error" class="lk" type="button" @click="twoYears(it)">Get 2 years of history</button>
           <span class="sp" /><button v-if="it.error" class="lk" type="button" @click="pl.reconnect(it.id)">Reconnect</button><button v-else class="lk" type="button" @click="pl.resync(it.id, it.institution)">Start over</button><button class="lk" type="button" @click="pl.disconnect(it.id, it.institution)">Disconnect</button><button class="lk red" type="button" @click="pl.disconnect(it.id, it.institution, true)">Disconnect and delete</button></div>
+        <div v-for="a in live" :key="'m' + a.id" class="row la"><span class="fn">{{ a.institution ?? 'Bank' }} · {{ a.name }}{{ a.mask ? ' ··' + a.mask : '' }}</span><span class="sp" />
+          <label v-if="(props.live?.companies ?? []).length > 1" class="co">Company <select :value="a.entity_id ?? ''" :disabled="busy === a.id" @change="moveAcc(a, ($event.target as HTMLSelectElement).value)"><option v-for="c in props.live?.companies ?? []" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
+          <button class="lk red" type="button" :disabled="busy === a.id" @click="removeAcc(a)">Take out</button></div>
         <div v-if="(props.live?.items ?? []).length > 1" class="row all"><span class="mut">Clear every live bank's payments and bring them in again</span><span class="sp" /><button class="lk" type="button" @click="pl.resetAll()">Start over with all</button></div>
+      </template>
+      <template v-if="skipped.length">
+        <h3>Not used</h3>
+        <div v-for="s in skipped" :key="s.id" class="row la"><span class="fn">{{ s.institution ?? 'Bank' }} · {{ s.name }}{{ s.mask ? ' ··' + s.mask : '' }}</span><span class="mut">{{ s.reason === 'duplicate' ? 'Already connected' + (s.kept_in ? ' under ' + s.kept_in : '') + ', so not added twice' : 'Taken out' }}</span><span class="sp" />
+          <button class="lk" type="button" :disabled="busy === s.id" @click="useSkipped(s)">{{ s.reason === 'duplicate' ? 'Use it anyway' : 'Use it again' }}</button></div>
       </template>
       <template v-if="ups.length">
         <h3>From statements</h3>
@@ -168,4 +194,5 @@ function add(k: 'bank' | 'statement' | 'sheet') { addOpen.value = false; if (k =
 .good { font-size: 12.5px; color: var(--c-blue-deep); } .bad { font-size: 12.5px; color: var(--c-danger); } .chk { gap: 8px; color: var(--c-ink-soft); cursor: pointer; } .chk input { margin: 0; }
 .msg { margin: 0; font-size: 13px; color: var(--c-ink-soft); }
 @media (max-width: 640px) { .tr .mut { display: none; } .bc { flex-basis: 210px; } }
+.row.la { font-size: 13px; } .row.la .fn { overflow-wrap: anywhere; } .co { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-muted); } .co select { font: inherit; font-size: 12.5px; padding: 3px 6px; max-width: 200px; }
 </style>

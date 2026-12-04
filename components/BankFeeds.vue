@@ -10,7 +10,7 @@ const { data, refresh } = await useFetch<{ ng?: boolean; available?: boolean; ma
 
 const SYM: Record<string, string> = { USD: '$', NGN: '₦', GBP: '£', EUR: '€' }
 const fmt = (v: string | number | null, c: string) => (v === null ? '—' : (SYM[c] ?? c + ' ') + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
-const pl = usePlaidLink(async () => { emit('changed'); await refresh() }), { busy, msg, connect, reconnect, resync, disconnect } = pl
+const pl = usePlaidLink(async () => { emit('changed'); await refresh() }, () => props.entity), { busy, msg, connect, reconnect, resync, disconnect } = pl
 const manage = ref(false)
 // Cards and loans are money owed: shown after the bank accounts, marked as owed, and not in the balance.
 const cash = computed(() => (data.value?.accounts ?? []).filter((a) => !a.debt))

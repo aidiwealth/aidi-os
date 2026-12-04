@@ -23,8 +23,21 @@ export default defineEventHandler(async (event): Promise<Record<string, unknown>
   // Refresh asked for: wait for the banks. Balances over an hour old: shown now, refreshed after the response.
   if (plaidOn() && getQuery(event).refresh === '1') for (const it of items.rows) await refreshItem(it.id, it.access_token_enc)
   else if (plaidOn() && getQuery(event).refresh !== '0' && items.rows.some((i) => i.stale)) inBackground('plaid-balances', async () => { for (const it of items.rows) if (it.stale) await refreshItem(it.id, it.access_token_enc) })
-  const accts0 = (await db().query<{ id: string; item_id: string; name: string; mask: string | null; type: string | null; subtype: string | null; currency: string; current: string | null; available: string | null; updated_at: string; institution: string | null; error: string | null }>(
-    'SELECT a.id, a.item_id, a.name, a.mask, a.type, a.subtype, a.currency, a.current::text, a.available::text, a.updated_at, i.institution, i.error FROM banking.plaid_accounts a JOIN banking.plaid_items i ON i.id = a.item_id WHERE i.wm_client_id IS NULL ORDER BY i.institution, a.name')).rows
+  // Each account belongs to a company (set on the account, else its connection's, else the main company). On one
+  // company's page only that company's accounts show; the group shows them all, each once.
+  const main = await companyEntityId().catch(() => null)
+  const all0 = (await db().query<{ id: string; item_id: string; name: string; mask: string | null; type: string | null; subtype: string | null; currency: string; current: string | null; available: string | null; updated_at: string; institution: string | null; error: string | null; entity_id: string | null }>(
+    'SELECT a.id, a.item_id, a.name, a.mask, a.type, a.subtype, a.currency, a.current::text, a.available::text, a.updated_at, i.institution, i.error, coalesce(a.entity_id, i.entity_id) AS entity_id FROM banking.plaid_accounts a JOIN banking.plaid_items i ON i.id = a.item_id WHERE i.wm_client_id IS NULL ORDER BY i.institution, a.name')).rows
+    .map((a) => ({ ...a, entity_id: a.entity_id ?? main }))
+  const only = ent.success && org.kind === 'company' ? ent.data : null
+  const accts0 = only ? all0.filter((a) => a.entity_id === only) : all0
+  const ents = org.kind === 'company' ? await custEntities() : []
+  const entName = new Map(ents.map((e) => [e.id, e.name]))
+  // Accounts a connection returned that are not used: duplicates of ones already connected, or taken out by hand.
+  const skipped = manage ? (await db().query<{ id: string; item_id: string; name: string; mask: string | null; reason: string; dup_entity: string | null; institution: string | null }>(
+    `SELECT s.id, s.item_id, s.name, s.mask, s.reason, coalesce(k.entity_id, ki.entity_id) AS dup_entity, i.institution FROM banking.plaid_skipped s JOIN banking.plaid_items i ON i.id = s.item_id
+       LEFT JOIN banking.plaid_accounts k ON k.id = s.duplicate_of LEFT JOIN banking.plaid_items ki ON ki.id = k.item_id WHERE s.skip ORDER BY i.institution, s.name`)).rows
+    .map((s) => ({ id: s.id, item_id: s.item_id, name: s.name, mask: s.mask, institution: s.institution, reason: s.reason, kept_in: s.reason === 'duplicate' ? entName.get(s.dup_entity ?? main ?? '') ?? null : null })) : []
   const to = (org.settings.reporting_currency as string) || (org.settings.currency as string) || 'USD'
   // Cards and loans are money owed, not cash: shown apart and left out of the bank balance.
   const accts = accts0.map((a) => ({ ...a, debt: isDebt(a) }))
@@ -32,5 +45,7 @@ export default defineEventHandler(async (event): Promise<Record<string, unknown>
   for (const a of accts) if (a.current !== null) { const k = await fxRate(a.currency, to); if (!k) continue; if (a.debt) owed += Math.abs(Number(a.current)) * k; else total += Number(a.current) * k }
   // How much of the company's cash these accounts are (they are US accounts only).
   const coverage = accts.length ? await bankCoverage(total, to).catch(() => null) : null
-  return { available: true, manage, enabled: plaidOn() && (!ng || await monoOn()), ng, env: (useRuntimeConfig().plaidEnv as string) || 'sandbox', items: items.rows.map((i) => ({ id: i.id, institution: i.institution, error: i.error, history_from: i.history_from, short: i.short })), accounts: accts, total: Math.round(total * 100) / 100, owed: Math.round(owed * 100) / 100, currency: to, coverage }
+  const shownItems = only ? items.rows.filter((i) => all0.some((a) => a.item_id === i.id && a.entity_id === only) || !all0.some((a) => a.item_id === i.id)) : items.rows
+  return { available: true, manage, enabled: plaidOn() && (!ng || await monoOn()), ng, env: (useRuntimeConfig().plaidEnv as string) || 'sandbox', items: shownItems.map((i) => ({ id: i.id, institution: i.institution, error: i.error, history_from: i.history_from, short: i.short })),
+    accounts: accts.map((a) => ({ ...a, entity: entName.get(a.entity_id ?? '') ?? null })), companies: manage && ents.length > 1 ? ents.map((e) => ({ id: e.id, name: e.name })) : [], skipped: skipped.filter((s) => !only || shownItems.some((i) => i.id === s.item_id)), total: Math.round(total * 100) / 100, owed: Math.round(owed * 100) / 100, currency: to, coverage }
 })

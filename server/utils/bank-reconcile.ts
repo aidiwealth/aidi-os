@@ -18,7 +18,7 @@ export async function saveBalances(entityId: string | null, account: string, cur
 // Live feed accounts: today's balance, under the same account name the feed's transactions use.
 async function feedAnchors() {
   const rows = (await db().query<{ institution: string | null; name: string; mask: string | null; currency: string; current: string | null; updated_at: string; entity_id: string | null; type: string | null; subtype: string | null }>(
-    "SELECT i.institution, a.name, a.mask, a.currency, a.current::text, a.updated_at::date::text AS updated_at, i.entity_id, a.type, a.subtype FROM banking.plaid_accounts a JOIN banking.plaid_items i ON i.id = a.item_id WHERE i.wm_client_id IS NULL").catch(() => ({ rows: [] }))).rows
+    "SELECT i.institution, a.name, a.mask, a.currency, a.current::text, a.updated_at::date::text AS updated_at, coalesce(a.entity_id, i.entity_id) AS entity_id, a.type, a.subtype FROM banking.plaid_accounts a JOIN banking.plaid_items i ON i.id = a.item_id WHERE i.wm_client_id IS NULL").catch(() => ({ rows: [] }))).rows
   return rows.filter((a) => a.current !== null && !isDebt(a))
     .map((a) => ({ account_label: (a.institution ?? 'Bank') + ' · ' + a.name + (a.mask ? ' ··' + a.mask : ''), as_of: a.updated_at, balance: Number(a.current), currency: a.currency, entity_id: a.entity_id }))
 }

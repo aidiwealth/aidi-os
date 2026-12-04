@@ -16,7 +16,7 @@ export const RAILS: Rail[] = [
       const items = (await db().query<{ id: string; access_token_enc: string; institution: string | null; entity_id: string | null }>('SELECT id, access_token_enc, institution, entity_id FROM banking.plaid_items WHERE wm_client_id IS NULL AND error IS NULL')).rows
       const out: RailTxn[] = [], to = new Date().toISOString().slice(0, 10), cardKeys = await cardIssuerKeys()
       for (const it of items) {
-        const accts = new Map((await db().query<{ account_id: string; name: string; mask: string | null; type: string | null; subtype: string | null }>('SELECT account_id, name, mask, type, subtype FROM banking.plaid_accounts WHERE item_id = $1', [it.id])).rows.map((a) => [a.account_id, a]))
+        const accts = new Map((await db().query<{ account_id: string; name: string; mask: string | null; type: string | null; subtype: string | null; entity_id: string | null }>('SELECT account_id, name, mask, type, subtype, entity_id FROM banking.plaid_accounts WHERE item_id = $1', [it.id])).rows.map((a) => [a.account_id, a]))
         for (let off = 0; off < 5000; off += 500) {
           const j = await plaid<{ transactions: PTxn[]; total_transactions: number }>('/transactions/get', { access_token: decryptText(it.access_token_enc), start_date: from, end_date: to, options: { count: 500, offset: off } })
           for (const t of j.transactions) {
@@ -26,7 +26,7 @@ export const RAILS: Rail[] = [
             if (t.pending || !a || (isDebt(a) && !isCard(a))) continue
             const card = isCard(a), cardPay = card ? t.amount < 0 && CARD_PAY.test(t.name) : t.amount > 0 && cardKeys.some((k) => vendorKey(t.name, t.merchant_name).key.startsWith(k)) && (CARD_PAY.test(t.name) || ['LOAN_PAYMENTS', 'TRANSFER_OUT'].includes(t.personal_finance_category?.primary ?? ''))
             // The bank reports money out as a positive amount.
-            out.push({ entity: it.entity_id, ref: t.transaction_id, date: t.date, description: t.name, vendor: t.merchant_name ?? null, amount: -t.amount, currency: t.iso_currency_code || t.unofficial_currency_code || 'USD', account: (it.institution ?? 'Bank') + ' · ' + a.name + (a.mask ? ' ··' + a.mask : ''), bank_category: t.personal_finance_category?.primary ?? null, category: cardPay ? 'transfer' : card && t.amount < 0 ? 'other_income' : undefined })
+            out.push({ entity: a.entity_id ?? it.entity_id, ref: t.transaction_id, date: t.date, description: t.name, vendor: t.merchant_name ?? null, amount: -t.amount, currency: t.iso_currency_code || t.unofficial_currency_code || 'USD', account: (it.institution ?? 'Bank') + ' · ' + a.name + (a.mask ? ' ··' + a.mask : ''), bank_category: t.personal_finance_category?.primary ?? null, category: cardPay ? 'transfer' : card && t.amount < 0 ? 'other_income' : undefined })
           }
           if (off + 500 >= j.total_transactions || !j.transactions.length) break
         }

@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   const liveBy = new Map<string, number>(), liveAcc: { label: string; v: number }[] = []
   if (sc.group || !(await nigerianBanking(sc.entity))) {
     const rows = (await db().query<{ type: string | null; subtype: string | null; currency: string; current: string | null; updated_at: string; entity_id: string | null; label: string }>(
-      "SELECT a.type, a.subtype, a.currency, a.current::text, a.updated_at::text AS updated_at, i.entity_id, coalesce(i.institution, 'Bank') || ' ' || a.name AS label FROM banking.plaid_accounts a JOIN banking.plaid_items i ON i.id = a.item_id WHERE i.wm_client_id IS NULL")).rows
+      "SELECT a.type, a.subtype, a.currency, a.current::text, a.updated_at::text AS updated_at, coalesce(a.entity_id, i.entity_id) AS entity_id, coalesce(i.institution, 'Bank') || ' ' || a.name AS label FROM banking.plaid_accounts a JOIN banking.plaid_items i ON i.id = a.item_id WHERE i.wm_client_id IS NULL")).rows
     for (const a of rows) if (a.current !== null && !isDebt(a) && (sc.group || (a.entity_id ?? main) === sc.entity)) {
       const k = await rate(a.currency); if (!Number.isFinite(k)) continue
       const v = Number(a.current) * k, e = a.entity_id ?? main ?? ''
