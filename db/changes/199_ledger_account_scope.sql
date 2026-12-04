@@ -24,15 +24,19 @@ UPDATE banking.balances b SET plaid_account_id = x.id
      GROUP BY 1, 2 HAVING count(*) = 1) x
  WHERE b.source = 'bank_feed' AND b.plaid_account_id IS NULL AND b.organization_id = x.organization_id AND b.account_label = x.label;
 
--- The account's company, not only the connection's. Unassigned accounts count as the connection's, then the main company.
+-- The account's own company when it has one. An account with none stays with its connection, and only when that
+-- connection is visible. There is no fallback to some other company the caller can see: a hidden connection must
+-- not become an in-scope operating company.
 DROP POLICY IF EXISTS entity_scope ON banking.plaid_accounts;
 CREATE POLICY entity_scope ON banking.plaid_accounts AS RESTRICTIVE
-  USING (core.is_bypass() OR core.entity_in(coalesce(plaid_accounts.entity_id,
-      (SELECT i.entity_id FROM banking.plaid_items i WHERE i.id = plaid_accounts.item_id),
-      (SELECT e.id FROM core.entities e WHERE e.organization_id = plaid_accounts.organization_id AND e.kind = 'operating' ORDER BY (e.parent_id IS NOT NULL), e.created_at LIMIT 1))))
-  WITH CHECK (core.is_bypass() OR core.entity_ok(coalesce(plaid_accounts.entity_id,
-      (SELECT i.entity_id FROM banking.plaid_items i WHERE i.id = plaid_accounts.item_id),
-      (SELECT e.id FROM core.entities e WHERE e.organization_id = plaid_accounts.organization_id AND e.kind = 'operating' ORDER BY (e.parent_id IS NOT NULL), e.created_at LIMIT 1))));
+  USING (core.is_bypass()
+      OR (plaid_accounts.entity_id IS NOT NULL AND core.entity_in(plaid_accounts.entity_id))
+      OR (plaid_accounts.entity_id IS NULL AND EXISTS (
+           SELECT 1 FROM banking.plaid_items i WHERE i.id = plaid_accounts.item_id AND core.entity_in(i.entity_id))))
+  WITH CHECK (core.is_bypass()
+      OR (plaid_accounts.entity_id IS NOT NULL AND core.entity_ok(plaid_accounts.entity_id))
+      OR (plaid_accounts.entity_id IS NULL AND EXISTS (
+           SELECT 1 FROM banking.plaid_items i WHERE i.id = plaid_accounts.item_id AND core.entity_ok(i.entity_id))));
 
 -- Hidden companies: same read rule as statements, and the same check on writes.
 DROP POLICY IF EXISTS hidden_entity ON banking.ledger;
