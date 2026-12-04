@@ -30,7 +30,8 @@ const close = (a: number, b: number, rel: number, abs: number) => Math.abs(a - b
 export async function reconView(sc: { group: boolean; entity: string | null; currency: string }, monthsBack = 12) {
   const cur = sc.currency, rate = await rateTo(cur), main = await companyEntityId(), ent = sc.group ? null : sc.entity
   const scope = sc.group ? 'group' : ent ?? 'group', subject = sc.group ? 'group' : ent ? 'entity:' + ent : 'group'
-  const inScope = (e: string | null) => ent === null || (e ?? main) === ent
+  const hidden = sc.group ? new Set((await db().query<{ id: string }>('SELECT id FROM core.entities WHERE hidden')).rows.map((r) => r.id)) : null
+  const inScope = (e: string | null) => { const id = e ?? main; return (ent === null || id === ent) && !(hidden && id && hidden.has(id)) }
   // Financials: cash and the P&L lines per month.
   const fin = new Map<string, Record<string, number | null>>()
   for (const r of (await loadStatements(subject, 'month', cur).catch(() => [])).filter((r) => r.period_type === 'month')) fin.set(String(r.period_end).slice(0, 7), deriveLines(r.lines as Lines, 1))

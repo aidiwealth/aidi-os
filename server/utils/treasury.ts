@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { deriveLines, withSecurities, keyFigures, type FinRow } from '~/shared/fin-view'
 
 // The rails: one contract, an adapter per provider, so pages never depend on which one a company uses.
-export interface RailTxn { entity?: string | null; spender?: string | null; balance?: number | null; category?: string; ref: string; date: string; description: string; vendor?: string | null; amount: number; currency: string; account: string; bank_category?: string | null }
+export interface RailTxn { entity?: string | null; plaid?: string | null; spender?: string | null; balance?: number | null; category?: string; ref: string; date: string; description: string; vendor?: string | null; amount: number; currency: string; account: string; bank_category?: string | null }
 export interface Rail { key: 'bank_feed' | 'upload' | 'fincra'; label: string; note: string; available: () => Promise<boolean>; pull?: (from: string) => Promise<RailTxn[]> }
 interface PTxn { transaction_id: string; account_id: string; amount: number; date: string; pending: boolean; name: string; merchant_name?: string | null; iso_currency_code: string | null; unofficial_currency_code: string | null; personal_finance_category?: { primary?: string } | null }
 export const RAILS: Rail[] = [
@@ -16,7 +16,7 @@ export const RAILS: Rail[] = [
       const items = (await db().query<{ id: string; access_token_enc: string; institution: string | null; entity_id: string | null }>('SELECT id, access_token_enc, institution, entity_id FROM banking.plaid_items WHERE wm_client_id IS NULL AND error IS NULL')).rows
       const out: RailTxn[] = [], to = new Date().toISOString().slice(0, 10), cardKeys = await cardIssuerKeys()
       for (const it of items) {
-        const accts = new Map((await db().query<{ account_id: string; name: string; mask: string | null; type: string | null; subtype: string | null; entity_id: string | null }>('SELECT account_id, name, mask, type, subtype, entity_id FROM banking.plaid_accounts WHERE item_id = $1', [it.id])).rows.map((a) => [a.account_id, a]))
+        const accts = new Map((await db().query<{ id: string; account_id: string; name: string; mask: string | null; type: string | null; subtype: string | null; entity_id: string | null }>('SELECT id, account_id, name, mask, type, subtype, entity_id FROM banking.plaid_accounts WHERE item_id = $1', [it.id])).rows.map((a) => [a.account_id, a]))
         for (let off = 0; off < 5000; off += 500) {
           const j = await plaid<{ transactions: PTxn[]; total_transactions: number }>('/transactions/get', { access_token: decryptText(it.access_token_enc), start_date: from, end_date: to, options: { count: 500, offset: off } })
           for (const t of j.transactions) {
@@ -26,7 +26,7 @@ export const RAILS: Rail[] = [
             if (t.pending || !a || (isDebt(a) && !isCard(a))) continue
             const card = isCard(a), cardPay = card ? t.amount < 0 && CARD_PAY.test(t.name) : t.amount > 0 && cardKeys.some((k) => vendorKey(t.name, t.merchant_name).key.startsWith(k)) && (CARD_PAY.test(t.name) || ['LOAN_PAYMENTS', 'TRANSFER_OUT'].includes(t.personal_finance_category?.primary ?? ''))
             // The bank reports money out as a positive amount.
-            out.push({ entity: a.entity_id ?? it.entity_id, ref: t.transaction_id, date: t.date, description: t.name, vendor: t.merchant_name ?? null, amount: -t.amount, currency: t.iso_currency_code || t.unofficial_currency_code || 'USD', account: (it.institution ?? 'Bank') + ' · ' + a.name + (a.mask ? ' ··' + a.mask : ''), bank_category: t.personal_finance_category?.primary ?? null, category: cardPay ? 'transfer' : card && t.amount < 0 ? 'other_income' : undefined })
+            out.push({ entity: a.entity_id ?? it.entity_id, plaid: a.id, ref: t.transaction_id, date: t.date, description: t.name, vendor: t.merchant_name ?? null, amount: -t.amount, currency: t.iso_currency_code || t.unofficial_currency_code || 'USD', account: (it.institution ?? 'Bank') + ' · ' + a.name + (a.mask ? ' ··' + a.mask : ''), bank_category: t.personal_finance_category?.primary ?? null, category: cardPay ? 'transfer' : card && t.amount < 0 ? 'other_income' : undefined })
           }
           if (off + 500 >= j.total_transactions || !j.transactions.length) break
         }
@@ -119,9 +119,9 @@ export async function addToLedger(source: Rail['key'] | 'statement', txns0: Rail
     const rule = rules.get(v.key), own1 = !rule && !t.category && !bk && isOwn(own, v.key), ai = !rule && !t.category && !own1 && !bk ? aiRules.get(v.key + '|' + dir) : undefined
     const cat = rule ?? t.category ?? bk ?? (own1 ? 'transfer' : ai ?? autoCategory(v.key, t.description, dir, t.bank_category ?? null))
     const kb = await fx(t.currency, base), ku = await fx(t.currency, 'USD')
-    const r = await db().query(`INSERT INTO banking.ledger (entity_id, source, source_ref, account_label, txn_date, description, vendor_key, vendor, direction, amount, currency, amount_base, base_currency, amount_usd, category, category_by, bank_category, spender, upload_id)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) ON CONFLICT (organization_id, source, source_ref) DO NOTHING`,
-      [t.entity ?? entityId, source, t.ref.slice(0, 200), t.account.slice(0, 160), t.date, t.description.slice(0, 500), v.key, v.name, dir, amt, t.currency, Math.round(amt * (kb ?? 1) * 100) / 100, kb === null ? t.currency : base, ku === null ? null : Math.round(amt * ku * 100) / 100, cat, rule ? 'rule' : ai ? 'ai' : 'auto', t.bank_category ?? null, t.spender ?? null, uploadId])
+    const r = await db().query(`INSERT INTO banking.ledger (entity_id, source, source_ref, account_label, txn_date, description, vendor_key, vendor, direction, amount, currency, amount_base, base_currency, amount_usd, category, category_by, bank_category, spender, upload_id, plaid_account_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) ON CONFLICT (organization_id, source, source_ref) DO NOTHING`,
+      [t.entity ?? entityId, source, t.ref.slice(0, 200), t.account.slice(0, 160), t.date, t.description.slice(0, 500), v.key, v.name, dir, amt, t.currency, Math.round(amt * (kb ?? 1) * 100) / 100, kb === null ? t.currency : base, ku === null ? null : Math.round(amt * ku * 100) / 100, cat, rule ? 'rule' : ai ? 'ai' : 'auto', t.bank_category ?? null, t.spender ?? null, uploadId, t.plaid ?? null])
     n += r.rowCount ?? 0
   }
   return n
@@ -219,7 +219,7 @@ export async function treasuryView(sc: TScope) {
   const cur = sc.currency, rate = await rateTo(cur), main = await companyEntityId(), ent = sc.group ? null : sc.entity
   const raw = (await db().query<{ m: string; vendor_key: string; vendor: string; direction: string; category: string | null; currency: string; amt: string; last: string }>(
     `SELECT to_char(txn_date, 'YYYY-MM') AS m, vendor_key, max(vendor) AS vendor, direction, category, currency, sum(amount)::text AS amt, max(txn_date)::text AS last FROM banking.ledger
-     WHERE txn_date >= date_trunc('month', now()) - interval '12 months' AND coalesce(category, '') NOT IN ('transfer', 'investment') AND ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1) GROUP BY 1, 2, 4, 5, 6`, [ent, main])).rows
+     WHERE txn_date >= date_trunc('month', now()) - interval '12 months' AND coalesce(category, '') NOT IN ('transfer', 'investment') AND ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1) AND NOT ($1::uuid IS NULL AND core.entity_hidden(coalesce(entity_id, $2::uuid))) GROUP BY 1, 2, 4, 5, 6`, [ent, main])).rows
   const rows: { m: string; vendor_key: string; vendor: string; direction: string; category: string | null; amt: string; last: string }[] = []
   for (const r of raw) if (!sc.until || r.m <= sc.until) rows.push({ ...r, vendor: payeeName(r.vendor), amt: String(Number(r.amt) * await rate(r.currency)) })
   const nextM = (ym: string) => { const d = new Date(ym + '-15T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 7) }
@@ -277,8 +277,8 @@ export async function treasuryView(sc: TScope) {
   // payee taking a lot, personal-looking spend.
   const pays = (await db().query<{ id: string; d: string; vendor_key: string; vendor: string; description: string; currency: string; amount: number; spender: string | null }>(
     `SELECT id, txn_date::text AS d, vendor_key, vendor, description, currency, amount::float, spender FROM banking.ledger WHERE direction = 'out' AND txn_date >= now() - interval '90 days' AND coalesce(category, '') NOT IN ('tax', 'interest')
-     AND ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1) ORDER BY txn_date DESC LIMIT 4000`, [ent, main])).rows
-  const seenBefore = new Set((await db().query<{ vendor_key: string }>("SELECT DISTINCT vendor_key FROM banking.ledger WHERE direction = 'out' AND txn_date < now() - interval '30 days' AND ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1)", [ent, main])).rows.map((r) => r.vendor_key))
+     AND ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1) AND NOT ($1::uuid IS NULL AND core.entity_hidden(coalesce(entity_id, $2::uuid))) ORDER BY txn_date DESC LIMIT 4000`, [ent, main])).rows
+  const seenBefore = new Set((await db().query<{ vendor_key: string }>("SELECT DISTINCT vendor_key FROM banking.ledger WHERE direction = 'out' AND txn_date < now() - interval '30 days' AND ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1) AND NOT ($1::uuid IS NULL AND core.entity_hidden(coalesce(entity_id, $2::uuid)))", [ent, main])).rows.map((r) => r.vendor_key))
   const outMonth = last3.length ? last3.reduce((s, m) => s + months[m]!.out, 0) / last3.length : 0
   const byV = new Map<string, number[]>(); for (const p of pays) { p.amount = p.amount * await rate(p.currency); (byV.get(p.vendor_key) ?? byV.set(p.vendor_key, []).get(p.vendor_key)!).push(p.amount) }
   const checks: { id: string; date: string; vendor: string; amount: number; spender: string | null; why: string; count: number }[] = [], ck = new Map<string, (typeof checks)[number]>()
@@ -307,7 +307,7 @@ export async function treasuryView(sc: TScope) {
   const byCat = Object.entries(cats).map(([k, ms]) => ({ key: k, label: catLabel(k), last: lastM ? ms[lastM] ?? 0 : 0, prev: prevM ? ms[prevM] ?? 0 : 0, avg3: last3.reduce((s, m) => s + (ms[m] ?? 0), 0) / Math.max(1, last3.length), budget: budgets.get(k) ?? null })).sort((a, b) => b.avg3 - a.avg3)
   const topVendors = [...vend.values()].map((v) => ({ key: v.key, name: v.name, category: catLabel(v.category ?? 'opex_other'), last: lastM ? v.months[lastM] ?? 0 : 0, prev: prevM ? v.months[prevM] ?? 0 : 0, total: v.total, recurring: v.recurring })).sort((a, b) => b.total - a.total).slice(0, 200)
   const movers = [...vend.values()].map((v) => ({ name: v.name, last: lastM ? v.months[lastM] ?? 0 : 0, prev: prevM ? v.months[prevM] ?? 0 : 0 })).map((x) => ({ ...x, change: x.last - x.prev })).filter((x) => Math.abs(x.change) > 0).sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 50)
-  const count = (await db().query<{ n: number; first: string | null; sources: string[]; ai: number }>("SELECT count(*)::int AS n, min(txn_date)::text AS first, array_agg(DISTINCT source) AS sources, count(*) FILTER (WHERE category_by = 'ai')::int AS ai FROM banking.ledger WHERE ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1)", [ent, main])).rows[0]!
+  const count = (await db().query<{ n: number; first: string | null; sources: string[]; ai: number }>("SELECT count(*)::int AS n, min(txn_date)::text AS first, array_agg(DISTINCT source) AS sources, count(*) FILTER (WHERE category_by = 'ai')::int AS ai FROM banking.ledger WHERE ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1) AND NOT ($1::uuid IS NULL AND core.entity_hidden(coalesce(entity_id, $2::uuid)))", [ent, main])).rows[0]!
   return { currency: cur, months: full.map((m) => ({ month: m, ...months[m]! })), last_month: lastM, prev_month: prevM,
     cash, cash_from: cb.cash !== null ? 'financials' : bc ? 'bank' : null, cash_month: cashMonth, cash_investments: cb.cash !== null ? cb.investments : 0, cash_reconciled: reconciledCash, runway_to: runwayTo(now), burn_from: cb.burn !== null ? 'financials' : bankBurn !== null ? 'bank' : null, burn, runway: now, marked_monthly: Math.round(marked * 100) / 100, runway_if_cut: marked && burn !== null ? (burn - marked <= 0 ? 'no longer burning' : runway(burn - marked)) : null,
     by_category: byCat, top_vendors: topVendors, movers, recurring_total: Math.round(recurring.reduce((s, v) => s + v.monthly, 0) * 100) / 100, cut_list: cut, duplicates: dupes, checks: checks.slice(0, 30), by_spender: bySpender,

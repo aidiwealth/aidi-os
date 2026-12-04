@@ -30,9 +30,10 @@ CREATE POLICY hidden_entity ON banking.plaid_accounts AS RESTRICTIVE FOR ALL
   USING (core.is_bypass() OR core.see_hidden() OR NOT core.entity_hidden(coalesce(plaid_accounts.entity_id, (SELECT i.entity_id FROM banking.plaid_items i WHERE i.id = plaid_accounts.item_id)))) WITH CHECK (true);
 
 -- Duplicates already in: the same bank, account name, last digits and type in two connections of one workspace. The
--- first connection's account is kept; the later one is skipped. A payment is removed only when its source_ref is that
--- duplicate account's own reference. Two real payments on the same day, with the same amount, direction and
--- description, stay. Payments left follow the kept account's company.
+-- first connection's account is kept; the later one is skipped. A payment is removed, or moved onto the kept
+-- account's company, only when it shares its bank reference (source_ref) with a row that is kept, or its source_ref
+-- is the duplicate account's own reference (it came from the connection being removed). Two genuine payments do not
+-- share a reference, so both stay on the company they already have.
 CREATE TEMP TABLE dup ON COMMIT DROP AS
   WITH a AS (
     SELECT pa.id, pa.item_id, pa.account_id, pa.name, pa.mask, pa.type, pa.subtype, pa.currency, pa.entity_id, i.organization_id AS org, i.institution, i.entity_id AS item_entity, i.created_at AS item_created
@@ -49,11 +50,14 @@ DELETE FROM banking.ledger l
  WHERE l.source = 'bank_feed'
    AND l.organization_id = d.org
    AND l.account_label = d.label
-   AND l.source_ref = d.account_id;
+   AND (l.source_ref = d.account_id OR EXISTS (
+     SELECT 1 FROM banking.ledger k WHERE k.id <> l.id AND k.organization_id = l.organization_id AND k.source = 'bank_feed' AND k.source_ref = l.source_ref));
 
 UPDATE banking.ledger l SET entity_id = coalesce(k.entity_id, ki.entity_id, l.entity_id)
   FROM dup d JOIN banking.plaid_accounts k ON k.id = d.keep_id JOIN banking.plaid_items ki ON ki.id = k.item_id
- WHERE l.source = 'bank_feed' AND l.organization_id = d.org AND l.account_label = d.label;
+ WHERE l.source = 'bank_feed' AND l.organization_id = d.org AND l.account_label = d.label
+   AND (l.source_ref = d.account_id OR EXISTS (
+     SELECT 1 FROM banking.ledger k2 WHERE k2.id <> l.id AND k2.organization_id = l.organization_id AND k2.source = 'bank_feed' AND k2.source_ref = l.source_ref));
 
 DELETE FROM banking.plaid_accounts WHERE id IN (SELECT id FROM dup);
 COMMIT;

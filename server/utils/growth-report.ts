@@ -27,7 +27,7 @@ export async function growthAvailable(event: H3Event, subject: string): Promise<
   const usable = await usableModules((event.context.user as SessionUser).roles, event)
   const ent = sc.group ? null : sc.entity, main = await companyEntityId()
   const n = async (sql: string, p: unknown[]) => ((await db().query<{ n: number }>(sql, p).catch(() => ({ rows: [{ n: 0 }] }))).rows[0]?.n ?? 0)
-  out.banking = usable.has('banking_treasury') && (await n('SELECT count(*)::int AS n FROM banking.ledger WHERE ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1)', [ent, main])) > 0
+  out.banking = usable.has('banking_treasury') && (await n('SELECT count(*)::int AS n FROM banking.ledger WHERE ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1) AND NOT ($1::uuid IS NULL AND core.entity_hidden(coalesce(entity_id, $2::uuid)))', [ent, main])) > 0
   out.stage = usable.has('stage_monitor')
   // Forecast: when the plan has it and a company in the report has a saved forecast.
   out.forecast = usable.has('forecast') && (await n('SELECT count(*)::int AS n FROM financials.forecasts WHERE ($1::uuid IS NULL OR entity_id = $1)', [ent])) > 0
