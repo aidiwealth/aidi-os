@@ -43,6 +43,15 @@ const ai = ref<AiRes | null>(null), openB = ref<number | null>(null)
 // Before the first link, the founder checks the latest months' key figures against the sheet (a row in the wrong
 // line that still adds up is the one mistake no check can catch).
 const confirmed = ref(false)
+// The sheet's link stays visible (on each linked sheet and through every step of editing) so it can be copied, opened
+// or changed; editing reads the sheet straight away, which used to move past the link before it could be seen.
+const copied = ref('')
+async function copyUrl(u: string, key: string) {
+  try { await navigator.clipboard.writeText(u) } catch { const t = document.createElement('textarea'); t.value = u; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove() }
+  copied.value = key; setTimeout(() => { if (copied.value === key) copied.value = '' }, 1500)
+}
+const shortUrl = (u: string) => { try { const x = new URL(u); const p = x.pathname.length > 28 ? x.pathname.slice(0, 26) + '…' : x.pathname; return x.host.replace(/^www\./, '') + p } catch { return u.length > 48 ? u.slice(0, 46) + '…' : u } }
+const safeHref = (u: string) => (/^https:\/\//i.test(u) ? u : undefined)
 const recent = computed(() => (ai.value?.preview.periods ?? []).filter((p) => p.period_type === 'month').slice(-3).reverse())
 const prev = ref<Prev | null>(null), map = ref<Record<string, string>>({}), keep = ref<{ label: string; to: string }[] | null>(null)
 const tab = computed(() => prev.value?.sheets.find((s) => s.sheet === f.sheet) ?? prev.value?.sheets[0] ?? null)
@@ -191,6 +200,7 @@ defineExpose({ start })
     <ul v-if="shown.length" class="sll">
       <li v-for="l in shown" :key="l.id">
         <div class="slm"><b>{{ l.name }}</b><span>{{ l.target === 'forecast' ? 'Forecast: ' + (l.forecast ?? '—') : l.mode === 'ai' ? 'Read with AI · ' + l.currency : (l.sheet ? 'Tab ' + l.sheet + ' · ' : '') + l.currency }} · {{ l.mode === 'ai' ? (l.ai_map?.blocks.length ?? 0) + ' table' + (l.ai_map?.blocks.length === 1 ? '' : 's') : l.mapping.length + ' row' + (l.mapping.length === 1 ? '' : 's') }} · synced {{ ago(l.last_synced_at) }}{{ l.last_result?.months !== undefined && !l.last_error ? ' (' + l.last_result.months + (l.mode === 'ai' ? ' periods' : ' months') + ')' : '' }}{{ l.auto ? '' : ' · manual only' }}</span>
+          <span v-if="l.url && canEdit" class="slu"><a v-if="safeHref(l.url)" :href="safeHref(l.url)" target="_blank" rel="noopener noreferrer" :title="l.url">{{ shortUrl(l.url) }}</a><span v-else :title="l.url">{{ shortUrl(l.url) }}</span><button class="link" type="button" @click="copyUrl(l.url, l.id)">{{ copied === l.id ? 'Copied' : 'Copy link' }}</button></span>
           <span v-if="l.last_error" class="slx">{{ l.last_error }}</span><span v-if="l.mode === 'ai' && l.ai_map?.suggestions?.length" class="sgl">Worth adding to the sheet: {{ l.ai_map.suggestions.slice(0, 4).map((x) => x.metric).join(', ') }}</span></div>
         <label v-if="canEdit && l.target === 'financials'" class="shs" title="Investors see this sheet as the source"><input type="checkbox" :checked="!!l.show_source" @change="showSource(l, ($event.target as HTMLInputElement).checked)"> Show investors this as the source</label><div v-if="canEdit" class="sla"><button class="link" type="button" :disabled="busyId === l.id" @click="syncNow(l)">{{ busyId === l.id ? 'Syncing…' : 'Sync now' }}</button><button class="link" type="button" @click="start(l)">{{ l.mode === 'ai' ? 'Read again with AI' : 'Edit' }}</button><button class="link" type="button" @click="unlink(l)">Unlink</button></div>
       </li>
@@ -208,6 +218,7 @@ defineExpose({ start })
           <span class="fla"><button class="link" type="button" :disabled="busy" @click="next">Try again</button></span></div>
       </div>
       <div v-else-if="step === 3 && ai" class="slf">
+        <div v-if="f.id && f.url && !upFile" class="srcl"><span class="sub">Sheet link</span><input :value="f.url" readonly aria-label="Sheet link" @focus="($event.target as HTMLInputElement).select()"><button class="link" type="button" @click="copyUrl(f.url, 'f')">{{ copied === 'f' ? 'Copied' : 'Copy' }}</button><a v-if="safeHref(f.url)" class="link" :href="safeHref(f.url)" target="_blank" rel="noopener noreferrer">Open</a><button class="link" type="button" :disabled="busy" @click="step = 1">Change link</button></div>
         <div class="g3"><label v-if="!ai.document_id" class="fl">Name<input v-model="f.name" maxlength="120"></label><label class="fl">Currency<input :value="f.currency" disabled></label></div>
         <p class="sub">{{ ai.provider }} · read {{ ai.tabs.length }} tab{{ ai.tabs.length === 1 ? '' : 's' }}{{ ai.map.company.name ? ' · ' + ai.map.company.name : '' }}{{ ai.map.fiscal_year_end ? ' · year ends ' + ai.map.fiscal_year_end : '' }} · into {{ subjectLabel || 'this company' }}</p>
         <p class="sum">Brings in actuals for {{ [ai.preview.months ? ai.preview.months + ' month' + (ai.preview.months === 1 ? '' : 's') : '', ai.preview.quarters ? ai.preview.quarters + ' quarter' + (ai.preview.quarters === 1 ? '' : 's') : '', ai.preview.years ? ai.preview.years + ' year' + (ai.preview.years === 1 ? '' : 's') : ''].filter(Boolean).join(', ') || 'no periods' }}{{ ai.preview.projected ? '. ' + ai.preview.projected + ' projected or unfinished period' + (ai.preview.projected === 1 ? ' is' : 's are') + ' left out of actuals' : '' }}.</p>
@@ -235,6 +246,7 @@ defineExpose({ start })
         <p v-else class="sub">An uploaded file is brought in once. To keep figures in step, link the sheet instead.</p>
       </div>
       <div v-else-if="prev && tab" class="slf">
+        <div v-if="f.id && f.url && !upFile" class="srcl"><span class="sub">Sheet link</span><input :value="f.url" readonly aria-label="Sheet link" @focus="($event.target as HTMLInputElement).select()"><button class="link" type="button" @click="copyUrl(f.url, 'f')">{{ copied === 'f' ? 'Copied' : 'Copy' }}</button><a v-if="safeHref(f.url)" class="link" :href="safeHref(f.url)" target="_blank" rel="noopener noreferrer">Open</a><button class="link" type="button" :disabled="busy" @click="step = 1">Change link</button></div>
         <div class="g3">
           <label v-if="!prev.document_id" class="fl">Name<input v-model="f.name" maxlength="120"></label>
           <label v-if="prev.sheets.length > 1" class="fl">Tab<select v-model="f.sheet"><option v-for="s in prev.sheets" :key="s.sheet" :value="s.sheet">{{ s.sheet }}</option></select></label>
@@ -256,7 +268,7 @@ defineExpose({ start })
       <ClientOnly><CashFlowAsk v-if="target === 'financials' && (step === 2 || step === 3) && subject" :subject="subject" inline /></ClientOnly>
       <p v-if="msg" class="error">{{ msg }}</p>
       <template #foot>
-        <button class="btn secondary" type="button" @click="step > 1 && !f.id ? (step = 1) : (open = false)">{{ step > 1 && !f.id ? 'Back' : 'Cancel' }}</button>
+        <button class="btn secondary" type="button" @click="step > 1 ? (step = 1) : (open = false)">{{ step > 1 ? 'Back' : 'Cancel' }}</button>
         <button v-if="step === 1" class="btn" type="button" :disabled="busy" @click="next">{{ busy ? 'Reading…' : 'Read sheet' }}</button>
         <button v-else-if="step === 3" class="btn" type="button" :disabled="busy || !kept || (!f.id && recent.length > 0 && !confirmed)" @click="saveAi">{{ busy ? (ai?.document_id ? 'Bringing in…' : 'Linking…') : (ai?.document_id ? 'Bring in ' : 'Link ') + kept + ' table' + (kept === 1 ? '' : 's') }}</button>
         <button v-else class="btn" type="button" :disabled="busy || !chosen || (target === 'forecast' && used.length !== new Set(used).size)" @click="save">{{ busy ? (prev?.document_id ? 'Bringing in…' : 'Linking…') : (prev?.document_id ? 'Bring in ' : 'Link ') + chosen + ' row' + (chosen === 1 ? '' : 's') }}</button>
@@ -307,4 +319,7 @@ td.n, th.n { text-align: right; white-space: nowrap }
 .sl.rl { padding: 0; } .rlb { width: 100%; display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; color: inherit; }
 .rlb b { font-size: 14px; white-space: nowrap; } .rlb .sub { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rle { font-size: 12px; color: var(--c-danger); white-space: nowrap; }
 .rls { margin-left: auto; font-size: 13px; color: var(--c-blue-deep); white-space: nowrap; align-self: center; }
+.slu { display: flex; align-items: center; gap: 10px; font-size: 12.5px; min-width: 0; } .slu a, .slu > span { color: var(--c-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 340px; } .slu a:hover { color: var(--c-blue-deep); } .slu .link { font-size: 12.5px; }
+.srcl { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--c-paper-2); margin-bottom: 4px; } .srcl .sub { flex: none; } .srcl input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--c-rule); background: #fff; color: var(--c-ink-soft); } .srcl .link { flex: none; font-size: 13px; }
+@media (max-width: 560px) { .srcl { flex-wrap: wrap; } .srcl input { flex-basis: 100%; order: 2; } }
 </style>
