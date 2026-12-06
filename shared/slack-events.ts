@@ -13,6 +13,7 @@ export const SLACK_EVENTS: { key: string; channel: SlackChannel; label: string }
   { key: 'aidi.wealth_client', channel: 'aidi', label: 'New Aidi Wealth client or intake submitted' },
   { key: 'aidi.engagement', channel: 'aidi', label: 'An investor signs an NDA, opens the data room, or an LP registers interest in a deal' },
   { key: 'aidi.fund', channel: 'aidi', label: 'Capital call or distribution notices sent' },
+  { key: 'aidi.haven_wifi', channel: 'aidi', label: 'An Aidi Haven guest signs in for Wi-Fi' },
   { key: 'finvry.access', channel: 'finvry', label: 'New access request' },
   { key: 'finvry.signup', channel: 'finvry', label: 'New company signs up' },
   { key: 'finvry.payment', channel: 'finvry', label: 'Payment received (wallet top-up, invoice paid)' },

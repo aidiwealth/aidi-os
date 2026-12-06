@@ -19,6 +19,9 @@ export default defineNuxtConfig({
   ],
   runtimeConfig: {
     // Server-only secrets: set in App Platform, never in code
+    // Aidi Haven guest Wi-Fi (aidihaven.com/freewifi): NUXT_HAVEN_WIFI_NAME, NUXT_HAVEN_WIFI_PASSWORD, and optionally
+    // NUXT_HAVEN_SLACK_WEBHOOK (the Haven channel's incoming webhook; else the Aidi OS channel).
+    havenWifiName: '', havenWifiPassword: '', havenSlackWebhook: '',
     databaseUrl: '',
     databaseCa: '',
     anthropicApiKey: '',
