@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const out = { workspaces: orgs.length, calendars: 0, listings: 0, expenses: 0, matched: 0 }
   for (const o of orgs) {
     setOrgContext(o.organization_id)
-    try { out.calendars += await syncCalendars(); out.listings += await refreshListings(); out.expenses += await runRecurringExpenses(); await ensureRentCharges(); out.matched += await reconcile() }
+    try { await pruneWifiSignins(o.organization_id, wifiRetentionDays((await currentOrg())?.settings)).catch(() => 0); out.calendars += await syncCalendars(); out.listings += await refreshListings(); out.expenses += await runRecurringExpenses(); await ensureRentCharges(); out.matched += await reconcile() }
     catch (e) { console.error('[cron rentals]', e) } finally { setOrgContext(null) }
   }
   return { ok: true, ...out }

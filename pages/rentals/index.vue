@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Rental & Real Estate (by Aidi Haven): Overview, Properties, Money and Expenses for our Airbnb rentals and leases.
+// Rental & Real Estate (by Aidi Haven): Overview, Properties, Money, Expenses and Wi-Fi guests for our Airbnb rentals and leases.
 useHead({ title: 'Rental & Real Estate' })
 const route = useRoute(), router = useRouter()
-const TABS = [['overview', 'Overview'], ['properties', 'Properties'], ['money', 'Money'], ['expenses', 'Expenses']] as const
+const TABS = [['overview', 'Overview'], ['properties', 'Properties'], ['money', 'Money'], ['expenses', 'Expenses'], ['wifi', 'Wi-Fi guests']] as const
 const tab = computed(() => (TABS.some((t) => t[0] === route.query.t) ? String(route.query.t) : 'overview'))
 const go = (t: string) => router.replace({ query: { t } })
 </script>
@@ -14,6 +14,7 @@ const go = (t: string) => router.replace({ query: { t } })
     <RentalsOverview v-if="tab === 'overview'" />
     <RentalsProperties v-else-if="tab === 'properties'" />
     <RentalsMoney v-else-if="tab === 'money'" />
+    <RentalsWifi v-else-if="tab === 'wifi'" />
     <RentalsExpenses v-else />
   </section>
 </template>

@@ -1,6 +1,7 @@
 // POST /api/public/haven/wifi (OPTIONS answers the browser's CORS preflight, so this file takes every method).
 // Aidi Haven guest Wi-Fi (aidihaven.com/freewifi and its copies; the site is static, so this is its server): a guest
-// leaves their name, email and phone, the stay team is told in Slack, and the Wi-Fi name and password come back.
+// leaves their name, email and phone, which are saved in the rentals workspace (Rental & Real Estate → Wi-Fi guests)
+// and posted to Slack, and the Wi-Fi name and password come back.
 // The Wi-Fi details and the Slack webhook are server-only settings (never in the site's code or repository); guest
 // text is escaped so it cannot ping the channel or fake a link; 5 sign-ins per address per 10 minutes.
 import { z } from 'zod'
@@ -23,6 +24,15 @@ export default defineEventHandler(async (event) => {
   const d = b.data
   const ts = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short' })
   const fields: [string, string][] = [['Name', plain(d.name)], ['Email', plain(d.email)], ['Phone', plain(d.phone)], ['Time (PT)', ts], ['Page', 'aidihaven.com/' + d.page]]
+  // Kept for the team (indefinitely unless the workspace sets a retention period); a failure here never blocks Wi-Fi.
+  try {
+    const org = await rentalsOrgId()
+    if (org) {
+      await asPlatform(() => db().query('INSERT INTO rentals.wifi_signins (organization_id, name, email, phone, page) VALUES ($1,$2,$3,$4,$5)', [org, plain(d.name), plain(d.email).toLowerCase(), plain(d.phone), d.page]))
+      const s = (await asPlatform(() => db().query<{ settings: Record<string, unknown> }>('SELECT settings FROM core.organizations WHERE id = $1', [org]))).rows[0]?.settings
+      if (Math.random() < 0.1) await pruneWifiSignins(org, wifiRetentionDays(s))
+    }
+  } catch (e) { console.error('[haven wifi] save', (e as Error).message) }
   const hook = String(cfg.havenSlackWebhook || '')
   if (hook && slackUrlOk(hook)) void postSlack(hook, '*New Wi-Fi sign-in*', fields).catch((e) => console.error('[haven wifi] slack', (e as Error).message))
   else slack('aidi.haven_wifi', 'New Aidi Haven Wi-Fi sign-in: ' + plain(d.name), fields)

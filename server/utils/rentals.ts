@@ -410,3 +410,20 @@ export async function bankAirbnbMonths(): Promise<Map<string, number>> {
     WHERE ($1::uuid IS NULL OR a.entity_id = $1) AND t.amount > 0 AND t.description ILIKE '%airbnb%' GROUP BY 1`, [ent])).rows
   return new Map(rows.map((r) => [r.p, r2(Number(r.v))]))
 }
+
+// ── Guest Wi-Fi sign-ins (aidihaven.com) ──
+// How long sign-ins are kept: days, or null for indefinitely (the default). Set by a rentals admin.
+export function wifiRetentionDays(settings: Record<string, unknown> | undefined): number | null {
+  const v = Number(settings?.rentals_wifi_keep_days)
+  return Number.isInteger(v) && v > 0 ? v : null
+}
+export const WIFI_KEEP_CHOICES: readonly number[] = [30, 90, 180, 365, 730]
+// Remove sign-ins older than the workspace's retention period (nothing when kept indefinitely).
+export async function pruneWifiSignins(orgId: string, days: number | null): Promise<number> {
+  if (!days) return 0
+  return (await asPlatform(() => db().query("DELETE FROM rentals.wifi_signins WHERE organization_id = $1 AND created_at < now() - make_interval(days => $2)", [orgId, days]))).rowCount ?? 0
+}
+// The workspace that runs the rentals (the one with active properties; the earliest if there are several).
+export async function rentalsOrgId(): Promise<string | null> {
+  return (await asPlatform(() => db().query<{ organization_id: string }>('SELECT organization_id FROM rentals.properties WHERE active GROUP BY organization_id ORDER BY min(created_at) LIMIT 1'))).rows[0]?.organization_id ?? null
+}
