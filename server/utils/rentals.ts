@@ -427,3 +427,45 @@ export async function pruneWifiSignins(orgId: string, days: number | null): Prom
 export async function rentalsOrgId(): Promise<string | null> {
   return (await asPlatform(() => db().query<{ organization_id: string }>('SELECT organization_id FROM rentals.properties WHERE active GROUP BY organization_id ORDER BY min(created_at) LIMIT 1'))).rows[0]?.organization_id ?? null
 }
+
+// A sheet of past Wi-Fi guests (CSV or Excel) as rows to review: columns found by their headings (name or first/last
+// name, email, phone/mobile, and a date or time if there is one). Rows without a valid email are listed as skipped.
+export interface WifiGuestIn { name: string; email: string; phone: string; at: string | null }
+export async function parseWifiGuestSheet(buf: Buffer, fileName: string): Promise<{ rows: WifiGuestIn[]; skipped: { line: number; why: string }[] }> {
+  let grid: unknown[][] = []
+  if (/\.xlsx$/i.test(fileName)) {
+    const { default: Excel } = await import('exceljs')
+    const wb = new Excel.Workbook(); await wb.xlsx.load(buf as unknown as ArrayBuffer)
+    wb.worksheets[0]?.eachRow((r) => { if (grid.length < 5001) grid.push((r.values as unknown[]).slice(1).map((v) => (v instanceof Date ? v : v && typeof v === 'object' ? ('text' in (v as object) ? String((v as { text: unknown }).text) : 'result' in (v as object) ? (v as { result: unknown }).result : '') : v))) })
+  } else grid = parseCsvRows(buf.toString('utf8').replace(/^﻿/, '')).slice(0, 5001)
+  const cell = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v ?? '').trim())
+  const clean = grid.map((r) => r.map((c) => (c instanceof Date ? c : cell(c)))).filter((r) => r.some((c) => c instanceof Date || c))
+  if (!clean.length) return { rows: [], skipped: [] }
+  const h = clean[0]!.map((c) => cell(c).toLowerCase())
+  const find = (...n: string[]) => h.findIndex((c) => n.some((x) => c === x || c.includes(x)))
+  const iE = find('email', 'e-mail'), iFull = find('full name', 'guest name', 'name'), iF = find('first'), iL = find('last', 'surname'), iP = find('phone', 'mobile', 'tel', 'cell', 'whatsapp'), iD = find('signed in', 'date', 'time', 'check-in', 'check in', 'created', 'when')
+  const header = iE >= 0
+  const body = header ? clean.slice(1) : clean
+  const rows: WifiGuestIn[] = [], skipped: { line: number; why: string }[] = []
+  // A date with no time is taken as midday in California, so it shows as that day (midnight UTC would be the evening before).
+  const noon = (d: Date) => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 20)); return x.toISOString() }
+  const when = (v: unknown): string | null => {
+    if (v instanceof Date) { if (isNaN(+v)) return null; return v.getUTCHours() + v.getUTCMinutes() + v.getUTCSeconds() === 0 ? noon(v) : v.toISOString() }
+    const s = cell(v); if (!s) return null
+    if (/^\d{5}(\.\d+)?$/.test(s)) { const d = new Date(Date.UTC(1899, 11, 30) + Number(s) * 86400000); return isNaN(+d) ? null : Number.isInteger(Number(s)) ? noon(d) : d.toISOString() } // Excel serial date
+    const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+    if (iso || us) { const [y, m, dd] = iso ? [+iso[1]!, +iso[2]!, +iso[3]!] : [+us![3]!, +us![1]!, +us![2]!]; const d = new Date(Date.UTC(y, m - 1, dd)); return isNaN(+d) || y < 2000 ? null : noon(d) }
+    const d = new Date(s); return isNaN(+d) || d.getFullYear() < 2000 ? null : d.toISOString()
+  }
+  body.forEach((r, i) => {
+    const line = i + (header ? 2 : 1)
+    const email = cell(header ? r[iE] : r.find((c) => /@/.test(cell(c)))).toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { skipped.push({ line, why: 'No valid email' }); return }
+    const name = (header ? (iFull >= 0 && iFull !== iF && iFull !== iL ? cell(r[iFull]) : [iF >= 0 ? cell(r[iF]) : '', iL >= 0 ? cell(r[iL]) : ''].join(' ').trim()) : cell(r.find((c) => cell(c) && !cell(c).includes('@') && !/^[\d\s()+-]{7,}$/.test(cell(c))))) || email.split('@')[0]!
+    const phone = header ? (iP >= 0 ? cell(r[iP]) : '') : cell(r.find((c) => /^[\d\s()+.-]{7,}$/.test(cell(c))))
+    const at = header && iD >= 0 ? when(r[iD]) : null
+    if (at && Date.parse(at) > Date.now() + 86400000) { skipped.push({ line, why: 'Date is in the future' }); return }
+    rows.push({ name: name.slice(0, 120), email: email.slice(0, 200), phone: phone.slice(0, 40), at })
+  })
+  return { rows: rows.slice(0, 5000), skipped }
+}
