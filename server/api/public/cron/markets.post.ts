@@ -23,7 +23,9 @@ export default defineEventHandler(async (event) => {
     if (!(await enabledModules()).has('public_markets')) continue
     // Accounts: live values in Investments & AUM, and (after the close) the day's proposals for company and plan accounts.
     await revalueMarketHoldings().catch((e) => console.error('[markets] revalue', (e as Error).message))
-    if (!open) for (const a of await marketAccounts()) if (a.owner_type !== 'client') { try { proposed += await proposeFor(a, null) } catch (e) { console.error('[markets] propose ' + a.name, (e as Error).message) } }
+    // Orders sent to Alpaca: fills come back to confirm; cancelled or expired orders close their tickets.
+    await syncOrders().catch((e) => console.error('[markets] orders', (e as Error).message))
+    if (!open) for (const a of await marketAccounts()) if (a.owner_type !== 'client' || (await clientAdviceOn(a.wm_client_id))) { try { proposed += await proposeFor(a, null) } catch (e) { console.error('[markets] propose ' + a.name, (e as Error).message) } }
     if (ai) premium = !!(await aiMarketRiskPremium()) || premium
     for (const { symbol } of (await db().query<{ symbol: string }>('SELECT symbol FROM markets.watchlist ORDER BY symbol')).rows) {
       try {

@@ -24,7 +24,7 @@ const steps = computed(() => {
   return [['Open the account', props.staff ? 'The client fills in their details in their portal' : 'Fill in your details below'],
     ['Identity check', acctStatus.value === 'ACTION_REQUIRED' ? 'More information is needed' : acctStatus.value === 'REJECTED' ? 'Not approved' : 'Usually takes minutes'],
     ['Link a bank and add money', 'A bank transfer into the account'],
-    ['Invest', props.staff ? 'The client places orders; recommendations stay off until the compliance switches are on' : 'Place your own orders']]
+    ['Invest', props.staff ? 'The client places orders; trade recommendations follow the advice switch in Wealth management → Settings' : 'Place your own orders']]
     .map(([t, sub], i) => ({ n: i + 1, t, sub, state: st[i] ? 'done' : i === now ? 'now' : 'todo' }))
 })
 const acctLabel = computed(() => (!al.value ? '' : !al.value.account?.external_id ? 'Not opened' : ['APPROVED', 'ACTIVE'].includes(acctStatus.value) ? 'Open' : acctStatus.value ? acctStatus.value.charAt(0) + acctStatus.value.slice(1).toLowerCase().replace(/_/g, ' ') : 'Submitted'))

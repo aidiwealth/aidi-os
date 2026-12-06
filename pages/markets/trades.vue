@@ -59,7 +59,8 @@ async function fillDo(f: any, action: 'confirm' | 'reject') { fb[f.id] = ''; if 
     <div v-else-if="tab === 'tickets'" class="list">
       <article v-for="p in tickets" :key="p.id" class="card tk">
         <div><div class="pt"><div><b>Ticket · {{ p.side === 'buy' ? 'Buy' : 'Sell' }} {{ p.symbol }}</b><div class="mut sm">{{ p.account }} · {{ p.broker_name }} · approved by {{ p.decided_by ?? '—' }} {{ ptTime(p.decided_at) }}</div></div><button class="lk" @click="decide(p, 'cancel')">Not placed</button></div>
-          <p v-if="p.execution === 'alpaca'" class="mut sm">Sending orders to Alpaca by API comes next; until then place it in Alpaca and enter the fill here.</p>
+          <p v-if="p.broker_order_id" class="okm sm">Sent to Alpaca · {{ (p.broker_status ?? 'new').replace(/_/g, ' ') }}. The fill comes back here to confirm by itself; nothing to place.</p>
+          <p v-else-if="p.broker_error" class="error sm">{{ p.broker_error }}</p>
           <div v-for="[l, v] in ([['Symbol', p.symbol], ['Side', p.side === 'buy' ? 'Buy' : 'Sell'], ['Quantity', q(p.qty)], ['Order type', 'Limit'], ['Limit price', String(p.limit_price)], ['Time in force', 'Day']] as [string, string][])" :key="l" class="fld"><span class="mut sm">{{ l }}</span><b>{{ v }}</b><button class="btn secondary sm" type="button" @click="copy(v, p.id + l)">{{ copied === p.id + l ? 'Copied' : 'Copy' }}</button></div></div>
         <form class="fill" @submit.prevent="recordFill(p)"><b>After placing it, enter what filled</b>
           <div class="g2"><label class="label">Shares filled<input v-model="ff(p).qty" type="number" min="0" step="any" required></label><label class="label">Average price<input v-model="ff(p).price" type="number" min="0" step="any" required></label></div>
@@ -67,7 +68,7 @@ async function fillDo(f: any, action: 'confirm' | 'reject') { fb[f.id] = ''; if 
           <p v-if="ff(p).msg" class="error">{{ ff(p).msg }}</p>
           <button class="btn" :disabled="ff(p).busy">{{ ff(p).busy ? 'Saving…' : 'Record fill' }}</button></form>
       </article>
-      <EmptyState v-if="!tickets.length" card icon="check" title="No tickets to place" text="Approved trades for manual brokers (Robinhood, Schwab) appear here with the fields to copy." />
+      <EmptyState v-if="!tickets.length" card icon="check" title="No tickets to place" text="Approved trades appear here: for manual brokers (Robinhood, Schwab) with the fields to copy; for Alpaca, sent by API with the order's status." />
     </div>
 
     <div v-else-if="tab === 'fills'" class="list">
@@ -108,6 +109,7 @@ async function fillDo(f: any, action: 'confirm' | 'reject') { fb[f.id] = ''; if 
   </section>
 </template>
 <style scoped>
+.okm { margin: 6px 0 10px; padding: 8px 12px; background: var(--c-signal-soft); color: var(--c-blue-deep); }
 .tr { display: flex; flex-direction: column; gap: 14px; } .head h1 { margin: 2px 0 4px; } .lead { margin: 0; color: var(--c-muted); font-size: 14px; max-width: 760px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--c-rule); } .tabs button { font: inherit; font-size: 14px; background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; color: var(--c-muted); cursor: pointer; } .tabs button.on { color: var(--c-ink); border-bottom-color: var(--c-ink); } .tabs em { font-style: normal; font-size: 11.5px; margin-left: 6px; background: var(--c-blue-deep); color: #fff; padding: 1px 6px; }
 .list { display: flex; flex-direction: column; gap: 12px; } .card { padding: 16px 18px; }

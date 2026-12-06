@@ -31,9 +31,12 @@ export async function privateSizing(d: PrivateDeal) {
   const live = await livePositions(accts.map((a) => a.id)), pv = await privateValue(accts.map((a) => a.id))
   const open = new Set((await db().query<{ account_id: string }>("SELECT account_id FROM markets.commitments WHERE secondary_id = $1 AND status IN ('waiting', 'approved', 'signed', 'wired')", [d.id])).rows.map((r) => r.account_id))
   const rules = await marketRules()
+  // Client accounts are sized like the group's own while the advice switch is on for the client's country.
+  const advised = new Set<string>()
+  for (const a of accts) if (a.owner_type === 'client' && (await clientAdviceOn(a.wm_client_id))) advised.add(a.id)
   return accts.map((a) => {
     const priv = pv.get(a.id) ?? 0, value = (live.get(a.id)?.value ?? a.cash) + priv
-    const s = T.sizePrivate({ value, privateNow: priv, risk: a.risk_level, signal: d.signal, min: d.min_investment ?? 0, retirement: a.kind === 'retirement' || a.owner_type === 'plan', client: a.owner_type === 'client', open: open.has(a.id), rules })
+    const s = T.sizePrivate({ value, privateNow: priv, risk: a.risk_level, signal: d.signal, min: d.min_investment ?? 0, retirement: a.kind === 'retirement' || a.owner_type === 'plan', client: a.owner_type === 'client' && !advised.has(a.id), open: open.has(a.id), rules })
     return { account_id: a.id, name: a.name, broker: brokerName(a), owner: a.owner, owner_type: a.owner_type, risk: a.risk_level, value: Math.round(value), private_now: Math.round(priv), private_pct: value ? Math.round((priv / value) * 1000) / 10 : 0, cap: T.limitsFor(a.risk_level, rules).private, ...s }
   })
 }
@@ -48,7 +51,7 @@ export async function proposePrivate(dealId: string, rows: { account_id: string;
     const s = sized.find((x) => x.account_id === r.account_id)
     if (!s || !(r.amount > 0)) continue
     // The checks are worked out again for the amount actually proposed.
-    const again = T.sizePrivate({ rules: await marketRules(), value: s.value, privateNow: s.private_now, risk: s.risk, signal: 'strong_buy', min: d.min_investment ?? 0, retirement: s.owner_type === 'plan' || s.reason.startsWith('Retirement'), client: s.owner_type === 'client', open: s.checks.some((c) => c.name === 'No open commitment in it' && !c.ok) })
+    const again = T.sizePrivate({ rules: await marketRules(), value: s.value, privateNow: s.private_now, risk: s.risk, signal: 'strong_buy', min: d.min_investment ?? 0, retirement: s.owner_type === 'plan' || s.reason.startsWith('Retirement'), client: s.checks.some((c) => c.name === 'Not a client account' && !c.ok), open: s.checks.some((c) => c.name === 'No open commitment in it' && !c.ok) })
     const after = s.value ? ((s.private_now + r.amount) / s.value) * 100 : 0
     const checks = again.checks.map((c) => (c.name === 'Pre-IPO limit' ? { ...c, ok: after <= s.cap + 0.01, detail: s.private_pct.toFixed(1) + '% → ' + after.toFixed(1) + '% of ' + s.cap + '%' } : c.name === 'Deal minimum' ? { ...c, ok: r.amount >= (d.min_investment ?? 0) } : c))
     await db().query('INSERT INTO markets.commitments (account_id, secondary_id, amount, reason, checks, created_by) VALUES ($1,$2,$3,$4,$5,$6)', [r.account_id, d.id, Math.round(r.amount * 100) / 100, s.reason, JSON.stringify([...checks, { name: 'Signal', ok: d.signal === 'buy' || d.signal === 'strong_buy', detail: (privateSignalLabel(d.signal) ?? 'not set') + (d.mos != null ? ' · ' + d.mos + '% below value after fees' : '') }]), userId])

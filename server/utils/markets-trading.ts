@@ -97,9 +97,9 @@ export async function setOpening(a: MarketAccount, rows: { symbol: string; qty: 
 
 // ── Proposals ────────────────────────────────────────────────────────────────────────────────────────────────────
 // Trades for one account from today's valuations: what it holds, plus watchlist stocks it could start. Proposals still
-// waiting for the same symbol are not repeated. Wealth client accounts get none until the compliance switches are on.
+// waiting for the same symbol are not repeated. Wealth client accounts get them only while the advice switch is on for the client's country (Wealth management → Settings).
 export async function proposeFor(a: MarketAccount, userId: string | null): Promise<number> {
-  if (a.owner_type === 'client') throw apiError('compliance', 'Trades are not proposed for client accounts until the compliance switches are on.', 409)
+  if (a.owner_type === 'client' && !(await clientAdviceOn(a.wm_client_id))) throw apiError('compliance', 'Advice for clients is off. Turn on "Recommendations and trades for clients" in Wealth management → Settings to propose trades for client accounts.', 409)
   await db().query("UPDATE markets.proposals SET status = 'expired' WHERE account_id = $1 AND status = 'waiting' AND expires_at < now()", [a.id])
   const live = (await livePositions([a.id])).get(a.id)!
   const watch = (await db().query<{ symbol: string; name: string; kind: MarketKind }>("SELECT w.symbol, i.name, i.kind FROM markets.watchlist w JOIN markets.instruments i ON i.symbol = w.symbol WHERE i.kind = 'stock'")).rows

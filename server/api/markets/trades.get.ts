@@ -3,7 +3,7 @@
 export default defineEventHandler(async (event) => {
   const user = await requireMarkets(event)
   await db().query("UPDATE markets.proposals SET status = 'expired' WHERE status = 'waiting' AND expires_at < now()")
-  const proposals = (await db().query<Record<string, any>>(`SELECT p.id, p.account_id, a.name AS account, a.broker, a.broker_label, a.execution, a.owner_type, p.symbol, i.name, i.kind, p.side, p.qty::float, p.limit_price::float, p.notional::float, p.reason, p.checks, p.status,
+  const proposals = (await db().query<Record<string, any>>(`SELECT p.id, p.account_id, a.name AS account, a.broker, a.broker_label, a.execution, a.owner_type, p.symbol, i.name, i.kind, p.side, p.qty::float, p.limit_price::float, p.notional::float, p.reason, p.checks, p.status, p.broker_order_id, p.broker_status, p.broker_error,
       p.created_at, p.expires_at, p.decided_at, pd.full_name AS decided_by, v.version AS valuation_version
     FROM markets.proposals p JOIN markets.accounts a ON a.id = p.account_id JOIN markets.instruments i ON i.symbol = p.symbol
     LEFT JOIN core.users u ON u.id = p.decided_by LEFT JOIN core.people pd ON pd.id = u.person_id LEFT JOIN markets.valuations v ON v.id = p.valuation_id

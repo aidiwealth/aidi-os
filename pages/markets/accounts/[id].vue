@@ -46,7 +46,7 @@ async function saveTrade() {
         <div class="acts"><button class="btn secondary" @click="openOpening">Set holdings and cash</button><button class="btn secondary" @click="openTrade">Record a trade</button><button v-if="a.owner_type !== 'client'" class="btn" @click="propose">Ask for proposals</button></div>
       </div>
       <p v-if="okm" class="okm">{{ okm }}</p><p v-if="msg" class="error">{{ msg }}</p>
-      <p v-if="a.owner_type === 'client'" class="warn">Client account: tracked here, but no trades are proposed until the compliance switches are on.</p>
+      <p v-if="a.owner_type === 'client'" class="warn">Client account: trades are proposed only while "Recommendations and trades for clients" is on in <NuxtLink to="/wealth-mgmt?t=settings">Wealth management → Settings</NuxtLink>.</p>
       <div class="g2">
         <div class="card"><p class="k">Value, last 30 days <span class="mut">positions at daily closes, plus today's cash</span></p>
           <PriceChart v-if="data.history.length > 2" :points="data.history" :height="200" label="Account value" /><p v-else class="mut empty">Add holdings to see the trend.</p></div>

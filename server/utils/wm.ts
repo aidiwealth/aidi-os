@@ -2,7 +2,7 @@ import { isDebt } from '~/shared/bank'
 import { riskConfigOf, riskFit, type RiskConfig } from '~/shared/risk'
 // Aidi Wealth inside Aidi OS: settings per country, client summaries, fee schedules, KYC providers.
 import { randomBytes } from 'node:crypto'
-export interface WmCountry { managed: boolean; advisor: boolean; self_directed: boolean; savings: boolean; alpaca: boolean; busha: boolean; fincra: boolean; plaid: boolean; savings_provider: string; savings_vendor: string; savings_rate: number; subscription: number; currency: string }
+export interface WmCountry { advice: boolean; managed: boolean; advisor: boolean; self_directed: boolean; savings: boolean; alpaca: boolean; busha: boolean; fincra: boolean; plaid: boolean; savings_provider: string; savings_vendor: string; savings_rate: number; subscription: number; currency: string }
 export interface WmConfig { US: WmCountry; NG: WmCountry; advisory_tiers: { upto: number | null; pct: number }[]; gold_usd_oz: number | null; silver_usd_oz: number | null; spot_as_of: string | null }
 // Asset types this client does not want (see shared/wm-assets.ts).
 export async function assetsOff(clientId: string): Promise<Set<string>> {
@@ -10,6 +10,13 @@ export async function assetsOff(clientId: string): Promise<Set<string>> {
 }
 export async function assertAssetOn(clientId: string, key: string) {
   if ((await assetsOff(clientId)).has(key)) throw apiError('asset_off', 'This isn\'t part of your plan. Ask your adviser if you would like it switched on.', 403)
+}
+// The compliance switch for advice: when it is on for a client's country, Public markets proposes trades and pre-IPO
+// allocations for that client's accounts and the team can approve them. Off, client accounts are tracked only.
+export async function clientAdviceOn(clientId: string | null): Promise<boolean> {
+  if (!clientId) return false
+  const c = (await db().query<{ country: 'US' | 'NG' }>('SELECT country FROM wm.clients WHERE id = $1', [clientId])).rows[0]
+  return !!c && !!(await wmSettings())[c.country].advice
 }
 export async function wmSettings(): Promise<WmConfig> {
   const s = (((await currentOrg())?.settings ?? {}) as Record<string, unknown>).wm_config as Partial<WmConfig> | undefined
