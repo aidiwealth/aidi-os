@@ -1,3 +1,4 @@
+// POST /api/public/haven/wifi (OPTIONS answers the browser's CORS preflight, so this file takes every method).
 // Aidi Haven guest Wi-Fi (aidihaven.com/freewifi and its copies; the site is static, so this is its server): a guest
 // leaves their name, email and phone, the stay team is told in Slack, and the Wi-Fi name and password come back.
 // The Wi-Fi details and the Slack webhook are server-only settings (never in the site's code or repository); guest
@@ -11,7 +12,8 @@ const Body = z.object({
 // Plain text only: no Slack markup, links, mentions or line breaks.
 const plain = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[<>&*_~`|]/g, '').replace(/@(channel|here|everyone)\b/gi, '$1').replace(/\s+/g, ' ').trim().slice(0, 120)
 export default defineEventHandler(async (event) => {
-  if (handleCors(event, { origin: ORIGINS, methods: ['POST', 'OPTIONS'] })) return
+  if (handleCors(event, { origin: ORIGINS, methods: ['POST', 'OPTIONS'], allowHeaders: ['content-type'] })) return
+  if (event.method !== 'POST') throw apiError('method_not_allowed', 'Use POST', 405)
   await rateLimit('haven_wifi', clientIp(event), 5, 10 * 60_000)
   const b = Body.safeParse(await readBody(event).catch(() => null))
   if (!b.success) throw apiError('invalid', 'Please enter your full name, a valid email and a phone number.')
