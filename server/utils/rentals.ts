@@ -214,7 +214,8 @@ export async function syncCalendars(): Promise<number> {
   let n = 0
   for (const u of units) {
     try {
-      const text = await $fetch<string>(u.ical_url, { responseType: 'text', timeout: 15000 })
+      // Only known calendar hosts, every redirect checked (a link saved before this check is skipped until changed).
+      const text = await fetchCalendarText(u.ical_url, rentalCalendarUrlOk)
       const evs = parseIcal(text)
       const old = new Set((await db().query<{ uid: string }>("SELECT uid FROM rentals.calendar WHERE unit_id = $1 AND kind = 'reserved'", [u.id])).rows.map((r) => r.uid))
       await db().query('DELETE FROM rentals.calendar WHERE unit_id = $1', [u.id])

@@ -70,6 +70,36 @@ export function calendarLinks(e: CalEvent): { google: string; outlook: string } 
 }
 // Private calendar addresses we fetch from (no other hosts): Google, iCloud, Outlook, Yahoo, Fastmail, Proton.
 const OK_HOSTS = [/^calendar\.google\.com$/, /^([a-z0-9-]+\.)*icloud\.com$/, /^outlook\.(office365|live)\.com$/, /^outlook\.office\.com$/, /^([a-z0-9-]+\.)*calendar\.yahoo\.com$/, /^([a-z0-9-]+\.)*fastmail\.com$/, /^calendar\.proton\.me$/]
+// Rental calendars: Airbnb, Vrbo/HomeAway, Booking.com exports, plus the calendar services above.
+const RENTAL_HOSTS = [/^([a-z0-9-]+\.)*airbnb\.[a-z.]{2,8}$/, /^([a-z0-9-]+\.)*vrbo\.com$/, /^([a-z0-9-]+\.)*homeaway\.[a-z.]{2,8}$/, /^([a-z0-9-]+\.)*booking\.com$/]
+export function rentalCalendarUrlOk(raw: string): string | null {
+  try { const u = new URL(raw.trim().replace(/^webcal:/i, 'https:')); if (u.protocol !== 'https:' || u.username || u.password || u.port || ![...RENTAL_HOSTS, ...OK_HOSTS].some((r) => r.test(u.hostname))) return null; return u.toString() } catch { return null }
+}
+// True for an address on a private, loopback, link-local or otherwise internal network.
+export function privateIp(ip: string): boolean {
+  const v = ip.toLowerCase().replace(/^::ffff:/, '')
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(v)) { const [a, b] = v.split('.').map(Number) as [number, number]
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224 }
+  return v === '::' || v === '::1' || /^f[cd]/.test(v) || /^fe[89ab]/.test(v)
+}
+// Fetch a calendar from an allowed address only: redirects are followed by hand and each hop must also be allowed and
+// resolve to public addresses only (no internal or private hosts), at most 3 hops, 15 s, 5 MB.
+export async function fetchCalendarText(url: string, ok: (u: string) => string | null): Promise<string> {
+  const { lookup } = await import('node:dns/promises')
+  let cur = ok(url)
+  for (let hop = 0; cur && hop < 4; hop++) {
+    const addrs = await lookup(new URL(cur).hostname, { all: true })
+    if (!addrs.length || addrs.some((a) => privateIp(a.address))) throw new Error('Calendar link points to a private address')
+    const r = await fetch(cur, { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { accept: 'text/calendar, text/plain;q=0.8' } })
+    if (r.status >= 300 && r.status < 400) { const loc = r.headers.get('location'); cur = loc ? ok(new URL(loc, cur).toString()) : null; continue }
+    if (!r.ok) throw new Error('Calendar link returned ' + r.status)
+    if (Number(r.headers.get('content-length') ?? 0) > 5_000_000) throw new Error('Calendar too large')
+    const text = await r.text()
+    if (text.length > 5_000_000) throw new Error('Calendar too large')
+    return text
+  }
+  throw new Error('Calendar link is not a supported calendar address')
+}
 export function calendarUrlOk(raw: string): string | null {
   try { const u = new URL(raw.trim().replace(/^webcal:/i, 'https:')); if (u.protocol !== 'https:' || !OK_HOSTS.some((r) => r.test(u.hostname))) return null; return u.toString() } catch { return null }
 }

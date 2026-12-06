@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const d = b.data
   if (d.delete && d.id) { await db().query('UPDATE rentals.units SET active = false WHERE id = $1', [d.id]); return { ok: true } }
   if (!d.name) throw apiError('invalid', 'Give the unit a name.')
-  if (d.ical_url && !/^https:\/\//.test(d.ical_url)) throw apiError('invalid', 'The calendar link should start with https:// (Airbnb → Calendar → Availability → Connect calendars → Export).')
+  if (d.ical_url) { const ok = rentalCalendarUrlOk(d.ical_url); if (!ok) throw apiError('invalid', 'Use the calendar export link from Airbnb, Vrbo or Booking.com (Airbnb → Calendar → Availability → Connect calendars → Export), or a Google, iCloud or Outlook calendar link.'); d.ical_url = ok }
   const lid = d.airbnb?.match(/rooms\/(\d{5,25})/)?.[1] ?? (d.airbnb && /^\d{5,25}$/.test(d.airbnb) ? d.airbnb : null)
   const aliases = [...new Set(d.aliases)]
   try {

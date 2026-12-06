@@ -60,7 +60,7 @@ export async function walletCheckout(provider: Provider, o: { minor: number; cur
   if (provider === 'stripe') {
     const s = await stripeApi<{ url: string }>('checkout/sessions', { mode: 'payment', success_url: o.returnUrl + '?paid=1', cancel_url: o.returnUrl, customer_email: o.email, customer_creation: 'always', client_reference_id: o.reference,
       'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': o.currency.toLowerCase(), 'line_items[0][price_data][unit_amount]': String(o.minor), 'line_items[0][price_data][product_data][name]': o.name,
-      'payment_intent_data[setup_future_usage]': 'off_session', 'payment_intent_data[metadata][reference]': o.reference, 'metadata[reference]': o.reference }, o.reference)
+      'payment_intent_data[setup_future_usage]': 'off_session', 'payment_intent_data[metadata][reference]': o.reference, 'metadata[reference]': o.reference, 'payment_method_types[0]': 'card' }, o.reference)
     return s.url
   }
   const d = await paystackApi<{ authorization_url: string }>('transaction/initialize', { email: o.email, amount: o.minor, currency: o.currency, reference: o.reference, callback_url: o.returnUrl })
