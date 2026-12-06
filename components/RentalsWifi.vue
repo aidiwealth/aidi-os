@@ -25,11 +25,18 @@ async function setKeep(v: string) {
 }
 // Past guests: one by hand, or a sheet (read on the server, shown here for review, then added).
 const PAGE: Record<string, string> = { added: 'Added by hand', import: 'Imported' }
-const add = reactive({ open: false, name: '', email: '', phone: '', at: '', busy: false, msg: '' })
-const openAdd = () => Object.assign(add, { open: true, name: '', email: '', phone: '', at: '', busy: false, msg: '' })
+const add = reactive({ open: false, id: '', name: '', email: '', phone: '', at: '', busy: false, msg: '' })
+// The date-and-time box works in the browser's own time; it is shown and saved as such.
+const localInput = (iso: string) => { const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) }
+const openAdd = () => Object.assign(add, { open: true, id: '', name: '', email: '', phone: '', at: '', busy: false, msg: '' })
+const openEdit = (r: Row) => Object.assign(add, { open: true, id: r.id, name: r.name, email: r.email, phone: r.phone === '—' ? '' : r.phone, at: localInput(r.created_at), busy: false, msg: '' })
 async function saveAdd() {
   add.busy = true; add.msg = ''
   try {
+    if (add.id) {
+      await $fetch('/api/rentals/wifi/' + add.id, { method: 'PATCH', body: { name: add.name, email: add.email, phone: add.phone, at: new Date(add.at || Date.now()).toISOString() } })
+      add.open = false; ok.value = add.name + ' updated.'; await refresh(); return
+    }
     const r = await $fetch<{ added: number; skipped: number }>('/api/rentals/wifi/add', { method: 'POST', body: { source: 'added', rows: [{ name: add.name, email: add.email, phone: add.phone, at: add.at ? new Date(add.at).toISOString() : null }] } })
     if (!r.added) { add.msg = 'This guest is already listed for that day.'; return }
     add.open = false; ok.value = add.name + ' added.'; await refresh()
@@ -37,8 +44,7 @@ async function saveAdd() {
 }
 interface In { name: string; email: string; phone: string; at: string | null }
 const imp = reactive({ open: false, file: null as File | null, rows: [] as In[], skipped: [] as { line: number; why: string }[], read: false, busy: false, msg: '' })
-const impIn = ref<HTMLInputElement | null>(null)
-const openImp = () => { Object.assign(imp, { open: true, file: null, rows: [], skipped: [], read: false, busy: false, msg: '' }); if (impIn.value) impIn.value.value = '' }
+const openImp = () => Object.assign(imp, { open: true, file: null, rows: [], skipped: [], read: false, busy: false, msg: '' })
 async function readSheet(e: Event) {
   const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return
   Object.assign(imp, { file: f, rows: [], skipped: [], read: false, msg: '' })
@@ -78,22 +84,24 @@ async function del(r: Row) {
       <div v-if="data?.rows.length" class="scroll"><table class="t" data-nosearch>
         <thead><tr><th>Signed in (PT)</th><th>Name</th><th>Email</th><th>Phone</th><th>Page</th><th v-if="data.admin" class="n"><span class="vh">Actions</span></th></tr></thead>
         <tbody><tr v-for="r in data.rows" :key="r.id"><td class="nw">{{ when(r.created_at) }}</td><td class="nm">{{ r.name }}</td><td><a :href="'mailto:' + r.email">{{ r.email }}</a></td><td class="nw"><a :href="'tel:' + r.phone.replace(/[^\d+]/g, '')">{{ r.phone }}</a></td><td class="pgc">{{ PAGE[r.page] ?? '/' + r.page }}</td>
-          <td v-if="data.admin" class="n"><button class="link red" type="button" :disabled="busy === r.id" @click="del(r)">Delete</button></td></tr></tbody>
+          <td v-if="data.admin" class="n nw"><button class="link" type="button" @click="openEdit(r)">Edit</button><button class="link red" type="button" :disabled="busy === r.id" @click="del(r)">Delete</button></td></tr></tbody>
       </table></div>
       <EmptyState v-else icon="users" :title="qd ? 'No guests match' : 'No Wi-Fi sign-ins yet'" :text="qd ? 'Try another name, email or phone.' : 'Guests appear here when they sign in on aidihaven.com/freewifi for the Wi-Fi details.'" />
       <div v-if="pages > 1" class="pg"><button class="btn secondary sm" type="button" :disabled="page <= 1" @click="page--">Previous</button><span class="muted">Page {{ page }} of {{ pages }}</span><button class="btn secondary sm" type="button" :disabled="page >= pages" @click="page++">Next</button></div>
     </div>
-    <AppModal :open="add.open" title="Add a Wi-Fi guest" @close="add.open = false"><form class="mfrm" @submit.prevent="saveAdd">
-      <label class="label">Full name<input v-model="add.name" required maxlength="120" autocomplete="off"></label>
-      <label class="label">Email<input v-model="add.email" type="email" required maxlength="200" autocomplete="off"></label>
-      <label class="label">Phone<input v-model="add.phone" type="tel" maxlength="40" autocomplete="off" placeholder="Optional"></label>
-      <label class="label">When they stayed or signed in<input v-model="add.at" type="datetime-local"><span class="muted small">Leave empty for today.</span></label>
+    <AppModal :open="add.open" :title="add.id ? 'Edit Wi-Fi guest' : 'Add a Wi-Fi guest'" @close="add.open = false"><form class="mfrm" @submit.prevent="saveAdd">
+      <label class="fld"><span>Full name</span><input v-model="add.name" required maxlength="120" autocomplete="off"></label>
+      <label class="fld"><span>Email</span><input v-model="add.email" type="email" required maxlength="200" autocomplete="off"></label>
+      <div class="two">
+        <label class="fld"><span>Phone <em>optional</em></span><input v-model="add.phone" type="tel" maxlength="40" autocomplete="off"></label>
+        <label class="fld"><span>When they stayed or signed in</span><input v-model="add.at" type="datetime-local" :required="!!add.id"><em v-if="!add.id">Leave empty for now.</em></label>
+      </div>
       <p v-if="add.msg" class="error" role="alert">{{ add.msg }}</p>
-      <div class="mact"><button class="btn secondary" type="button" @click="add.open = false">Cancel</button><button class="btn" :disabled="add.busy">{{ add.busy ? 'Adding…' : 'Add guest' }}</button></div>
+      <div class="mact"><button class="btn secondary" type="button" @click="add.open = false">Cancel</button><button class="btn" :disabled="add.busy">{{ add.busy ? 'Saving…' : add.id ? 'Save changes' : 'Add guest' }}</button></div>
     </form></AppModal>
     <AppModal :open="imp.open" title="Import past Wi-Fi guests" wide @close="imp.open = false"><div class="imp">
       <p class="muted">A CSV or Excel sheet with a <b>Name</b> (or First and Last name) and <b>Email</b> column, and optionally <b>Phone</b> and <b>Date</b>. Guests already listed with the same email on the same day are skipped. <a :href="template" download="wifi-guests-template.csv">Download a template</a></p>
-      <div class="pick"><input ref="impIn" type="file" accept=".csv,.xlsx,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="vh" @change="readSheet"><button class="btn secondary" type="button" :disabled="imp.busy" @click="impIn?.click()">{{ imp.file ? 'Choose another file' : 'Choose a file' }}</button><span v-if="imp.file" class="muted">{{ imp.file.name }}</span><span v-if="imp.busy && !imp.read" class="muted">Reading…</span></div>
+      <DropZone :compact="imp.read" accept=".csv,.xlsx,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :disabled="imp.busy" :label="imp.busy && !imp.read ? 'Reading ' + (imp.file?.name ?? 'the file') + '…' : imp.file ? imp.file.name : 'Drag and drop your sheet here'" :hint="imp.file ? 'Drop or click to use another file' : 'or click to choose · CSV or Excel, up to 5 MB'" @change="readSheet" />
       <template v-if="imp.read && imp.rows.length">
         <p class="cnt"><b>{{ imp.rows.length }}</b> guest{{ imp.rows.length === 1 ? '' : 's' }} ready to add<template v-if="imp.skipped.length"> · {{ imp.skipped.length }} row{{ imp.skipped.length === 1 ? '' : 's' }} skipped</template></p>
         <div class="scroll pv"><table class="t" data-nosearch><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Date</th></tr></thead>
@@ -120,7 +128,11 @@ async function del(r: Row) {
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .nw { white-space: nowrap; } .n { text-align: right; } .link { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--c-blue-deep); cursor: pointer; } .link.red { color: var(--c-danger); }
 .pg { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; font-size: 13px; }
-.mfrm, .imp { display: grid; gap: 12px; } .small { font-size: 12.5px; } .mfrm .small { display: block; margin-top: 4px; }
+.mfrm, .imp { display: grid; gap: 14px; }
+.fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .fld > span { font-size: 13px; font-weight: 500; color: var(--c-ink-soft); } .fld > span em, .fld > em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--c-muted); }
+.fld input { width: 100%; font: inherit; font-size: 14px; padding: 9px 11px; border: 1px solid var(--c-rule-strong); background: #fff; color: var(--c-ink); border-radius: 0; } .fld input:focus { outline: none; border-color: var(--c-blue-deep); box-shadow: 0 0 0 3px var(--c-signal-soft); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } @media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+.n .link + .link { margin-left: 14px; } .small { font-size: 12.5px; } .mfrm .small { display: block; margin-top: 4px; }
 .mact { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
 .imp > p { margin: 0; font-size: 13.5px; } .imp a { color: var(--c-blue-deep); }
 .pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; }

@@ -5,7 +5,15 @@ export default defineEventHandler(async (event) => {
   const b = z.object({ public_token: z.string().min(10).max(300), institution: z.string().max(200).optional(), entity_id: z.string().uuid().optional(), replaces: z.string().uuid().optional() }).safeParse(await readBody(event))
   if (!b.success) throw apiError('invalid', 'Invalid request.')
   // The company the person connected from: the connection's accounts belong to it (already-connected ones are skipped).
-  if (b.data.entity_id && (await currentOrg())?.kind === 'company' && !(await custEntities()).some((e) => e.id === b.data.entity_id)) throw apiError('invalid', 'Choose one of your companies.')
+  // It has to be a company this person can see and, if limited to some companies, one of them; a hidden company only
+  // for an admin (the database refuses it too, 203_feed_repair.sql). On a Finvry company, one of its own companies.
+  if (b.data.entity_id) {
+    const t = (await db().query<{ hidden: boolean }>('SELECT hidden FROM core.entities WHERE id = $1', [b.data.entity_id])).rows[0]
+    const scope = String(event.context.entityScope ?? '').split(',').filter(Boolean)
+    if (!t || (scope.length && !scope.includes(b.data.entity_id))) throw apiError('invalid', 'Choose one of your companies.')
+    if (t.hidden && !user.roles.includes('admin')) throw apiError('forbidden', 'You do not have access to this.', 403)
+    if ((await currentOrg())?.kind === 'company' && !(await custEntities()).some((e) => e.id === b.data.entity_id)) throw apiError('invalid', 'Choose one of your companies.')
+  }
   const r = await plaid<{ access_token: string; item_id: string }>('/item/public_token/exchange', { public_token: b.data.public_token })
   const enc = encryptText(r.access_token)
   const row = await one<{ id: string }>('INSERT INTO banking.plaid_items (item_id, access_token_enc, institution, entity_id, created_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (item_id) DO UPDATE SET access_token_enc = EXCLUDED.access_token_enc, error = NULL, error_code = NULL RETURNING id', [r.item_id, enc, b.data.institution ?? null, b.data.entity_id ?? null, user.userId])

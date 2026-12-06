@@ -15,6 +15,9 @@ export default defineEventHandler(async (event) => {
   const scope = String(event.context.entityScope ?? '').split(',').filter(Boolean)
   const currentCo = a.entity_id ?? a.item_entity ?? await companyEntityId()
   if (scope.length && (!currentCo || !scope.includes(currentCo))) throw apiError('forbidden', 'You do not have access to this.', 403)
+  // Tie every payment to its account by the bank's transaction id first, so the move or removal below (by account id)
+  // takes all of this account's payments and none of another's.
+  await ensureRepaired(a.item_id)
   if (b.data.entity_id) {
     const org = await currentOrg()
     // The company has to be one this person can see. Row-level security hides the rest. A hidden company is only
