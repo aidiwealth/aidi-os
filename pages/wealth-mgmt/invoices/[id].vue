@@ -22,7 +22,7 @@ async function saveDates() {
   catch (e) { msg.value = err(e) } finally { busy.value = false }
 }
 async function copyLink() { if (data.value?.pay_link) { await navigator.clipboard.writeText(data.value.pay_link); ok.value = 'Pay link copied.' } }
-const doPrint = () => data.value && downloadPdf({ kind: 'invoice', invoice: invoiceForPdf(data.value.invoice) })
+const doPrint = () => data.value && downloadPdf({ kind: 'invoice', id })
 const editable = computed(() => data.value?.kind === 'invoice' && (data.value.raw_status === 'draft' || data.value.raw_status === 'due'))
 </script>
 

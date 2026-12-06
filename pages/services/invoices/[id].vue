@@ -22,7 +22,7 @@ async function saveDates() {
   catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Something went wrong.' } finally { busy.value = false }
 }
 const today = new Date().toISOString().slice(0, 10)
-const doPrint = () => data.value && downloadPdf({ kind: 'invoice', invoice: invoiceForPdf(data.value.invoice) })
+const doPrint = () => data.value && downloadPdf({ kind: 'invoice', id })
 </script>
 
 <template>
