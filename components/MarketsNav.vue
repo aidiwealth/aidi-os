@@ -1,15 +1,15 @@
 <script setup lang="ts">
-// The Public Markets sub-menu: markets (valuations), accounts, and trades with what is waiting.
+// The Public Markets sub-menu: markets (valuations), accounts, trades with what is waiting, and the playbook (rules and inputs).
 const props = defineProps<{ waiting?: number }>()
 const route = useRoute()
-const on = (p: string) => (p === '/markets' ? route.path === '/markets' || (/^\/markets\/[^/]+$/.test(route.path) && !['/markets/accounts', '/markets/trades', '/markets/assumptions'].includes(route.path)) : route.path.startsWith(p))
+const on = (p: string) => (p === '/markets' ? route.path === '/markets' || (/^\/markets\/[^/]+$/.test(route.path) && !['/markets/accounts', '/markets/trades', '/markets/playbook', '/markets/assumptions'].includes(route.path)) : route.path.startsWith(p))
 </script>
 <template>
   <nav class="mn" aria-label="Public markets">
     <NuxtLink to="/markets" :class="{ on: on('/markets') }">Markets</NuxtLink>
     <NuxtLink to="/markets/accounts" :class="{ on: on('/markets/accounts') }">Accounts</NuxtLink>
     <NuxtLink to="/markets/trades" :class="{ on: on('/markets/trades') }">Trades<em v-if="props.waiting">{{ props.waiting }}</em></NuxtLink>
-    <NuxtLink to="/markets/assumptions" :class="{ on: on('/markets/assumptions') }">Assumptions</NuxtLink>
+    <NuxtLink to="/markets/playbook" :class="{ on: on('/markets/playbook') }">Playbook</NuxtLink>
   </nav>
 </template>
 <style scoped>

@@ -69,7 +69,7 @@ const gap = (x: any) => (x.mos == null ? '—' : (x.mos >= 0 ? '−' : '+') + Ma
     </div>
       </div>
     </div>
-    <EmptyState v-else icon="pitches" title="No pre-IPO deals yet" text="Deals arrive in Secondaries from your alerts or by hand; they show here to value and size." />
+    <EmptyState v-else icon="pitches" title="No pre-IPO deals yet" text="Deals from your alerts or added by hand in Deal flow show here to value and size." />
     <AppModal :open="tm.open" title="Deal terms" wide @close="tm.open = false"><form id="tmf" class="fm" @submit.prevent="saveTerms">
       <div class="g3"><label>Offer per share ($)<input v-model="tm.offer_price" type="number" step="any" min="0"></label><label>Last round price ($)<input v-model="tm.last_round_price" type="number" step="any" min="0"></label><label>Last round<input v-model="tm.last_round" maxlength="80" placeholder="Series D · Mar 2025"></label>
         <label>SPV fee %<input v-model="tm.fee_pct" type="number" step="0.1" min="0"></label><label>Carry %<input v-model="tm.carry_pct" type="number" step="0.5" min="0"></label><label>Lock-up after IPO (days)<input v-model="tm.lockup_days" type="number" min="0"></label>

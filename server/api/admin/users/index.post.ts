@@ -34,7 +34,7 @@ export default defineEventHandler(async (event) => {
     else {
       const p = await client.query<{ id: string }>(
         `INSERT INTO core.people (full_name, email, kind) VALUES ($1, $2, $3)
-         ON CONFLICT (email) WHERE email IS NOT NULL DO UPDATE SET full_name = EXCLUDED.full_name RETURNING id`,
+         ON CONFLICT (email) WHERE email IS NOT NULL DO UPDATE SET email = EXCLUDED.email RETURNING id`, // a person already on file keeps their own name
         [b.data.full_name, email, personKind(b.data.role)])
       const u = await client.query<{ id: string }>('INSERT INTO core.users (person_id, email) VALUES ($1, $2) RETURNING id', [p.rows[0]!.id, email])
       userId = u.rows[0]!.id

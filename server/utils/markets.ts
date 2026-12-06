@@ -447,11 +447,11 @@ export async function valueSymbol(i: MarketInstrument, opts: { userId?: string |
   return valuationById(i.symbol, id)
 }
 // Margin of safety, expected return and the signal at today's price (worked out when shown, from the stored value).
-export function liveSignal(v: MarketValuation | null, price: number, horizon = 3) {
+export function liveSignal(v: MarketValuation | null, price: number, horizon = 3, rules?: Q.SignalRules) {
   const fair = v?.fair_value, re = v?.result?.re
   if (fair == null || re == null || !(price > 0) || fair <= 0) return null
   const mos = Q.marginOfSafety(fair, price), er = Q.expectedReturn(fair, price, re, horizon)
-  const signal = Q.signalOf(mos, er, re, v!.result.data_ok !== false)
+  const signal = Q.signalOf(mos, er, re, v!.result.data_ok !== false, rules)
   return { mos, er, signal, label: Q.SIGNAL_LABEL[signal] }
 }
 

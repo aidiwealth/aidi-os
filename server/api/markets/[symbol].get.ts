@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
     ...(rows && lastY ? rows.map((x, k) => ({ label: 'FY' + String(lastY.fy + k + 1).slice(2), value: x.revenue, pct: latest!.drivers?.margin?.[k] ?? null, forecast: true })) : [])]
   return {
     instrument: { symbol: inst.symbol, name: inst.name, kind: inst.kind, exchange: inst.exchange, sector: inst.sector, universe: inst.universe, no_filings: !!inst.info?.no_filings },
-    quote: q, watch, valuation: shown, latest_id: latest?.id ?? null, live: q && shown ? liveSignal(shown, q.price, a.horizon_years.value ?? 3) : null,
+    quote: q, watch, valuation: shown, latest_id: latest?.id ?? null, live: q && shown ? liveSignal(shown, q.price, a.horizon_years.value ?? 3, (await marketRules()).signal) : null,
     versions: (await valuationVersions(symbol)).map((v) => ({ ...v, fair_value: v.fair_value == null ? null : Number(v.fair_value) })),
     chart: weekly, mrp_set: a.mrp_us.set, mrp_by: a.mrp_us.set_by, horizon: a.horizon_years.value ?? 3,
     stats, history, review: rv, review_running: reviewRunning(symbol) || (!a.mrp_us.set && !!useRuntimeConfig().anthropicApiKey), ai_on: !!useRuntimeConfig().anthropicApiKey

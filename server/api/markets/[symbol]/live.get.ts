@@ -6,5 +6,5 @@ export default defineEventHandler(async (event) => {
   const i = symbolOk(symbol) ? await marketInstrument(symbol) : null
   if (!i) throw apiError('not_found', 'Not found.', 404)
   const [q, v, a, rv] = await Promise.all([quoteOf(i), valuationById(symbol), marketAssumptions(), latestReview(symbol)])
-  return { quote: q, live: q && v ? liveSignal(v, q.price, a.horizon_years.value ?? 3) : null, version_id: v?.id ?? null, review_id: rv?.id ?? null, review_applied: rv?.applied ?? false, review_running: reviewRunning(symbol), mrp_set: a.mrp_us.set }
+  return { quote: q, live: q && v ? liveSignal(v, q.price, a.horizon_years.value ?? 3, (await marketRules()).signal) : null, version_id: v?.id ?? null, review_id: rv?.id ?? null, review_applied: rv?.applied ?? false, review_running: reviewRunning(symbol), mrp_set: a.mrp_us.set }
 })

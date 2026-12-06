@@ -5,13 +5,15 @@
 import { usd, signed, pct } from '~/shared/market-format'
 useHead({ title: 'Public markets' })
 const route = useRoute(); const router = useRouter()
-const U: [string, string][] = [['watchlist', 'Watchlist'], ['sp100', 'S&P 100'], ['etf', 'ETFs'], ['crypto', 'Crypto'], ['private', 'Private (pre-IPO)']]
+const U: [string, string][] = [['watchlist', 'Watchlist'], ['sp100', 'S&P 100'], ['ai_infra', 'AI infrastructure'], ['income', 'Income ETFs'], ['etf', 'ETFs'], ['crypto', 'Crypto']]
+// Pre-IPO deals are valued and sized in Secondaries now (one place for private deals).
+if (route.query.u === 'private') await navigateTo('/secondaries?view=value', { replace: true })
 const u = computed({ get: () => String(route.query.u ?? 'watchlist'), set: (v: string) => router.replace({ query: { ...route.query, u: v } }) })
 const q = ref(''), qd = ref('')
 let t: ReturnType<typeof setTimeout> | null = null
 watch(q, (v) => { if (t) clearTimeout(t); t = setTimeout(() => { qd.value = v.trim() }, 250) })
 interface Row { symbol: string; name: string; kind: string; sector: string | null; watch: boolean; price: number | null; change_pct: number | null; live: boolean; fair_value: number | null; method: string | null; mos: number | null; signal: string | null; signal_label: string | null; version: number | null; spark: number[]; ai_headline: string | null; ai_stance: string | null; ai_break: boolean }
-const { data, pending, refresh } = await useFetch<{ rows: Row[]; counts: { watchlist: number }; mrp_set: boolean }>('/api/markets', { query: { u: computed(() => (u.value === 'private' ? 'watchlist' : u.value)), q: qd } })
+const { data, pending, refresh } = await useFetch<{ rows: Row[]; counts: { watchlist: number }; mrp_set: boolean }>('/api/markets', { query: { u, q: qd } })
 const go = (s: string) => navigateTo('/markets/' + encodeURIComponent(s))
 function open() { const s = q.value.trim().toUpperCase(); if (/^[A-Z0-9.\-]{1,12}$/.test(s)) go(s) }
 const msg = ref('')
@@ -28,14 +30,15 @@ const valueNote = (r: Row) => (r.kind === 'crypto' ? 'Sized by risk' : r.kind ==
     <div class="head"><div><h1>Public markets</h1><p class="lead">Live prices, and values the AI keeps up to date.</p></div>
       </div>
     <MarketsNav />
-    <p v-if="data && !data.mrp_set" class="warn">The market risk premium is not set yet, so stocks show a beta but no value. The AI looks it up when you open Assumptions or any stock; you can also <NuxtLink to="/markets/assumptions">enter it yourself</NuxtLink>.</p>
+    <p v-if="data && !data.mrp_set" class="warn">The market risk premium is not set yet, so stocks show a beta but no value. The AI looks it up when you open the Playbook or any stock; you can also <NuxtLink to="/markets/playbook#valuation">enter it yourself</NuxtLink>.</p>
     <div class="tools">
       <nav class="tabs" aria-label="Lists"><button v-for="[k, l] in U" :key="k" :class="{ on: u === k && !qd }" @click="q = ''; u = k">{{ l }}<em v-if="k === 'watchlist' && data">{{ data.counts.watchlist }}</em></button></nav>
-      <form v-if="u !== 'private'" class="srch" @submit.prevent="open"><input v-model="q" type="search" placeholder="Symbol or company, e.g. PEP" aria-label="Find a symbol" autocapitalize="characters"><button class="btn sm" type="submit" :disabled="!q.trim()">Open</button></form>
+      <form class="srch" @submit.prevent="open"><input v-model="q" type="search" placeholder="Symbol or company, e.g. PEP" aria-label="Find a symbol" autocapitalize="characters"><button class="btn sm" type="submit" :disabled="!q.trim()">Open</button></form>
     </div>
     <p v-if="msg" class="error">{{ msg }}</p>
-    <MarketsPrivate v-if="u === 'private' && !qd" />
-    <div v-else-if="data?.rows.length" class="box" :class="{ dim: pending }">
+    <p v-if="u === 'income' && !qd" class="hint">ETFs that pay a regular distribution. The ones on the Playbook's ETF list fill each account's ETF target. <NuxtLink to="/markets/playbook#etfs">Change the list →</NuxtLink></p>
+    <p v-else-if="u === 'ai_infra' && !qd" class="hint">Companies supplying the AI data-centre build-out: power, cooling, electrical and mechanical contractors, memory and storage, networking, copper and data centres. On the watchlist, so the AI reviews them and buy signals can be proposed.</p>
+    <div v-if="data?.rows.length" class="box" :class="{ dim: pending }">
       <table class="table" data-nosearch>
         <thead><tr><th class="st"><span class="sr-only">Watch</span></th><th>Symbol</th><th class="nm">Name</th><th class="sp">30 days</th><th class="n">Price</th><th class="n">Today</th><th class="n">Value<InfoTip text="The probability-weighted fair value per share from the cash-flow model (bear, base and bull cases)." /></th><th class="n">Margin of safety<InfoTip text="How far the price is below the value. Positive means the price is under the value; a bigger gap leaves more room if our estimates are wrong." /></th><th>Signal</th></tr></thead>
         <tbody><tr v-for="r in data.rows" :key="r.symbol" @click="go(r.symbol)">
@@ -54,9 +57,10 @@ const valueNote = (r: Row) => (r.kind === 'crypto' ? 'Sized by risk' : r.kind ==
 <style scoped>
 .pm { display: flex; flex-direction: column; gap: 14px; }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; } .head h1 { margin: 2px 0 4px; } .lead { margin: 0; color: var(--c-muted); max-width: 720px; font-size: 14px; } .row { display: flex; gap: 8px; }
+.hint { margin: 0; font-size: 13px; color: var(--c-muted); } .hint a { color: var(--c-blue-deep); }
 .warn { margin: 0; padding: 10px 14px; background: #fff6e6; color: #7a4a06; font-size: 13.5px; } .warn a { color: inherit; font-weight: 600; }
 .tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--c-rule); }
-.tabs { display: flex; gap: 4px; } .tabs button { font: inherit; font-size: 14px; background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; color: var(--c-muted); cursor: pointer; } .tabs button.on { color: var(--c-ink); border-bottom-color: var(--c-ink); }
+.tabs { display: flex; gap: 4px; overflow-x: auto; max-width: 100%; } .tabs button { white-space: nowrap; font: inherit; font-size: 14px; background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; color: var(--c-muted); cursor: pointer; } .tabs button.on { color: var(--c-ink); border-bottom-color: var(--c-ink); }
 .tabs em { font-style: normal; margin-left: 6px; font-size: 12px; color: var(--c-muted); }
 .srch { display: flex; gap: 6px; padding-bottom: 8px; } .srch input { font: inherit; font-size: 14px; height: 34px; padding: 0 10px; border: 1px solid var(--c-rule-strong); width: 260px; max-width: 60vw; } .btn.sm { height: 34px; }
 .box { background: #fff; border: 1px solid var(--c-line-soft); overflow-x: auto; } .dim { opacity: .6; }

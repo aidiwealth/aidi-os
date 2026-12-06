@@ -18,6 +18,6 @@ export default defineEventHandler(async (event) => {
       return { ...a, broker_name: brokerName(a), value: l.value, today_pct: prevValue ? ((l.value - prevValue) / prevValue) * 100 : null, positions: l.positions.length, mix,
         waiting: waiting.filter((w) => w.account_id === a.id && w.status === 'waiting').reduce((s, w) => s + w.n, 0), tickets: waiting.filter((w) => w.account_id === a.id && w.status === 'ticket').reduce((s, w) => s + w.n, 0), fills: fills.find((f) => f.account_id === a.id)?.n ?? 0 }
     }),
-    entities, clients, risk_levels: Object.entries(RISK_LIMITS_ALL()).map(([code, l]) => ({ code, label: l.label })), brokers: BROKERS
+    entities, clients, risk_levels: Object.entries(await RISK_LIMITS_ALL()).map(([code, l]) => ({ code, label: l.label })), brokers: BROKERS
   }
 })

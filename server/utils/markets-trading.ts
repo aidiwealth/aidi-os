@@ -8,7 +8,7 @@ import * as T from '~/shared/trading'
 
 export interface MarketAccount { id: string; name: string; broker: string; broker_label: string | null; kind: 'taxable' | 'retirement'; owner_type: 'entity' | 'client' | 'plan'; entity_id: string | null; wm_client_id: string | null; execution: 'manual' | 'alpaca'; external_id: string | null; risk_level: string; model: Record<string, number>; cash: number; cash_as_of: string; daily_limit: number; post_journals: boolean; status: string; owner: string | null }
 export const BROKERS: Record<string, string> = { alpaca: 'Alpaca', robinhood: 'Robinhood', schwab: 'Charles Schwab', fidelity: 'Fidelity', vanguard: 'Vanguard', other: 'Other' }
-export const RISK_LIMITS_ALL = () => T.RISK_LIMITS
+export const RISK_LIMITS_ALL = async () => (await marketRules()).risk
 export const brokerName = (a: { broker: string; broker_label: string | null }) => a.broker_label || BROKERS[a.broker] || a.broker
 
 export async function marketAccounts(id?: string): Promise<MarketAccount[]> {
@@ -35,13 +35,13 @@ export async function livePositions(accountIds: string[]): Promise<Map<string, {
   const vals = new Map<string, MarketValuation>()
   for (const s of syms) { const v = await valuationById(s); if (v) vals.set(s, v) }
   const heads = new Map((await db().query<{ symbol: string; h: string }>("SELECT DISTINCT ON (symbol) symbol, review->>'headline' AS h FROM markets.ai_reviews WHERE symbol = ANY($1) ORDER BY symbol, created_at DESC", [syms])).rows.map((r) => [r.symbol, r.h]))
-  const horizon = (await marketAssumptions()).horizon_years.value ?? 3
+  const horizon = (await marketAssumptions()).horizon_years.value ?? 3, sig = (await marketRules()).signal
   const cash = new Map((await db().query<{ id: string; cash: string }>('SELECT id, cash::text FROM markets.accounts WHERE id = ANY($1::uuid[])', [accountIds])).rows.map((r) => [r.id, Number(r.cash)]))
   const out = new Map<string, { cash: number; value: number; positions: LivePosition[] }>()
   for (const id of accountIds) out.set(id, { cash: cash.get(id) ?? 0, value: cash.get(id) ?? 0, positions: [] })
   for (const r of rows) {
     const q = qs.get(r.symbol) ?? null, qty = Number(r.qty), v = vals.get(r.symbol) ?? null
-    const lv = q && v ? liveSignal(v, q.price, horizon) : null
+    const lv = q && v ? liveSignal(v, q.price, horizon, sig) : null
     const p: LivePosition = { symbol: r.symbol, name: r.name, kind: r.kind, qty, cost: Number(r.cost), price: q?.price ?? null, value: q ? qty * q.price : 0, change_pct: q?.change_pct ?? null, weight: 0, signal: lv?.signal ?? null, signal_label: lv?.label ?? null, mos: lv?.mos ?? null, fair_value: v?.fair_value ?? null, data_ok: v?.result?.data_ok !== false, live: !!q?.live, as_of: q?.as_of ?? null, ai_headline: heads.get(r.symbol) ?? null }
     const a = out.get(r.account_id)!; a.positions.push(p); a.value += p.value
   }
@@ -103,19 +103,25 @@ export async function proposeFor(a: MarketAccount, userId: string | null): Promi
   await db().query("UPDATE markets.proposals SET status = 'expired' WHERE account_id = $1 AND status = 'waiting' AND expires_at < now()", [a.id])
   const live = (await livePositions([a.id])).get(a.id)!
   const watch = (await db().query<{ symbol: string; name: string; kind: MarketKind }>("SELECT w.symbol, i.name, i.kind FROM markets.watchlist w JOIN markets.instruments i ON i.symbol = w.symbol WHERE i.kind = 'stock'")).rows
-  const horizon = (await marketAssumptions()).horizon_years.value ?? 3
+  const horizon = (await marketAssumptions()).horizon_years.value ?? 3, rules = await marketRules()
   const cq = await quoteMany(watch)
   const cand: T.Holding[] = []
   for (const w of watch) {
     if (live.positions.some((p) => p.symbol === w.symbol)) continue
-    const q = cq.get(w.symbol), v = await valuationById(w.symbol), lv = q && v ? liveSignal(v, q.price, horizon) : null
+    const q = cq.get(w.symbol), v = await valuationById(w.symbol), lv = q && v ? liveSignal(v, q.price, horizon, rules.signal) : null
     if (q && lv) cand.push({ symbol: w.symbol, kind: 'stock', qty: 0, price: q.price, signal: lv.signal, mos: lv.mos, dataOk: v!.result?.data_ok !== false, priceFresh: q.live || Date.now() - Date.parse(q.as_of) < 4 * 86400e3, label: (await latestReview(w.symbol))?.review.headline ?? null })
   }
   const open = (await db().query<{ symbol: string }>("SELECT symbol FROM markets.proposals WHERE account_id = $1 AND status IN ('waiting', 'approved', 'ticket')", [a.id])).rows.map((r) => r.symbol)
   // Shares from a pre-IPO holding stay put until the lock-up ends.
   open.push(...(await db().query<{ symbol: string }>('SELECT symbol FROM markets.positions WHERE account_id = $1 AND lockup_until > current_date', [a.id])).rows.map((r) => r.symbol))
   const used = Number((await db().query<{ s: string }>("SELECT coalesce(sum(notional), 0)::text AS s FROM markets.proposals WHERE account_id = $1 AND status IN ('approved', 'ticket', 'filled') AND decided_at > now() - interval '1 day'", [a.id])).rows[0]!.s)
-  const drafts = T.sizeTrades({ cash: live.cash, risk: a.risk_level, fractional: a.execution === 'alpaca', open, dailyUsed: used, dailyLimit: a.daily_limit,
+  // The playbook's ETF list fills the account's ETF target (only ETFs we can price now).
+  const etfIns: { symbol: string; kind: MarketKind }[] = []
+  for (const c of rules.etf.core) { const i = await ensureInstrument(c.symbol).catch(() => null); if (i && i.kind === 'etf') etfIns.push({ symbol: i.symbol, kind: 'etf' }) }
+  const eq = await quoteMany(etfIns)
+  const etfs: T.Holding[] = etfIns.flatMap((e) => { const q = eq.get(e.symbol); return q ? [{ symbol: e.symbol, kind: 'etf' as const, qty: 0, price: q.price, priceFresh: q.live || Date.now() - Date.parse(q.as_of) < 4 * 86400e3 }] : [] })
+  const etfTarget = typeof a.model?.etf === 'number' ? a.model.etf : undefined
+  const drafts = T.sizeTrades({ rules, etfTarget, etfs, cash: live.cash, risk: a.risk_level, fractional: a.execution === 'alpaca', open, dailyUsed: used, dailyLimit: a.daily_limit,
     holdings: live.positions.filter((p) => p.price != null).map((p) => ({ symbol: p.symbol, kind: p.kind, qty: p.qty, price: p.price!, signal: p.signal as T.Holding['signal'], mos: p.mos, dataOk: p.data_ok, priceFresh: p.live || (p.as_of ? Date.now() - Date.parse(p.as_of) < 4 * 86400e3 : false), label: p.ai_headline })),
     candidates: cand })
   let n = 0

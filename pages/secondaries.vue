@@ -3,6 +3,11 @@ import { shortAmount } from '~/shared/compact'
 // Secondaries: SPV and secondary opportunities from Meridian (AngelList) and Wefunder, picked up from Notices as the
 // alerts arrive, plus any added by hand. Review, mark interest, record what was invested.
 useHead({ title: 'Secondaries' })
+// Two views of the same private deals: the deal flow (sourcing, screening, interest) and, for those with Public markets,
+// valuing and sizing them for the group's accounts (pre-IPO). They used to be two pages.
+const { has } = useModuleAccess()
+const canValue = computed(() => has('public_markets'))
+const sv = computed({ get: () => (route.query.view === 'value' && canValue.value ? 'value' : 'flow'), set: (v: string) => router.replace({ query: { ...route.query, view: v === 'value' ? 'value' : undefined } }) })
 interface Info { name: string | null; website: string; domain: string; description: string | null; logo_doc_id: string | null; socials: Record<string, string>; location: string | null; founded: string | null }
 interface Scr { score: number; recommendation: 'prioritise' | 'review' | 'likely_pass'; criteria_fit: number; company: number; terms: number; signal: number; summary: string[]; strengths: string[]; concerns: string[]; questions: string[]; flags: string[] }
 interface S { ai_screen: Scr | null; ai_screened_at: string | null; website: string | null; logo_doc_id: string | null; company_info: Info | null; id: string; source: 'meridian' | 'wefunder' | 'other'; ref: string | null; title: string; company: string | null; sector: string | null; stage: string | null; lead: string | null; co_investors: string | null; min_investment: number | null; valuation: string | null; currency: string; url: string | null; notice_id: string | null; received_at: string; status: string; amount: number | null; notes: string | null; fits: boolean | null; fit_note: string | null; client_visible: boolean; pipeline_deal_id: string | null; portfolio_company_id: string | null; closes_at: string | null; interest: number }
@@ -13,7 +18,7 @@ const status = ref(String(route.query.status ?? 'open')), source = ref(String(ro
 const qd = ref(q.value); let qt: ReturnType<typeof setTimeout> | undefined
 watch(q, (v) => { clearTimeout(qt); qt = setTimeout(() => { qd.value = v.trim(); page.value = 1 }, 300) })
 watch([status, source, size], () => { page.value = 1 })
-watch([status, source, qd], () => router.replace({ query: { status: status.value !== 'open' ? status.value : undefined, source: source.value || undefined, q: qd.value || undefined } }))
+watch([status, source, qd], () => router.replace({ query: { view: route.query.view, status: status.value !== 'open' ? status.value : undefined, source: source.value || undefined, q: qd.value || undefined } }))
 const { data, refresh, pending } = await useFetch<{ criteria: { stages: string[]; sectors: string[]; expiry_days: number }; stages: string[]; rows: S[]; total: number; page: number; pages: number; size: number; counts: { status: string; n: number }[]; kpi: { month: number; invested: number } }>('/api/secondaries', { query: { status, source, q: qd, page, size } })
 const cnt = (s: string) => data.value?.counts.find((c) => c.status === s)?.n ?? 0
 const openCount = computed(() => cnt('new') + cnt('reviewing') + cnt('interested'))
@@ -94,8 +99,11 @@ async function saveCriteria() { cr.busy = true; cr.msg = ''; try { const r = awa
 <template>
   <section v-if="data" class="sc">
     <p class="label">Wealth management</p>
-    <div class="head"><div><h1>Secondaries</h1><p class="lead">SPV and secondary deals from Meridian and Wefunder, picked up automatically from deal alerts in Notices. Review them, mark the ones you like, and record what you invest.</p></div>
-      <div class="row"><button class="btn secondary" @click="openCriteria">Criteria</button><button class="btn secondary" :disabled="scanning" @click="scan">{{ scanning ? 'Checking…' : 'Check Notices' }}</button><button class="btn" @click="edit()">Add a deal</button></div></div>
+    <div class="head"><div><h1>Secondaries</h1><p class="lead">{{ sv === 'value' ? 'Value the deals you like, see the signal after the SPV\'s fee, and size them for each account under its pre-IPO limit. Approvals and signing are in Public markets → Trades.' : 'SPV and secondary deals from Meridian and Wefunder, picked up automatically from deal alerts in Notices. Review them, mark the ones you like, and record what you invest.' }}</p></div>
+      <div v-if="sv === 'flow'" class="row"><button class="btn secondary" @click="openCriteria">Criteria</button><button class="btn secondary" :disabled="scanning" @click="scan">{{ scanning ? 'Checking…' : 'Check Notices' }}</button><button class="btn" @click="edit()">Add a deal</button></div></div>
+    <nav v-if="canValue" class="sv" aria-label="View"><button type="button" :class="{ on: sv === 'flow' }" @click="sv = 'flow'">Deal flow</button><button type="button" :class="{ on: sv === 'value' }" @click="sv = 'value'">Value &amp; size</button></nav>
+    <MarketsPrivate v-if="sv === 'value'" />
+    <template v-else>
     <p class="crit">We invest in <b>{{ data.criteria.stages.join(', ') }}</b> deals in <b>{{ data.criteria.sectors.join(', ') }}</b>. Deals outside these go to Passed with the reason. <button class="lk" @click="openCriteria">Change</button></p>
     <div class="fx-stats">
       <StatTile label="Open deals" :value="openCount" icon="briefcase" tone="n" :note="cnt('new') + ' new · ' + cnt('reviewing') + ' reviewing'" clickable :on="status === 'open'" @click="status = 'open'" />
@@ -129,6 +137,7 @@ async function saveCriteria() { cr.busy = true; cr.msg = ''; try { const r = awa
         <button class="btn secondary sm" :disabled="data.page <= 1" @click="page = data.page - 1">‹ Prev</button><span>Page {{ data.page }} of {{ data.pages }}</span><button class="btn secondary sm" :disabled="data.page >= data.pages" @click="page = data.page + 1">Next ›</button></div>
     </div>
     <EmptyState v-else card icon="funnel" :title="qd || source ? 'No deals match' : status === 'open' ? 'No open deals yet' : 'Nothing here'" text="Meridian and Wefunder deal alerts that reach Notices are added here automatically. Already have some in Notices? Check Notices to pick them up."><button class="btn secondary" :disabled="scanning" @click="scan">Check Notices</button></EmptyState>
+    </template>
 
     <AppModal :open="f.open" xl @close="f.open = false">
       <template #head><div class="ch">
@@ -230,6 +239,7 @@ async function saveCriteria() { cr.busy = true; cr.msg = ''; try { const r = awa
 .tags { display: flex; flex-wrap: wrap; gap: 6px; } .tg2 { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--c-rule-strong); padding: 3px 8px; font-size: 13px; } .tg2 button { background: none; border: 0; padding: 0; font-size: 15px; line-height: 1; color: var(--c-muted); cursor: pointer; } .addr { display: flex; gap: 8px; } .addr input { flex: 1; }
 @media (max-width: 760px) { .ivf, .pff { grid-template-columns: 1fr; } .cl { display: none; } }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; } .head h1 { margin: 0; } .lead { color: var(--c-muted); margin: 4px 0 0; max-width: 720px; } .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.sv { display: inline-flex; gap: 2px; background: var(--c-paper-2); padding: 3px; align-self: flex-start; } .sv button { font: inherit; font-size: 13.5px; padding: 6px 14px; background: none; border: 0; color: var(--c-ink-soft); cursor: pointer; } .sv button.on { background: #fff; color: var(--c-ink); font-weight: 500; }
 .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--c-rule); margin: 0 0 12px; overflow-x: auto; } .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 0; font: inherit; font-size: 14px; color: var(--c-muted); cursor: pointer; white-space: nowrap; } .tabs button.on { color: var(--c-navy); border-bottom-color: var(--c-navy); font-weight: 500; } .tabs em { font-style: normal; font-size: 12px; margin-left: 6px; color: var(--c-muted); }
 .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; } .srch { position: relative; flex: 1; min-width: 240px; max-width: 420px; } .srch input { width: 100%; padding-right: 30px; } .clr { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; font-size: 18px; color: var(--c-muted); cursor: pointer; } .rc { margin-left: auto; font-size: 13px; color: var(--c-muted); }
 .okm { font-size: 13.5px; margin: 0 0 8px; } .error { color: var(--c-danger); margin: 0 0 8px; font-size: 13px; } .mut { font-size: 13px; color: var(--c-muted); margin: 0; } .mut a { color: var(--c-blue-deep); }

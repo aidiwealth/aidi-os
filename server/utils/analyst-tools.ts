@@ -126,7 +126,7 @@ export const aidiExtra: ATool[] = [
       if (!i) return { error: 'Not a US-listed stock, ETF or crypto we can price: ' + str(a.symbol, 20) }
       const v = await valueSymbol(i), q = await quoteOf(i)
       if (!v || !q) return { error: 'No price for ' + sym + ' yet.' }
-      const as = await marketAssumptions(), lv = liveSignal(v, q.price, as.horizon_years.value ?? 3), r = v.result, rd = (x: unknown, n = 2) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x * 10 ** n) / 10 ** n : null)
+      const as = await marketAssumptions(), lv = liveSignal(v, q.price, as.horizon_years.value ?? 3, (await marketRules()).signal), r = v.result, rd = (x: unknown, n = 2) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x * 10 ** n) / 10 ** n : null)
       return { symbol: sym, name: i.name, kind: i.kind, method: r.method, price: { value: q.price, as_of: q.as_of, source: q.source },
         beta: v.inputs.beta ? { raw: rd(v.inputs.beta.beta), adjusted: rd(v.inputs.beta.adjusted), used: rd(v.inputs.beta_used), r2: rd(v.inputs.beta.r2), months: v.inputs.beta.n } : null,
         risk_free_10y_pct: v.inputs.rf_long?.value ?? null, market_risk_premium_pct: v.inputs.mrp?.value ?? null, cost_of_equity_pct: rd(r.re), wacc_pct: rd(r.wacc),
@@ -137,6 +137,8 @@ export const aidiExtra: ATool[] = [
         ai_review: await (async () => { const rv = await latestReview(sym); return rv ? { date: rv.created_at.slice(0, 10), headline: rv.review.headline, stance: rv.review.stance, thesis: rv.review.thesis, what_changed: rv.review.what_changed, risks: rv.review.risks, guidance: rv.review.guidance, thesis_break: rv.review.thesis_break ? rv.review.thesis_break_why : null } : null })(), valuation_version: v.version, model_version: v.model_version, sources: ['Alpaca/Stooq prices', 'FRED DGS10 and DTB3', v.inputs.filings ? 'SEC EDGAR filings' : null, 'market risk premium entered ' + (v.inputs.mrp?.effective_date ?? 'not set')].filter(Boolean),
         note: 'Guide only, not a recommendation to any client.' }
     } },
+  { name: 'markets_playbook', module: 'public_markets', description: "Public Markets: the desk's playbook, the rules that turn values into signals and trades. Limits by risk level (most in one company, crypto, pre-IPO; the cash floor), stock signal thresholds on the margin of safety, how trades are sized, the ETF list that fills each account's ETF target (with weights and why), pre-IPO thresholds, and the themes and house view the desk is looking for. Use it to explain why a trade was proposed or which names fit the desk's themes.", input_schema: S(),
+    run: async () => { const i = await marketRulesInfo(); return { rules: i.rules, version: i.version ? { saved: i.version.at, by: i.version.by, note: i.version.note } : 'defaults (never changed)' } } },
   { name: 'get_beta', module: 'public_markets', description: 'Public Markets: the beta of a symbol against the S&P 500 (SPY) from monthly excess returns over the 3-month T-bill: beta, adjusted beta, alpha, R², 95% range, number of months and any warning about the fit.', input_schema: S({ symbol: { type: 'string' } }, ['symbol']),
     run: async (a) => {
       const sym = normSymbol(a.symbol), i = symbolOk(sym) ? await ensureInstrument(sym) : null

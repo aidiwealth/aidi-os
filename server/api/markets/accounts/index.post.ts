@@ -1,12 +1,13 @@
 // Add or change a brokerage account (admins and GPs): who owns it, the broker, how trades are placed, the risk level
 // and target mix. Company accounts post journals; retirement plans and client accounts do not.
 import { z } from 'zod'
+import { RISK_LIMITS as T_RISK } from '~/shared/trading'
 export default defineEventHandler(async (event) => {
   const user = await requireMarkets(event)
   const pct = z.number().min(0).max(100)
   const b = z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(120), broker: z.enum(['alpaca', 'robinhood', 'schwab', 'fidelity', 'vanguard', 'other']), broker_label: z.string().trim().max(80).optional().nullable(),
     kind: z.enum(['taxable', 'retirement']), owner_type: z.enum(['entity', 'client', 'plan']), entity_id: z.string().uuid().optional().nullable(), wm_client_id: z.string().uuid().optional().nullable(),
-    execution: z.enum(['manual', 'alpaca']), external_id: z.string().trim().max(80).optional().nullable(), risk_level: z.enum(Object.keys(RISK_LIMITS_ALL()) as [string, ...string[]]),
+    execution: z.enum(['manual', 'alpaca']), external_id: z.string().trim().max(80).optional().nullable(), risk_level: z.enum(Object.keys(T_RISK) as [string, ...string[]]),
     model: z.object({ stocks: pct, etf: pct, crypto: pct, cash: pct }), daily_limit: z.number().min(0).max(10_000_000), close: z.boolean().optional() }).safeParse(await readBody(event))
   if (!b.success) throw apiError('invalid', 'Check the account details: ' + (b.error.issues[0]?.path.join('.') ?? ''))
   const d = b.data
