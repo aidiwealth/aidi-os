@@ -30,20 +30,28 @@ watch([range, sym], loadChart)
 onMounted(loadChart)
 const chg = computed(() => { const p = ch.value?.points, l = price.value ?? p?.[p.length - 1]?.v, b = range.value === '1D' ? data.value?.quote?.prev_close ?? ch.value?.base : ch.value?.base; return l != null && b ? { abs: l - b, pct: ((l - b) / b) * 100 } : null })
 const RLABEL: Record<string, string> = { '1D': 'today', '1W': 'past week', '1M': 'past month', '3M': 'past 3 months', YTD: 'this year', '1Y': 'past year', '5Y': 'past 5 years' }
-const fairRefs = computed(() => (showFair.value && sc.value?.weighted ? [{ v: sc.value.weighted, label: 'Fair value' }] : []))
+const fairRefs = computed(() => (showFair.value && sc.value?.weighted ?  [{ v: sc.value.weighted, label: 'Worth' }] : []))
 const fairBand = computed(() => (showFair.value && sc.value?.bear != null && sc.value?.bull != null ? [sc.value.bear, sc.value.bull] as [number, number] : null))
 // 52-week range: where today's price sits between the low and the high.
 const r52 = computed(() => { const s = data.value?.stats; return s?.hi52 && s?.lo52 && price.value ? Math.min(100, Math.max(0, ((price.value - s.lo52) / (s.hi52 - s.lo52 || 1)) * 100)) : null })
 // What the price assumes against what the business did and what the forecast says.
 const growthRows = computed(() => { const x = r.value, d = v.value?.drivers; const avg = d?.growth?.length ? d.growth.reduce((a: number, g: number) => a + g, 0) / d.growth.length : null
   return [{ label: "Today's price assumes", value: x.implied_growth ?? null, note: 'a year for 10 years' }, { label: driversBy.value === 'ai' ? 'AI forecast' : driversBy.value === 'team' ? 'Team forecast' : 'Forecast in use', value: avg, note: '10-year average' }, { label: 'Last five years', value: x.history_growth ?? null, note: 'actual' }].filter((q) => q.value != null) })
+// How the price compares with the fair value, in words that stay true at any size: "Price 30% below value",
+// "Price 45% above value", or for a big gap "Price is 24× the value".
+const gapText = (fair: number | null, p: number | null) => {
+  if (!fair || !p || !(fair > 0) || !(p > 0)) return ''
+  if (p <= fair) return 'Price ' + fixed((1 - p / fair) * 100, 0) + '% below value'
+  const r = p / fair
+  return r >= 2 ? 'Price is ' + (r >= 10 ? Math.round(r) : r.toFixed(1)) + '× the value' : 'Price ' + fixed((r - 1) * 100, 0) + '% above value'
+}
 // Expected against required return, as two bars on one scale.
 const retMax = computed(() => Math.max(1, Math.abs(data.value?.live?.er ?? 0), Math.abs(r.value.re ?? 0)) * 1.15)
 const retW = (x: number | null | undefined) => (x == null ? 0 : (Math.abs(x) / retMax.value) * 100)
 // How the value is built, and the free cash flow forecast.
 const bridge = computed(() => { const d = r.value.dcf, c = inp.value.capital; return d && c ? { start: { label: '10 yrs of cash', value: d.pv_fcf }, steps: [{ label: 'After year 10', value: d.pv_tv }, { label: 'Net debt', value: -c.net_debt }], end: 'Equity' } : null })
 const fcfRows = computed(() => ((r.value.dcf?.rows ?? []) as any[]).map((x) => ({ label: 'Y' + x.year, value: x.fcf, pct: null, forecast: true })))
-const scenarioRows = computed(() => (sc.value ? [{ label: 'Bear (' + sc.value.p[0] + '%)', value: sc.value.bear }, { label: 'Base (' + sc.value.p[1] + '%)', value: sc.value.base }, { label: 'Bull (' + sc.value.p[2] + '%)', value: sc.value.bull }, { label: 'Weighted', value: sc.value.weighted }] : []))
+const scenarioRows = computed(() => (sc.value ? [{ label: 'If things go badly (' + sc.value.p[0] + '% chance)', value: sc.value.bear }, { label: 'Most likely (' + sc.value.p[1] + '% chance)', value: sc.value.base }, { label: 'If things go well (' + sc.value.p[2] + '% chance)', value: sc.value.bull }, { label: 'Our value (all three)', value: sc.value.weighted }] : []))
 // Falls from the previous high over five years (weekly closes).
 const drawdown = computed(() => { let peak = 0; return ((data.value?.chart ?? []) as { d: string; close: number }[]).map((p) => { peak = Math.max(peak, p.close); return { t: p.d, v: (p.close / peak - 1) * 100 } }) })
 
@@ -141,7 +149,7 @@ const TIP = {
 
       <div class="card chart">
         <div class="ct"><nav class="rg" aria-label="Chart range"><button v-for="x in RANGES" :key="x" :class="{ on: range === x }" @click="range = x">{{ x }}</button></nav>
-          <label v-if="sc" class="tg"><input v-model="showFair" type="checkbox"> Fair value</label></div>
+          <label v-if="sc" class="tg"><input v-model="showFair" type="checkbox"> Show what it's worth</label></div>
         <PriceChart v-if="ch && ch.points.length > 1" :points="ch.points" :base="range === '1D' ? (data.quote?.prev_close ?? ch.base) : null" :refs="fairRefs" :band="fairBand" :dates="ch.intraday ? 'time' : 'day'" :height="260" />
         <p v-else class="mut empty">No prices for this range yet.</p>
       </div>
@@ -149,16 +157,16 @@ const TIP = {
       <div class="duo">
         <div class="card val">
           <template v-if="sc">
-            <p class="k">Fair value<InfoTip text="The probability-weighted value per share from the bear, base and bull cases. The AI chooses the forecast; the model does the maths." /></p>
-            <div class="fvb"><b>{{ usd(sc.weighted) }}</b><span v-if="data.live" :class="data.live.mos >= 0 ? 'up' : 'dn'">{{ data.live.mos >= 0 ? 'Price ' + fixed(data.live.mos, 0) + '% below value' : 'Price ' + fixed(-data.live.mos, 0) + '% above value' }}</span></div>
+            <p class="k">What a share is worth<InfoTip text="Our value for one share, averaging three cases: things go badly, as expected, or well (weighted by how likely each is). The AI picks the forecast; the model does the maths." /></p>
+            <div class="fvb"><b>{{ usd(sc.weighted) }}</b><span v-if="data.live" :class="data.live.mos >= 0 ? 'up' : 'dn'">{{ gapText(sc.weighted, price) }}</span></div>
             <FairRange :bear="sc.bear" :base="sc.base" :bull="sc.bull" :price="price ?? 0" />
           </template>
           <template v-else-if="r.ddm != null"><p class="k">Dividend model value</p><div class="fvb"><b>{{ usd(r.ddm) }}</b></div><p class="mut sm">A cross-check for banks and insurers, not a full value.</p></template>
           <template v-else><p class="k">{{ r.method === 'risk' ? 'Sized by risk' : r.method === 'etf' ? 'ETF' : 'Value' }}</p><p class="mut sm">{{ r.method === 'risk' ? 'Crypto has no cash flows, so no fair value: positions are sized by risk.' : r.method === 'etf' ? 'Used for allocation and rebalancing; no cash-flow value of its own.' : (warnings[0] ?? 'Not enough data yet.') }}</p></template>
           <div v-if="r.re != null && r.method !== 'risk'" class="rets">
-            <div v-if="data.live"><span>Expected<InfoTip :text="TIP.er" /></span><i><u :style="{ width: retW(data.live.er) + '%' }" :class="{ neg: data.live.er < 0 }" /></i><b>{{ pct(data.live.er) }}</b></div>
-            <div><span>Required<InfoTip :text="TIP.re" /></span><i><u class="req" :style="{ width: retW(r.re) + '%' }" /></i><b>{{ pct(r.re) }}</b></div>
-            <p class="mut sm">A year, over {{ data.horizon }} years</p></div>
+            <div v-if="data.live"><span>We expect<InfoTip :text="TIP.er" /></span><i><u :style="{ width: retW(data.live.er) + '%' }" :class="{ neg: data.live.er < 0 }" /></i><b>{{ pct(data.live.er) }}</b></div>
+            <div><span>We need<InfoTip :text="TIP.re" /></span><i><u class="req" :style="{ width: retW(r.re) + '%' }" /></i><b>{{ pct(r.re) }}</b></div>
+            <p class="mut sm">{{ data.live ? (data.live.er >= r.re ? 'Bought today, we expect ' + pct(data.live.er) + ' a year over ' + data.horizon + ' years, more than the ' + pct(r.re) + ' we need for the risk.' : 'Bought today, we expect ' + pct(data.live.er) + ' a year over ' + data.horizon + ' years, less than the ' + pct(r.re) + ' we need for the risk.') : 'The ' + pct(r.re) + ' a year we need to be paid for this stock\'s risk.' }}</p></div>
         </div>
         <div class="card stats">
           <p class="k">Key statistics</p>
@@ -186,20 +194,20 @@ const TIP = {
         <div v-if="data.history.length > 1" class="card"><p class="k">The business over time <span class="mut">Revenue and operating margin, actual then forecast</span></p>
           <BarLine :rows="data.history" bar-name="Revenue" line-name="Operating margin" /></div>
         <div v-if="growthRows.length > 1" class="g2">
-          <HBars title="What the price assumes" sub="Revenue growth a year" :rows="growthRows" unit="pct" />
-          <HBars v-if="r.tornado" title="What moves the value most" sub="Value change for a small move in each" :rows="(r.tornado as any[]).slice(0, 4).map((t) => ({ label: t.label, value: t.swing, note: 'break-even ' + (t.break_even != null ? pct(t.break_even) : 'outside range') }))" unit="money" />
+          <HBars title="What today's price is betting on" sub="Sales growth a year the price needs, against what we forecast" :rows="growthRows" unit="pct" />
+          <HBars v-if="r.tornado" title="What moves the value most" sub="How much the value changes if each one is a little better or worse" :rows="(r.tornado as any[]).slice(0, 4).map((t) => ({ label: t.label, value: t.swing, note: 'break-even ' + (t.break_even != null ? pct(t.break_even) : 'outside range') }))" unit="money" />
         </div>
         <ul v-if="warnings.length" class="wl"><li v-for="w in warnings" :key="w">{{ w }}</li></ul>
       </div>
 
       <div v-else-if="tab === 'valuation'" class="pane">
         <div class="g2">
-          <Waterfall v-if="bridge" title="How the value is built" :sub="'÷ ' + fixed(inp.capital.shares / 1e9, 2) + 'bn shares = ' + usd(r.dcf.per_share) + ' a share'" :start="bridge.start" :steps="bridge.steps" :end-label="bridge.end" no-change />
-          <HBars v-if="scenarioRows.length" title="Scenarios" sub="Value a share against today's price" :rows="scenarioRows" unit="money" :ref-line="price" ref-label="Today's price" />
+          <Waterfall v-if="bridge" title="How we get to the value" :sub="'÷ ' + fixed(inp.capital.shares / 1e9, 2) + 'bn shares = ' + usd(r.dcf.per_share) + ' a share'" :start="bridge.start" :steps="bridge.steps" :end-label="bridge.end" no-change />
+          <HBars v-if="scenarioRows.length" title="Three ways it could go" sub="What a share is worth in each, against today's price" :rows="scenarioRows" unit="money" :ref-line="price" ref-label="Today's price" />
         </div>
-        <div v-if="fcfRows.length" class="card"><p class="k">Free cash flow forecast <span class="mut">Ten years at a {{ pct(r.wacc, 2) }} discount rate (WACC<InfoTip :text="TIP.wacc" />)</span></p><BarLine :rows="fcfRows" bar-name="Free cash flow" :height="170" /></div>
-        <div v-if="r.tornado" class="card"><p class="k">Break-evens <span class="mut">Each driver moved down and up; the level where the value equals the price</span></p>
-          <table data-nosearch class="table mini tor"><tbody><tr v-for="t in r.tornado" :key="t.key"><td>{{ t.label }}</td><td class="n">{{ pct(t.now) }}</td>
+        <div v-if="fcfRows.length" class="card"><p class="k">Cash the business should produce <span class="mut">Free cash flow for ten years, discounted at a {{ pct(r.wacc, 2) }} discount rate (WACC<InfoTip :text="TIP.wacc" />)</span></p><BarLine :rows="fcfRows" bar-name="Free cash flow" :height="170" /></div>
+        <div v-if="r.tornado" class="card"><p class="k">What would make today's price fair <span class="mut">Each input a little worse and a little better, and the level it would need to reach for the value to equal the price</span></p>
+          <table data-nosearch class="table mini tor"><thead><tr><th>Input</th><th class="n">Our forecast</th><th>Value if worse → better</th><th class="n">Needed for today's price</th></tr></thead><tbody><tr v-for="t in r.tornado" :key="t.key"><td>{{ t.label }}</td><td class="n">{{ pct(t.now) }}</td>
             <td class="bars"><span class="tb"><i class="lo" :style="{ left: 50 + Math.min(0, bar(t.low), bar(t.high)) + '%', width: Math.abs(bar(t.low) - bar(t.high)) + '%' }" /><i class="mid" /></span><em>{{ usd(t.low) }} → {{ usd(t.high) }}</em></td>
             <td class="n">{{ t.break_even != null ? pct(t.break_even) : '—' }}</td></tr></tbody></table></div>
         <details v-if="r.dcf" class="card"><summary>Show the math</summary>
@@ -216,9 +224,9 @@ const TIP = {
 
       <div v-else-if="tab === 'risk'" class="pane">
         <div class="g2">
-          <div v-if="r.beta_points && inp.beta" class="card"><p class="k">Beta {{ fixed(inp.beta.beta, 2) }}<InfoTip :text="TIP.beta" /> <span class="mut">Monthly returns against SPY · R² {{ fixed(inp.beta.r2, 2) }}</span></p>
+          <div v-if="r.beta_points && inp.beta" class="card"><p class="k">How it moves with the market: beta {{ fixed(inp.beta.beta, 2) }}<InfoTip :text="TIP.beta" /> <span class="mut">{{ inp.beta.beta >= 1.15 ? 'Swings more than the market: when the S&P 500 moves 1%, this tends to move about ' + fixed(inp.beta.beta, 1) + '%.' : inp.beta.beta <= 0.85 ? 'Steadier than the market: when the S&P 500 moves 1%, this tends to move about ' + fixed(inp.beta.beta, 1) + '%.' : 'Moves about in line with the market.' }} Each dot is one month.</span></p>
             <BetaScatter :points="r.beta_points" :beta="inp.beta.beta" :alpha="inp.beta.alpha" /></div>
-          <div class="card"><p class="k">Falls from the high <span class="mut">Five years · worst {{ pct(r.risk?.drawdown_5y, 0) }}</span></p>
+          <div class="card"><p class="k">How far it has fallen from its highs <span class="mut">Five years · worst {{ pct(r.risk?.drawdown_5y, 0) }}</span></p>
             <PriceChart v-if="drawdown.length > 2" :points="drawdown" unit="pct" :height="230" label="Fall from previous high" /></div>
         </div>
         <div class="tiles">
