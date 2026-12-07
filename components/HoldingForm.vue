@@ -22,7 +22,7 @@ async function save() { busy.value = true; msg.value = ''
       <label>Currency<select v-model="f.currency"><option>USD</option><option>NGN</option><option>GBP</option><option>EUR</option></select></label><label>Cost<input v-model="f.cost" type="number" min="0" step="0.01"></label><label>Current value<input v-model="f.current_value" type="number" min="0" step="0.01" :disabled="f.category === 'precious_metals' && f.valuation === 'spot'"></label>
       <label>Value as of<input v-model="f.as_of" type="date"></label></div>
     <label class="full">Notes<textarea v-model="f.notes" rows="2" maxlength="3000" /></label>
-    <div class="row"><button class="btn" :disabled="busy || !f.name" @click="save">{{ busy ? 'Saving…' : e ? 'Save changes' : 'Add holding' }}</button><button class="btn secondary" @click="emit('close')">Cancel</button><span v-if="msg" class="error">{{ msg }}</span></div></div>
+    <div class="row"><button class="btn" :disabled="busy || !f.name" @click="save">{{ busy ? 'Saving…' : e ? 'Save changes' : 'Add holding' }}</button><button class="btn secondary" @click="emit('close')">Cancel</button><DeleteButton v-if="e?.id" type="holding" :id="e.id" :name="e.name ?? 'this holding'" @deleted="emit('saved')" /><span v-if="msg" class="error">{{ msg }}</span></div></div>
 </template>
 <style scoped>
 .hf, .hf * { box-sizing: border-box; } .hf { display: flex; flex-direction: column; gap: 10px; } .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--c-muted); }
