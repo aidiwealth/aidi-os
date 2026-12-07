@@ -3,6 +3,9 @@ export function plaidOn(): boolean { const c = useRuntimeConfig(); return !!(c.p
 export async function plaid<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const c = useRuntimeConfig()
   if (!plaidOn()) throw apiError('plaid_off', 'Bank connections are not set up yet.', 503)
+  // Never call Investments Transactions: it adds a monthly fee per brokerage connection ($0.35 an Item), and we only
+  // use balances and holdings. Refused here so it cannot be added later by accident.
+  if (path.startsWith('/investments/transactions') || path.startsWith('/investments/refresh')) throw new Error('Plaid ' + path + ' is not allowed: it adds a per-connection fee (see server/utils/plaid.ts).')
   const env = (c.plaidEnv as string) === 'production' ? 'production' : 'sandbox'
   // Fail fast with a clear message instead of hanging until the load balancer gives up (504); one retry on a
   // network error or a 5xx answer.

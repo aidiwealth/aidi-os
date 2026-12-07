@@ -1,6 +1,11 @@
 // Bank connections by country. Live balances come through Plaid, which covers US banks. Nigerian banks need Mono, which
 // the Finvry team switches on in the platform settings (platform.settings 'integrations'); until then a Nigerian
 // company or subsidiary is not offered "Connect a bank".
+// Brokerage (investment) accounts through Plaid: off until the Finvry team switches it on (platform settings).
+export async function plaidInvestmentsOn(): Promise<boolean> {
+  const r = await asPlatform(() => db().query<{ value: { plaid_investments?: boolean } }>("SELECT value FROM platform.settings WHERE key = 'integrations'")).catch(() => ({ rows: [] as { value: { plaid_investments?: boolean } }[] }))
+  return !!r.rows[0]?.value?.plaid_investments
+}
 export async function monoOn(): Promise<boolean> {
   const r = await asPlatform(() => db().query<{ value: { mono?: boolean } }>("SELECT value FROM platform.settings WHERE key = 'integrations'")).catch(() => ({ rows: [] as { value: { mono?: boolean } }[] }))
   return !!r.rows[0]?.value?.mono

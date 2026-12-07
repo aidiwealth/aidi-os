@@ -208,6 +208,7 @@ const today = new Date().toISOString().slice(0, 10)
         </div>
         <AidiAccounts v-if="aidi" :entity="entityId ?? ''" />
         <ClientOnly v-else><BankAccounts :live="data?.ng ? null : live ?? null" :uploaded="ua ?? null" :group="isGroup" :entity="isGroup ? null : entityId" :ng="!!data?.ng" @upload="openUpload" @valuation="(a: UpAcc | null) => openUpload(a, 'valuation')" @sheet="lk = true" @changed="changed" @refresh-live="refreshLive" /></ClientOnly>
+        <ClientOnly><InvestmentAccounts v-if="!aidi && !data?.ng" :entity="isGroup ? null : entityId" :fallback="companies.find((c) => c.main)?.id ?? companies[0]?.id ?? null" /></ClientOnly>
         <div class="card chart">
           <div class="ch"><h2>Money in and out</h2><div class="lg"><span><i class="in" />In</span><span><i class="out" />Out</span><span class="mut">Transfers left out · {{ d.currency }}</span></div></div>
           <div v-if="d.months.length" class="plot" @mouseleave="hover = null">

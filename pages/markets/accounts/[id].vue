@@ -6,6 +6,9 @@ import { usd, big, pct, signed, fixed, ptTime } from '~/shared/market-format'
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { data, error, refresh } = await useFetch<any>(() => '/api/markets/accounts/' + id.value)
+// Accounts fed by Plaid: read the brokerage now (positions and cash), instead of entering them.
+const pr = ref(false)
+async function fromPlaid() { pr.value = true; msg.value = ''; okm.value = ''; try { await $fetch('/api/brokerages/' + data.value.plaid.link, { method: 'POST', body: { action: 'sync' } }); okm.value = 'Read from the brokerage.'; await refresh() } catch (e) { msg.value = (e as { data?: { error?: { message?: string } } }).data?.error?.message ?? 'The brokerage did not answer.' } finally { pr.value = false } }
 useHead({ title: () => 'Public markets · ' + (data.value?.account?.name ?? 'Account') })
 let poll: ReturnType<typeof setInterval> | null = null
 onMounted(() => { poll = setInterval(() => { if (!document.hidden) void refresh() }, 30_000) })
@@ -43,8 +46,9 @@ async function saveTrade() {
       <div class="hd">
         <div><p class="label">{{ a.broker_name }} · {{ OWNER[a.owner_type] }}<template v-if="a.owner">: <NuxtLink v-if="a.wm_client_id" :to="'/wealth-mgmt/clients/' + a.wm_client_id" class="ow">{{ a.owner }}</NuxtLink><template v-else>{{ a.owner }}</template></template>{{ a.kind === 'retirement' ? ' · retirement' : '' }}</p><h1>{{ a.name }}</h1>
           <div class="px"><b>{{ usd(data.value) }}</b><span class="mut">cash {{ usd(data.cash) }} · {{ gain >= 0 ? 'gain' : 'loss' }} <span :class="gain >= 0 ? 'up' : 'dn'">{{ usd(Math.abs(gain)) }}</span> on positions</span></div></div>
-        <div class="acts"><button class="btn secondary" @click="openOpening">Set holdings and cash</button><button class="btn secondary" @click="openTrade">Record a trade</button><button v-if="a.owner_type !== 'client'" class="btn" @click="propose">Ask for proposals</button></div>
+        <div class="acts"><button v-if="data.plaid" class="btn secondary" :disabled="pr" @click="fromPlaid">{{ pr ? 'Refreshing…' : 'Refresh from Plaid' }}</button><button v-else class="btn secondary" @click="openOpening">Set holdings and cash</button><button class="btn secondary" @click="openTrade">Record a trade</button><button class="btn" @click="propose">Ask for proposals</button></div>
       </div>
+      <p v-if="data.plaid" class="mut sm pl">Holdings and cash from {{ data.plaid.institution ?? 'the brokerage' }} through Plaid · updated {{ data.plaid.last_sync ? ptTime(data.plaid.last_sync) : 'not yet' }}<span v-if="data.plaid.status === 'error'" class="dn"> · {{ data.plaid.error }}</span></p>
       <p v-if="okm" class="okm">{{ okm }}</p><p v-if="msg" class="error">{{ msg }}</p>
       <p v-if="a.owner_type === 'client'" class="warn">Client account: trades are proposed only while "Recommendations and trades for clients" is on in <NuxtLink to="/wealth-mgmt?t=settings">Wealth management → Settings</NuxtLink>.</p>
       <div class="g2">

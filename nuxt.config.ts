@@ -27,7 +27,7 @@ export default defineNuxtConfig({
     anthropicApiKey: '',
     jwtSecret: '',
     cronSecret: '',
-    plaidClientId: '', plaidSecret: '', plaidEnv: 'sandbox',
+    plaidClientId: '', plaidSecret: '', plaidEnv: 'sandbox', plaidRedirectUri: '',
     premblyApiKey: '',
     premblyAppId: '',
     premblyBaseUrl: '', quickbooksEnv: '', quickbooksClientSecret: '', quickbooksClientId: '', bushaWebhookSecret: '', bushaBaseUrl: '', bushaApiKey: '', fincraWebhookSecret: '', fincraBaseUrl: '', fincraApiKey: '', alpacaBaseUrl: '', alpacaClientSecret: '', alpacaClientId: '', secUserAgent: '', aiModelMarkets: 'claude-sonnet-5-5',

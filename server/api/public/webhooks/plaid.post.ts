@@ -10,7 +10,15 @@ export default defineEventHandler(async (event) => {
   if (!b.item_id) return { ok: true }
   // Which workspace the connection belongs to: looked up across workspaces, then everything runs as that workspace.
   const it = (await asPlatform(() => db().query<{ id: string; organization_id: string }>('SELECT id, organization_id FROM banking.plaid_items WHERE item_id = $1', [b.item_id]))).rows[0]
-  if (!it) return { ok: true }
+  if (!it) {
+    // A brokerage connection (Investments): new holdings or balances are read after the response.
+    const bk = (await asPlatform(() => db().query<{ id: string; organization_id: string }>('SELECT id, organization_id FROM wealth.brokerage_links WHERE item_id = $1', [b.item_id]).catch(() => ({ rows: [] as { id: string; organization_id: string }[] })))).rows[0]
+    if (bk) {
+      setOrgContext(bk.organization_id)
+      if (b.webhook_type === 'HOLDINGS' || b.webhook_type === 'ITEM') inBackground('brokerage-sync', () => syncBrokerage(bk.id).then(() => undefined).catch((e) => console.error('[brokerage]', (e as Error).message)))
+    }
+    return { ok: true }
+  }
   setOrgContext(it.organization_id)
   await db().query('UPDATE banking.plaid_items SET last_webhook_at = now() WHERE id = $1', [it.id])
   const code = b.webhook_code ?? '', type = b.webhook_type ?? ''

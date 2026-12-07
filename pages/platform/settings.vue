@@ -17,8 +17,9 @@ async function saveSlack() { smsg.value = ''; sok.value = ''; try { await $fetch
 async function testSlack(ch: string) { smsg.value = ''; sok.value = ''; try { await $fetch('/api/platform/slack/test', { method: 'POST', body: { channel: ch } }); sok.value = 'Test sent to ' + ch + '.' } catch (e) { smsg.value = serr(e) } }
 function toggleEv(k: string, on: boolean) { off.value = on ? off.value.filter((x) => x !== k) : [...off.value, k] }
 // Bank connections: Plaid for US banks; Mono for Nigerian banks, switched on here once it is set up.
-const { data: integ, refresh: refInteg } = await useFetch<{ mono: boolean; plaid: boolean }>('/api/platform/integrations')
+const { data: integ, refresh: refInteg } = await useFetch<{ mono: boolean; plaid: boolean; plaid_investments: boolean }>('/api/platform/integrations')
 const imsg = ref('')
+async function setInvest(on: boolean) { imsg.value = ''; try { await $fetch('/api/platform/integrations', { method: 'POST', body: { plaid_investments: on } }); await refInteg() } catch (e) { imsg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.' } }
 async function setMono(on: boolean) { imsg.value = ''; try { await $fetch('/api/platform/integrations', { method: 'POST', body: { mono: on } }); await refInteg() } catch (e) { imsg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.' } }
 const f = reactive({ issuer_name: '', issuer_address: '', issuer_email: '', invoice_prefix: 'FIN', payment_terms_days: 14, payment_instructions: '', ngn_per_usd: 1600 })
 watchEffect(() => { if (data.value) Object.assign(f, data.value) })
@@ -56,6 +57,8 @@ async function save() {
       <h2>Bank connections</h2>
       <p class="hint">US banks connect through Plaid ({{ integ.plaid ? 'set up' : 'not set up' }}). Nigerian companies and subsidiaries are offered "Connect a bank" only when Mono is on.</p>
       <div class="row"><span>Mono (Nigerian banks): <b>{{ integ.mono ? 'On' : 'Off' }}</b></span><button class="btn secondary" type="button" @click="setMono(!integ.mono)">{{ integ.mono ? 'Turn off' : 'Turn on' }}</button><span v-if="imsg" class="error">{{ imsg }}</span></div>
+      <div class="row"><span>Brokerage accounts through Plaid (Investments): <b>{{ integ.plaid_investments ? 'On' : 'Off' }}</b></span><button class="btn secondary" type="button" @click="setInvest(!integ.plaid_investments)">{{ integ.plaid_investments ? 'Turn off' : 'Turn on' }}</button></div>
+      <p class="hint">On: Finvry companies can connect investment accounts and see their balances (as of the last market close); Aidi OS also reads holdings into Investments &amp; AUM and Public markets. About $0.18 per connected brokerage login a month. Needs the Investments product on in the Plaid dashboard.</p>
     </div>
     <div v-if="pay" class="card frm">
       <h2>Online payments</h2>

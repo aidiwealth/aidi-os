@@ -3,6 +3,7 @@
 import { z } from 'zod'
 export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'admin', 'gp')
+  if (!(await plaidInvestmentsOn())) throw apiError('off', 'Investment accounts are switched off.', 403)
   const b = z.object({ public_token: z.string().min(10).max(300), institution: z.string().max(200).optional(), entity_id: z.string().uuid().nullable().optional(), wm_client_id: z.string().uuid().nullable().optional() }).safeParse(await readBody(event))
   if (!b.success || (!b.data.entity_id && !b.data.wm_client_id)) throw apiError('invalid', 'Choose who owns this brokerage account.')
   if (b.data.entity_id) {
@@ -10,6 +11,7 @@ export default defineEventHandler(async (event) => {
     const scope = String(event.context.entityScope ?? '').split(',').filter(Boolean)
     if (!t || (scope.length && !scope.includes(b.data.entity_id))) throw apiError('invalid', 'Choose one of your companies.')
     if (t.hidden && !user.roles.includes('admin')) throw apiError('forbidden', 'You do not have access to this.', 403)
+    if ((await currentOrg())?.kind === 'company' && !(await custEntities()).some((e) => e.id === b.data.entity_id)) throw apiError('invalid', 'Choose one of your companies.')
   }
   if (b.data.wm_client_id && !(await db().query('SELECT 1 FROM wm.clients WHERE id = $1', [b.data.wm_client_id])).rowCount) throw apiError('invalid', 'Choose a wealth client.')
   const r = await plaid<{ access_token: string; item_id: string }>('/item/public_token/exchange', { public_token: b.data.public_token })

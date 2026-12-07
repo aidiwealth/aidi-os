@@ -4,7 +4,7 @@
 const props = defineProps<{ entities: { id: string; name: string }[]; clients: { id: string; name: string }[] }>()
 const emit = defineEmits<{ changed: [] }>()
 interface L { id: string; institution: string | null; status: string; error: string | null; last_sync: string | null; positions: number; entity: string | null; client: string | null }
-const { data, refresh } = await useFetch<{ links: L[]; plaid: boolean }>('/api/wealth/brokerages', { default: () => ({ links: [], plaid: false }) })
+const { data, refresh } = await useFetch<{ links: L[]; plaid: boolean; on: boolean }>('/api/brokerages', { default: () => ({ links: [], plaid: false, on: false }) })
 const owner = ref(''), busy = ref(''), msg = ref(''), ok = ref('')
 const err = (e: unknown, d: string) => (e as { data?: { error?: { message?: string } } }).data?.error?.message ?? d
 function loadScript(): Promise<void> {
@@ -19,14 +19,14 @@ async function connect() {
   busy.value = 'new'
   try {
     await loadScript()
-    const { link_token } = await $fetch<{ link_token: string }>('/api/wealth/brokerages/link-token', { method: 'POST' })
+    const { link_token } = await $fetch<{ link_token: string }>('/api/brokerages/link-token', { method: 'POST' })
     const [kind, id] = owner.value.split(':')
     ;(window as unknown as { Plaid: { create: (o: Record<string, unknown>) => { open: () => void } } }).Plaid.create({
       token: link_token,
       onSuccess: async (public_token: string, meta: { institution?: { name?: string } }) => {
         busy.value = 'new'
         try {
-          const r = await $fetch<{ positions: number; note: string | null }>('/api/wealth/brokerages/exchange', { method: 'POST', body: { public_token, institution: meta.institution?.name, entity_id: kind === 'e' ? id : null, wm_client_id: kind === 'c' ? id : null } })
+          const r = await $fetch<{ positions: number; note: string | null }>('/api/brokerages/exchange', { method: 'POST', body: { public_token, institution: meta.institution?.name, entity_id: kind === 'e' ? id : null, wm_client_id: kind === 'c' ? id : null } })
           ok.value = r.note ?? (meta.institution?.name ?? 'Brokerage') + ' connected: ' + r.positions + ' line' + (r.positions === 1 ? '' : 's') + ' in Investments & AUM.'
           await refresh(); emit('changed')
         } catch (e) { msg.value = err(e, 'Could not finish connecting.') } finally { busy.value = '' }
@@ -38,7 +38,7 @@ async function connect() {
 async function act(l: L, action: 'sync' | 'remove') {
   if (action === 'remove' && !await askConfirm('Disconnect ' + (l.institution ?? 'this brokerage') + '? Its lines stay in Investments & AUM, marked sold.')) return
   msg.value = ''; ok.value = ''; busy.value = l.id
-  try { await $fetch('/api/wealth/brokerages/' + l.id, { method: 'POST', body: { action } }); ok.value = action === 'sync' ? 'Refreshed.' : 'Disconnected.'; await refresh(); emit('changed') }
+  try { await $fetch('/api/brokerages/' + l.id, { method: 'POST', body: { action } }); ok.value = action === 'sync' ? 'Refreshed.' : 'Disconnected.'; await refresh(); emit('changed') }
   catch (e) { msg.value = err(e, 'That did not work.') } finally { busy.value = '' }
 }
 const when = (d: string | null) => (d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not yet')
@@ -46,9 +46,9 @@ const when = (d: string | null) => (d ? new Date(d).toLocaleString('en-US', { mo
 <template>
   <section class="bk">
     <div class="bh"><div><h3>Brokerages</h3><p>Connect a brokerage and its positions and cash come in here, refreshed every weekday after the close. Bank accounts stay in Banking.</p></div>
-      <div v-if="data.plaid" class="cn"><select v-model="owner" aria-label="Owner"><option value="">Who owns it?</option><optgroup label="Wealth clients"><option v-for="c in props.clients" :key="c.id" :value="'c:' + c.id">{{ c.name }}</option></optgroup><optgroup label="Companies"><option v-for="e in props.entities" :key="e.id" :value="'e:' + e.id">{{ e.name }}</option></optgroup></select>
+      <div v-if="data.on" class="cn"><select v-model="owner" aria-label="Owner"><option value="">Who owns it?</option><optgroup label="Wealth clients"><option v-for="c in props.clients" :key="c.id" :value="'c:' + c.id">{{ c.name }}</option></optgroup><optgroup label="Companies"><option v-for="e in props.entities" :key="e.id" :value="'e:' + e.id">{{ e.name }}</option></optgroup></select>
         <button class="btn" type="button" :disabled="busy === 'new'" @click="connect">{{ busy === 'new' ? 'Connecting…' : 'Connect a brokerage' }}</button></div>
-      <p v-else class="mut">Plaid is not set up on this server.</p></div>
+      <p v-else class="mut">{{ data.plaid ? 'Brokerage accounts are switched off. Turn them on in Platform → Settings.' : 'Plaid is not set up on this server.' }}</p></div>
     <p v-if="ok" class="okm">{{ ok }}</p><p v-if="msg" class="error">{{ msg }}</p>
     <div v-if="data.links.length" class="ls">
       <div v-for="l in data.links" :key="l.id" class="li">
