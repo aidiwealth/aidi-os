@@ -59,7 +59,7 @@ export async function buildStatement(clientId: string, kind: string, start: stri
   const rateProduct = c.country === 'NG' ? (await db().query<{ product: string }>("SELECT product FROM wm.rates WHERE country = 'NG' ORDER BY as_of DESC LIMIT 1")).rows[0]?.product ?? null : 'US Treasury bills (average)'
   const rpts = rateProduct ? (await db().query<{ as_of: string; rate: string }>("SELECT to_char(as_of, 'YYYY-MM-DD') AS as_of, rate::text FROM wm.rates WHERE country = $1 AND product = $2 AND as_of BETWEEN ($3::date - interval '12 months') AND $4::date ORDER BY as_of", [c.country, rateProduct, start, end])).rows.map((x) => ({ as_of: x.as_of, rate: Number(x.rate) })) : []
   const platforms = [...new Set(s.holdings.map((h) => h.platform).filter(Boolean).concat(s.accounts.map((a) => a.institution)))].join(', ')
-  const entity = c.entity ?? (c.country === 'NG' ? 'Aidi Finance Limited' : 'Aidi Wealth LLC')
+  const entity = c.entity ?? (c.country === 'NG' ? 'Aidi Technology Limited' : 'Aidi Wealth LLC')
   const fmt = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
   return { client: { name: c.name, address: c.profile_addr }, period: { kind, start, end, label: fmt(start) + ' - ' + fmt(end) + ', ' + end.slice(0, 4) },
     advisor: { name: entity.toUpperCase(), address: c.entity_address ?? '', phone: null }, custodian: platforms ? 'Assets are held with: ' + platforms + '. Your adviser is not affiliated with or an agent of these custodians, which do not supervise or endorse your adviser.' : 'Assets are held with independent third-party custodians.',

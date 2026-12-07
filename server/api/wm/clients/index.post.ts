@@ -1,5 +1,5 @@
 // Create a wealth client (household or business). Country decides the operating entity (US: Aidi Wealth LLC,
-// Nigeria: Aidi Finance Limited); the model must be switched on for that country.
+// Nigeria: Aidi Technology Limited); the model must be switched on for that country.
 import { z } from 'zod'
 export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'admin', 'gp')

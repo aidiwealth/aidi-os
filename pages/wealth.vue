@@ -15,7 +15,7 @@ const { data: wmClients } = __p868_2
 const { data: me } = __p868_3
 const canEdit = computed(() => !!me.value?.roles?.some((r) => ['admin', 'gp'].includes(r)))
 const CAT: Record<string, string> = { venture: 'Venture', private_stake: 'Private stakes', secondaries: 'Secondaries', public_securities: 'Public securities', fund: 'Funds', bonds: 'Bonds & bills', retirement: 'Retirement', cash: 'Cash', crypto: 'Digital assets', precious_metals: 'Precious metals', real_estate: 'Real estate', other: 'Other', liability: 'Liabilities' }
-const SEC: [string, string, string][] = [['family', 'Family NAV', 'What the family owns across the group, less liabilities (conservative basis).'], ['wealth', 'Aidi Wealth: Main Fund', 'The family portfolio managed by Aidi Wealth.'], ['client', 'Aidi Wealth: client assets', 'Third-party assets advised or managed by Aidi Wealth. Not part of family NAV.'], ['venture', 'Venture positions', 'Aidi Angel Fund portfolio, by company (full positions).'], ['real_estate', 'Real estate', 'Property interests and estimated market values.']]
+const SEC: [string, string, string][] = [['family', 'Family NAV', 'What the family owns across the group, less liabilities (conservative basis).'], ['wealth', 'Aidi Wealth: Main Fund', 'The family\'s own account at Aidi Wealth (Aidi Family). Also counted in family NAV.'], ['client', 'Aidi Wealth: client assets', 'Third-party assets advised or managed by Aidi Wealth. Not part of family NAV.'], ['venture', 'Venture positions', 'Aidi Angel Fund portfolio, by company (full positions).'], ['real_estate', 'Real estate', 'Property interests and estimated market values.']]
 const tab = ref('family'); const onlyFlags = ref(false)
 // Millions written as 2.00M by hand: the server and the browser shorten numbers differently.
 const usd = (v: number | string | null, c = 'USD') => { if (v === null || v === '') return '—'; const n = Number(v), big = Math.abs(n) >= 1e6
@@ -43,7 +43,7 @@ const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_
 <template>
   <section v-if="data">
     <p class="label">Family Office</p>
-    <div class="head"><div><h1>Investments &amp; AUM</h1><p class="lead">Every holding across the group and Aidi Wealth, with family NAV. Update values as statements arrive; each change is kept in the history.</p></div><button v-if="canEdit" class="btn" @click="edit()">Add holding</button></div>
+    <div class="head"><div><h1>Investments &amp; AUM</h1><p class="lead">One list of every holding. The family's own account at Aidi Wealth (Aidi Family) shows under Main Fund and counts in family NAV; other clients' assets show under client assets. A holding added here or on a wealth client's Holdings tab is the same line, so add it once.</p></div><button v-if="canEdit" class="btn" @click="edit()">Add holding</button></div>
     <div class="kp">
       <div class="k hero"><em>Family NAV (conservative)</em><b>{{ brief(usd(data.totals.nav)) }}</b><i>Management basis {{ usd(data.totals.mgmtNav) }}</i></div>
       <div class="k"><em>Total assets</em><b>{{ brief(usd(data.totals.assets)) }}</b><i>less {{ usd(data.totals.liabilities) }} liabilities</i></div>
@@ -53,6 +53,7 @@ const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_
     </div>
     <div class="top2"><div class="card"><DonutChart title="Family assets by type" total-label="Assets" currency="USD" :segments="mix" /></div>
       <div class="card secs"><button v-for="[k, l, d] in SEC" :key="k" type="button" class="sb" :class="{ on: tab === k }" @click="tab = k"><b>{{ l }}</b><span>{{ d }}</span></button></div></div>
+    <BrokerageLinks v-if="canEdit" :entities="entities ?? []" :clients="wmClients ?? []" @changed="refresh()" />
     <div v-for="[cat, rows] in groups" :key="cat" class="grp">
       <p class="gh">{{ CAT[cat] ?? cat }} <span>{{ usd(rows.reduce((a, r) => a + Number(r.current_value ?? 0), 0)) }}</span></p>
       <div class="box"><table><thead><tr><th>Holding</th><th>{{ tab === 'client' ? 'Client' : 'Held by' }}</th><th class="n">{{ tab === 'venture' ? 'Invested' : 'Cost' }}</th><th class="n">Value</th><th v-if="tab === 'venture'" class="n">Multiple</th><th>As of</th><th /></tr></thead>

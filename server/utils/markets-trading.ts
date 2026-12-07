@@ -53,7 +53,9 @@ export async function livePositions(accountIds: string[]): Promise<Map<string, {
 export async function syncHolding(a: MarketAccount, symbol: string | null, qty: number, cost: number, value: number, realised = 0): Promise<string> {
   const i = symbol ? await marketInstrument(symbol) : null
   const key = 'mkt:' + a.id + ':' + (symbol ?? '$CASH')
-  const section = a.owner_type === 'client' ? 'client' : 'family'
+  // The family's own account at Aidi Wealth (house client) counts as the Main Fund; other clients as client assets.
+  const house = a.owner_type === 'client' && a.wm_client_id ? !!(await db().query<{ house: boolean }>('SELECT house FROM wm.clients WHERE id = $1', [a.wm_client_id])).rows[0]?.house : false
+  const section = a.owner_type === 'client' ? (house ? 'wealth' : 'client') : 'family'
   const category = a.kind === 'retirement' ? 'retirement' : !symbol ? 'cash' : i?.kind === 'crypto' ? 'crypto' : 'public_securities'
   const name = symbol ? symbol + ' · ' + (i?.name ?? symbol) : 'Cash at ' + brokerName(a)
   const client = a.wm_client_id ? (await db().query<{ name: string }>('SELECT name FROM wm.clients WHERE id = $1', [a.wm_client_id])).rows[0]?.name ?? null : null
@@ -61,8 +63,8 @@ export async function syncHolding(a: MarketAccount, symbol: string | null, qty: 
   const status = symbol && qty <= 0 ? 'sold' : 'active'
   const have = (await db().query<{ id: string }>('SELECT id FROM wealth.holdings WHERE import_key = $1', [key])).rows[0]
   if (have) {
-    await db().query("UPDATE wealth.holdings SET name = $2, category = $3, platform = $4, cost = $5, current_value = $6, realized = coalesce(realized, 0) + $7, status = $8, as_of = current_date, meta = meta || $9::jsonb, entity_id = $10, updated_at = now() WHERE id = $1",
-      [have.id, name.slice(0, 200), category, brokerName(a), cost, Math.round(value * 100) / 100, realised, status, JSON.stringify(meta), a.entity_id])
+    await db().query("UPDATE wealth.holdings SET name = $2, category = $3, platform = $4, cost = $5, current_value = $6, realized = coalesce(realized, 0) + $7, status = $8, as_of = current_date, meta = meta || $9::jsonb, entity_id = $10, section = $11, in_nav = CASE WHEN $11 = 'client' THEN in_nav ELSE true END, updated_at = now() WHERE id = $1",
+      [have.id, name.slice(0, 200), category, brokerName(a), cost, Math.round(value * 100) / 100, realised, status, JSON.stringify(meta), a.entity_id, section])
     return have.id
   }
   return (await db().query<{ id: string }>("INSERT INTO wealth.holdings (entity_id, client_name, wm_client_id, section, category, name, platform, currency, cost, current_value, status, as_of, meta, import_key) VALUES ($1,$2,$3,$4,$5,$6,$7,'USD',$8,$9,$10,current_date,$11,$12) RETURNING id",

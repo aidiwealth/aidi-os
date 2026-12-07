@@ -17,6 +17,15 @@ export default defineEventHandler(async (event) => {
   if (!senior && (['invite', 'fee', 'advisory_invoice', 'kyc_status', 'kyc_bvn', 'view_link', 'assets_off'].includes(a) || emailChange)) throw apiError('forbidden', 'Only GPs and admins can do that.', 403)
   const s = (k: string, max = 300) => (typeof body[k] === 'string' ? (body[k] as string).trim().slice(0, max) : '')
   const n = (k: string) => (body[k] === '' || body[k] == null ? null : Number(body[k]))
+  // The family's own account (e.g. Aidi Family): its holdings count as Aidi Wealth's Main Fund and in family NAV.
+  if (a === 'house') {
+    if (!senior) throw apiError('forbidden', 'Only GPs and admins can do that.', 403)
+    const on = body.on === true
+    await db().query('UPDATE wm.clients SET house = $2, updated_at = now() WHERE id = $1', [id, on])
+    await db().query("UPDATE wealth.holdings SET section = $2, in_nav = CASE WHEN $2 = 'wealth' THEN true ELSE false END, updated_at = now() WHERE wm_client_id = $1 AND section IN ('client', 'wealth')", [id, on ? 'wealth' : 'client'])
+    await audit({ event, actorUserId: user.userId, action: 'wm.house', objectType: 'wm_client', objectId: id, detail: { on } })
+    return { ok: true }
+  }
   if (a === 'assets_off') {
     const keys = new Set(ASSET_TYPES.map((x) => x.key)), off = (Array.isArray(body.off) ? body.off : []).map(String).filter((k) => keys.has(k))
     await db().query('UPDATE wm.clients SET assets_off = $2, updated_at = now() WHERE id = $1', [id, off])

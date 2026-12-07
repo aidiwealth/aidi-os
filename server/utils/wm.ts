@@ -29,7 +29,7 @@ export function advisoryFee(aumUsd: number, tiers: { upto: number | null; pct: n
   for (const t of tiers) { const cap = t.upto == null ? Infinity : t.upto; const slice = Math.max(0, Math.min(left, cap - prev)); fee += slice * t.pct / 100; left -= slice; prev = cap; if (left <= 0) break }
   return Math.round(fee * 100) / 100
 }
-export const wmEntityFor = async (country: 'US' | 'NG') => (await db().query<{ id: string }>("SELECT id FROM core.entities WHERE regexp_replace(lower(name), '[^a-z0-9]', '', 'g') = $1 LIMIT 1", [country === 'US' ? 'aidiwealthllc' : 'aidifinancelimited'])).rows[0]?.id ?? null
+export const wmEntityFor = async (country: 'US' | 'NG') => (await db().query<{ id: string }>("SELECT id FROM core.entities WHERE regexp_replace(lower(name), '[^a-z0-9]', '', 'g') = $1 LIMIT 1", [country === 'US' ? 'aidiwealthllc' : 'aiditechnologylimited'])).rows[0]?.id ?? null
 export const newToken = () => randomBytes(24).toString('base64url')
 // Risk ratings for asset classes and the limits for each client risk level (Wealth management → Settings).
 export async function riskConfig(): Promise<RiskConfig> { return riskConfigOf((((await currentOrg())?.settings ?? {}) as Record<string, unknown>).wm_risk) }
@@ -72,7 +72,7 @@ export async function premblyBvn(bvn: string): Promise<{ ok: boolean; data: Reco
   const j = await res.json().catch(() => ({})) as { status?: boolean; detail?: string; data?: Record<string, unknown> }
   return { ok: res.ok && j.status === true, data: j.data ?? {}, detail: j.detail ?? ('HTTP ' + res.status) }
 }
-// Post a received fee to the books of the wealth entity (Aidi Wealth LLC for US, Aidi Finance Limited for Nigeria).
+// Post a received fee to the books of the wealth entity (Aidi Wealth LLC for US, Aidi Technology Limited for Nigeria).
 export async function bookFee(feeId: string) {
   const f = (await db().query<{ kind: string; amount: string; tax_amount: string; currency: string; paid_on: string; entity_id: string | null; who: string | null; period: string | null }>(
     "SELECT f.kind, f.amount::text, f.tax_amount::text, f.currency, to_char(coalesce(f.paid_on, current_date), 'YYYY-MM-DD') AS paid_on, coalesce(f.entity_id, c.entity_id) AS entity_id, coalesce(c.name, fm.name) AS who, f.period FROM wm.fees f LEFT JOIN wm.clients c ON c.id = f.client_id LEFT JOIN wm.firms fm ON fm.id = f.firm_id WHERE f.id = $1", [feeId])).rows[0]

@@ -11,7 +11,7 @@ export async function docContext(clientId: string, entityId?: string | null) {
   const members = (await db().query<{ name: string; relationship: string | null; email: string | null }>('SELECT name, relationship, email FROM wm.members WHERE client_id = $1', [clientId])).rows
   const firms = (await db().query<{ name: string; kind: string; country: string | null; website: string | null; notes: string | null }>('SELECT f.name, f.kind, f.country, f.website, f.notes FROM wm.client_firms cf JOIN wm.firms f ON f.id = cf.firm_id WHERE cf.client_id = $1', [clientId])).rows
   const profile = (await db().query<{ data: Record<string, any> }>('SELECT data FROM wm.profiles WHERE client_id = $1', [clientId])).rows[0]?.data ?? {}
-  return { c, members, firms, profile, entity: c.entity ?? (c.country === 'NG' ? 'Aidi Finance Limited' : 'Aidi Wealth LLC'), cfg: await wmSettings() }
+  return { c, members, firms, profile, entity: c.entity ?? (c.country === 'NG' ? 'Aidi Technology Limited' : 'Aidi Wealth LLC'), cfg: await wmSettings() }
 }
 export async function templateMd(kind: string, clientId: string, holdingId?: string | null, entityId?: string | null): Promise<{ title: string; md: string; requires_signature: boolean }> {
   const x = await docContext(clientId, entityId), today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
