@@ -12,6 +12,10 @@ const { data, error, refresh } = __p546_0
 const { data: entities } = __p546_1
 const { data: meBk } = __p546_2
 const canManage = computed(() => (meBk.value?.roles ?? []).some((r) => r === 'admin' || r === 'gp'))
+// Live (connected) accounts are listed by BankFeeds, not in this table. When a company has only those, the page does not
+// say "No bank accounts yet": the live accounts come first and adding a statement account is offered in one line.
+const { data: live } = await useFetch<{ accounts?: unknown[] }>('/api/plaid/accounts', { query: computed(() => ({ refresh: '0', ...(props.entity ? { entity: props.entity } : {}) })), key: 'aidi-live' + (props.entity ? ':' + props.entity : ''), server: false })
+const hasLive = computed(() => !!live.value?.accounts?.length)
 const entity = computed(() => props.entity)
 const rows = computed(() => (data.value ?? []).filter((a) => a.active && (!entity.value || a.entity_id === entity.value)))
 const byEntity = computed(() => {
@@ -53,7 +57,7 @@ const big = (v: number, c: string) => new Intl.NumberFormat('en-US', { style: 'c
 </script>
 
 <template>
-  <div class="aa">
+  <div class="aa" :class="{ lf: !rows.length && hasLive }">
     <AppModal :open="adding" title="Add a bank account" @close="adding = false"><form class="mfrm" @submit.prevent="add">
       <label class="label">Entity<select v-model="form.entity_id" required><option value="" disabled>Choose</option><option v-for="e in entities ?? []" :key="e.id" :value="e.id">{{ e.name }}</option></select></label>
       <label class="label">Bank<input v-model="form.bank_name" required maxlength="120" placeholder="e.g. Chase, GTBank"></label>
@@ -67,6 +71,7 @@ const big = (v: number, c: string) => new Intl.NumberFormat('en-US', { style: 'c
     </form></AppModal>
 
     <p v-if="error" class="error" role="alert">{{ error.statusCode === 403 ? 'Bank & cash is limited to GPs and family.' : 'Could not load accounts.' }}</p>
+    <div v-else-if="!rows.length && hasLive" class="few"><span><b>Banks not connected live</b>Add the account, then import its statements.</span><button v-if="canManage" class="bt" type="button" @click="adding = true">+ Add account</button></div>
     <EmptyState v-else-if="!rows.length" card icon="banking" title="No bank accounts yet" text="Add each account, then import its statements. A balance counts once its statement ties out."><button v-if="canManage" class="btn" @click="adding = true">Add account</button></EmptyState>
     <template v-else>
       <div class="acs">
@@ -88,6 +93,9 @@ const big = (v: number, c: string) => new Intl.NumberFormat('en-US', { style: 'c
 
 <style scoped>
 .aa { display: flex; flex-direction: column; gap: 16px; }
+.aa.lf .feeds { order: -1; }
+.few { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: #fff; border: 1px solid var(--c-line-soft, var(--c-rule)); font-size: 13.5px; }
+.few span { display: flex; flex-direction: column; gap: 2px; color: var(--c-muted); } .few b { color: var(--c-ink); font-weight: 600; }
 .panel { background: #fff; border: 1px solid var(--c-rule); }
 .acs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } .ac { background: var(--c-navy); color: #fff; padding: 16px 16px 14px; min-height: 120px; display: flex; flex-direction: column; text-decoration: none; } .ac:hover { background: #13253f; }
 .ac .n { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; } .ac .s { font-size: 12.5px; opacity: .65; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ac .v { margin-top: auto; font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; } .ac .f { display: flex; justify-content: space-between; font-size: 11px; opacity: .6; margin-top: 4px; }
