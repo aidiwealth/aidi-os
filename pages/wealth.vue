@@ -54,6 +54,7 @@ const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_
     <div class="top2"><div class="card"><DonutChart title="Family assets by type" total-label="Assets" currency="USD" :segments="mix" /></div>
       <div class="card secs"><button v-for="[k, l, d] in SEC" :key="k" type="button" class="sb" :class="{ on: tab === k }" @click="tab = k"><b>{{ l }}</b><span>{{ d }}</span></button></div></div>
     <BrokerageLinks v-if="canEdit" :entities="entities ?? []" :clients="wmClients ?? []" @changed="refresh()" />
+    <ApmexUpload v-if="canEdit" :entities="entities ?? []" :clients="wmClients ?? []" @changed="refresh()" />
     <div v-for="[cat, rows] in groups" :key="cat" class="grp">
       <p class="gh">{{ CAT[cat] ?? cat }} <span>{{ usd(rows.reduce((a, r) => a + Number(r.current_value ?? 0), 0)) }}</span></p>
       <div class="box"><table><thead><tr><th>Holding</th><th>{{ tab === 'client' ? 'Client' : 'Held by' }}</th><th class="n">{{ tab === 'venture' ? 'Invested' : 'Cost' }}</th><th class="n">Value</th><th v-if="tab === 'venture'" class="n">Multiple</th><th>As of</th><th /></tr></thead>
