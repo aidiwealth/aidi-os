@@ -22,6 +22,8 @@ export default defineEventHandler(async (event) => {
     setOrgContext(org.id)
     // Brokerage connections (Plaid Investments): positions into Investments & AUM, after the close.
     if (!open) await syncBrokerages().catch((e) => console.error('[brokerage]', (e as Error).message))
+    // Cash at bank per company into Investments & AUM, from Bank & cash.
+    if (!open) await syncBankCash(true).catch((e) => console.error('[bank cash]', (e as Error).message))
     if (!(await enabledModules()).has('public_markets')) continue
     // Accounts: live values in Investments & AUM, and (after the close) the day's proposals for company and plan accounts.
     await revalueMarketHoldings().catch((e) => console.error('[markets] revalue', (e as Error).message))
