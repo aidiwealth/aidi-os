@@ -35,7 +35,21 @@ export default defineEventHandler(async (event) => {
   if (a === 'update') {
     const prevRisk = (await db().query<{ r: string | null }>('SELECT risk_profile AS r FROM wm.clients WHERE id = $1', [id])).rows[0]?.r ?? null
     const model = s('model') || c.model
-    if (model !== c.model) { const cfg = await wmSettings(); if (!cfg[c.country][model === 'managed' ? 'managed' : model === 'advisor' ? 'advisor' : 'self_directed']) throw apiError('model_off', 'That service model is switched off for this country.', 400) }
+    // Country (GPs and admins): the service model must be on there, and the contracting entity moves with it (Aidi
+    // Wealth LLC for the US, Aidi Technology Limited for Nigeria) unless another one is chosen in the same save.
+    const country = (s('country') === 'US' || s('country') === 'NG' ? s('country') : c.country) as 'US' | 'NG'
+    if (country !== c.country && !senior) throw apiError('forbidden', 'Only GPs and admins can change the country.', 403)
+    if (model !== c.model || country !== c.country) { const cfg = await wmSettings(); if (!cfg[country][model === 'managed' ? 'managed' : model === 'advisor' ? 'advisor' : 'self_directed']) throw apiError('model_off', 'That service model is switched off for ' + (country === 'US' ? 'the US' : 'Nigeria') + '. Turn it on in Wealth management → Settings first.', 400) }
+    if (country !== c.country) {
+      await db().query('UPDATE wm.clients SET country = $2, updated_at = now() WHERE id = $1', [id, country])
+      const ent = await wmEntityFor(country)
+      if (ent && (!/^[0-9a-f-]{36}$/.test(s('entity_id')) || s('entity_id') === c.entity_id)) {
+        await db().query('UPDATE wm.clients SET entity_id = $2 WHERE id = $1', [id, ent])
+        if (c.user_id) await db().query("UPDATE core.user_roles SET scope_entity_id = $2 WHERE user_id = $1 AND role_code = 'wealth_client'", [c.user_id, ent])
+        c.entity_id = ent; body.entity_id = ent
+      }
+      await audit({ event, actorUserId: user.userId, action: 'wm.client_country', objectType: 'wm_client', objectId: id, detail: { from: c.country, to: country } })
+    }
     await db().query('UPDATE wm.clients SET name = coalesce(nullif($2, \'\'), name), kind = coalesce(nullif($3, \'\'), kind), model = $4, status = coalesce(nullif($5, \'\'), status), tag = $6, contact_name = $7, email = $8, phone = $9, risk_profile = CASE WHEN $12::boolean THEN $10 ELSE risk_profile END, notes = $11, updated_at = now() WHERE id = $1',
       [id, s('name', 200), s('kind'), model, s('status'), s('tag', 60) || null, s('contact_name', 200) || null, s('email', 254).toLowerCase() || null, s('phone', 40) || null, (['conservative', 'moderately_conservative', 'moderate', 'growth', 'aggressive'].includes(s('risk_profile')) ? s('risk_profile') : null), s('notes', 3000) || null, 'risk_profile' in body])
     const lvl = ['conservative', 'moderately_conservative', 'moderate', 'growth', 'aggressive'].includes(s('risk_profile')) ? s('risk_profile') : null
