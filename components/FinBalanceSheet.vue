@@ -15,6 +15,9 @@ const withBs = computed(() => props.rows.filter((r) => has(r)))
 const at = computed(() => withBs.value[withBs.value.length - 1] ?? null), before = computed(() => withBs.value[withBs.value.length - 2] ?? null)
 const A = computed(() => (at.value ? cls(at.value) : null))
 const B = computed(() => (before.value ? cls(before.value) : null))
+// Only cash known (a month drafted from the bank, or typed with cash alone): no equity or totals that would read as zero.
+const bm = (v: unknown) => briefMoney(v as number, cur.value)
+const cashOnly = computed(() => !!at.value && BS.every((k) => k === 'cash' || typeof at.value!.lines[k] !== 'number'))
 const t = computed(() => (A.value ? classifiedRows(B.value ? [A.value, B.value] : [A.value]) : null))
 const sym = computed(() => ({ USD: '$', NGN: '₦', GBP: '£', EUR: '€', KES: 'KSh ', GHS: 'GH₵', ZAR: 'R' } as Record<string, string>)[at.value?.currency ?? 'USD'] ?? (at.value?.currency ?? '') + ' ')
 const cur = computed(() => at.value?.currency ?? 'USD')
@@ -30,7 +33,12 @@ const tiles = computed(() => { const c = A.value; if (!c) return []; return [
 </script>
 
 <template>
-  <div v-if="t && t.rows.length && at" class="card bsc">
+  <div v-if="at && cashOnly" class="card bsc">
+    <div class="ch"><div><h3>Balance sheet</h3><p class="mut">At {{ label(at.period_end) }}, in {{ at.currency }}.</p></div></div>
+    <div class="kp one"><div><span>Cash</span><b>{{ bm(at.lines.cash) }}</b><em>{{ before && typeof before.lines.cash === 'number' ? 'Was ' + bm(before.lines.cash) + ' at ' + label(before.period_end) : 'Month-end cash' }}</em></div></div>
+    <p class="nt">Only cash is known for this month (drafted from the bank). Equity, what is owed and what is owed to you come in with the accountant's figures from QuickBooks or an upload.</p>
+  </div>
+  <div v-else-if="t && t.rows.length && at" class="card bsc">
     <div class="ch"><div><h3>Balance sheet</h3><p class="mut">At {{ label(at.period_end) }}, in {{ at.currency }}. Current items are due or usable within a year.</p></div></div>
     <div class="kp"><div v-for="x in tiles" :key="x.l"><span>{{ x.l }}</span><b :class="{ neg: x.neg }">{{ x.v }}</b><em>{{ x.s }}</em></div></div>
     <p v-if="note" class="nt">* {{ note }}</p>
@@ -48,6 +56,7 @@ const tiles = computed(() => { const c = A.value; if (!c) return []; return [
 .bsc { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 0; } .ch h3 { margin: 0 0 2px; } .mut { margin: 0; font-size: 13.5px; color: var(--c-muted); }
 .kp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--c-rule); } .kp > div { padding: 10px 14px; border-right: 1px solid var(--c-rule); display: flex; flex-direction: column; gap: 2px; } .kp > div:last-child { border-right: 0; }
 .kp span { font-size: 12.5px; font-weight: 500; color: var(--c-muted); } .kp b { font-family: var(--font-heading); font-size: 22px; font-weight: 500; color: var(--c-navy); } .kp b.neg { color: #9b3b32; } .kp em { font-style: normal; font-size: 12px; color: var(--c-muted); }
+.kp.one { grid-template-columns: minmax(0, 1fr); max-width: 320px; }
 .nt { margin: 0; font-size: 13px; color: var(--c-ink-soft); line-height: 1.5; }
 .tw { overflow-x: auto; } .t { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .t th { text-align: left; font-weight: 500; color: var(--c-muted); padding: 8px 10px; border-bottom: 1px solid var(--c-rule-strong); } .t td { padding: 6px 10px; border-bottom: 1px solid var(--c-rule); }
