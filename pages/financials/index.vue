@@ -31,6 +31,8 @@ const co = computed(() => {
   return p ? { ...c, subject: 'entity:' + p.id, name: p.name, currency: p.currency ?? c.currency } : c
 })
 const isGroup = computed(() => !!baseCo.value && subject.value === 'group')
+// The companies the group adds up, to go to one from the group's empty page.
+const pickable = computed(() => (baseCo.value ? pages.value.map((x) => ({ value: 'entity:' + x.id, label: x.name })) : (subj.value?.entities ?? []).map((x) => ({ value: 'entity:' + x.id, label: x.name }))))
 useHead({ title: computed(() => (co.value && pages.value.length > 1 ? co.value.name + ' · ' : '') + 'Financials') })
 function pickPage(v: string) { if (v === '+add') { subForm.open = true; return } subject.value = v }
 const subForm = reactive({ open: false, name: '', currency: baseCo.value?.currency ?? 'USD', country: '', busy: false, msg: '' })
@@ -274,7 +276,7 @@ const SECS = [['pl', 'Profit and loss', 'Revenue, costs and profit for the perio
         <div class="seg" role="group" aria-label="Show by"><button v-for="[k, l] in [['month', 'Monthly'], ['quarter', 'Quarterly'], ['year', 'Yearly'], ['custom', 'Custom']]" :key="k" :class="{ on: view === k }" @click="view = k as typeof view">{{ l }}</button></div>
         <select v-if="(!co || isGroup) && subject === 'group'" v-model="currency" aria-label="Currency"><option v-for="c in CURS" :key="c" :value="c">{{ c }}</option></select>
         <div v-if="co?.reporting && !isGroup" class="seg" role="group" aria-label="Show in"><button :class="{ on: !original }" @click="original = false">{{ co.reporting }}</button><button :class="{ on: original }" @click="original = true">Original</button></div>
-        <button v-if="canEdit && !isGroup" class="btn" type="button" @click="openForm()">Add figures</button>
+        <button v-if="canEdit && subject !== 'group'" class="btn" type="button" @click="openForm()">Add figures</button>
       </div>
     </div>
     <p v-if="converting" class="hint">Shown in {{ co?.reporting }} for reporting, converted at the latest daily exchange rate{{ co?.rate_as_of ? ' (' + new Date(co.rate_as_of).toLocaleDateString('en-GB') + ')' : '' }}. Switch to Original to edit.</p>
@@ -360,9 +362,12 @@ const SECS = [['pl', 'Profit and loss', 'Revenue, costs and profit for the perio
         <EmptyState v-else card icon="link" title="No share links yet" text="Create one above to share with an investor." />
       </template>
     </template>
-    <EmptyState v-else card icon="financials" :title="co ? 'Add your first month' : 'No figures yet' + (subject === 'group' ? '' : ' for ' + (data?.name ?? ''))"
+    <EmptyState v-else-if="subject === 'group'" card icon="financials" title="Nothing to add up yet"
+      text="The group is never entered: it adds up each company's figures (QuickBooks, bank or uploads), takes out what they owe and sell each other, and converts currencies. Add figures on each company and they appear here, consolidated.">
+      <select v-if="pickable.length" class="btn secondary" aria-label="Go to a company" @change="pickPage(($event.target as HTMLSelectElement).value)"><option value="">Go to a company…</option><option v-for="p in pickable" :key="p.value" :value="p.value">{{ p.label }}</option></select></EmptyState>
+    <EmptyState v-else card icon="financials" :title="co ? 'Add your first month' : 'No figures yet for ' + (data?.name ?? '')"
       :text="co ? 'Upload your profit and loss or management accounts, or type the figures in.' : 'Upload a spreadsheet or type the figures in.'">
-      <button v-if="canEdit && !isGroup" class="btn" @click="openForm()">Add figures</button></EmptyState>
+      <button v-if="canEdit" class="btn" @click="openForm()">Add figures</button></EmptyState>
     </template>
     <ClientOnly><FinFxRates :open="fxOpen" :can-edit="canEdit" @close="fxOpen = false" @changed="refresh(); refreshM()" /></ClientOnly>
 
