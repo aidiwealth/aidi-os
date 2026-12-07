@@ -50,13 +50,15 @@ export async function reconView(sc: { group: boolean; entity: string | null; cur
   const debtKeys = new Set(live.filter((a) => a.debt).map((a) => 'pa:' + a.id))
   const thisM = new Date().toISOString().slice(0, 7)
   const months = Array.from({ length: monthsBack }, (_, i) => { const d = new Date(thisM + '-15T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - monthsBack + i); return d.toISOString().slice(0, 7) })
-  const byM: Record<string, { receipts: number; financing: number; other_in: number; out: Record<string, number>; transfers: number }> = {}
+  const byM: Record<string, { receipts: number; financing: number; other_in: number; out: Record<string, number>; transfers: number; cats: Record<string, number> }> = {}
   const flows = new Map<string, { d: string; v: number }[]>(), acctCur = new Map<string, string>(), acctEnt = new Map<string, string | null>()
   for (const r of led) {
-    const m = r.d.slice(0, 7), a = Number(r.amount), k = await rate(r.currency), x = (byM[m] ??= { receipts: 0, financing: 0, other_in: 0, out: {}, transfers: 0 }), line = LINE_OF(r.category)
+    const m = r.d.slice(0, 7), a = Number(r.amount), k = await rate(r.currency), x = (byM[m] ??= { receipts: 0, financing: 0, other_in: 0, out: {}, transfers: 0, cats: {} }), line = LINE_OF(r.category)
     if (line === 'transfer' || line === 'investment') x.transfers += a * k
     else if (r.direction === 'in') { if (line === 'revenue') x.receipts += a * k; else if (line === 'financing') x.financing += a * k; else x.other_in += a * k }
     else x.out[line] = (x.out[line] ?? 0) + a * k
+    // The company's own categories (Hosting, Software…) inside a line, kept so Financials can itemise the line as Banking does.
+    if (r.category?.startsWith('cat:') && line !== 'transfer' && line !== 'investment') x.cats[r.category] = (x.cats[r.category] ?? 0) + a * k
     const acc = keyOf(r.account_label ?? 'Account', r.plaid_account_id); acctCur.set(acc, r.currency); acctEnt.set(acc, r.entity_id)
     ;(flows.get(acc) ?? flows.set(acc, []).get(acc)!).push({ d: r.d, v: r.direction === 'in' ? a : -a })
   }
@@ -104,6 +106,7 @@ export async function reconView(sc: { group: boolean; entity: string | null; cur
       receipts: { bank: Math.round(b?.receipts ?? 0), fin: f ? Math.round(f.revenue ?? 0) : null, ok: f ? close(b?.receipts ?? 0, f.revenue ?? 0, 0.1, 100) : null },
       spend, spend_total: { bank: Math.round(bankOut), fin: f ? Math.round(finCosts) : null, ok: f ? close(bankOut, finCosts, 0.1, 100) : null },
       other: { financing: Math.round(b?.financing ?? 0), other_in: Math.round(b?.other_in ?? 0), transfers: Math.round(b?.transfers ?? 0) },
+      cats: Object.fromEntries(Object.entries(b?.cats ?? {}).map(([c, v]) => [c, Math.round(v)]).filter(([, v]) => v)) as Record<string, number>,
       reconciled: r ? { note: r.note, at: r.at, by: r.by, gap: r.gap === null ? null : Number(r.gap) } : null })
   }
   return { currency: cur, scope, accounts: accounts.map((a) => ({ name: nameOf.get(a) ?? a, currency: acctCur.get(a)!, balances: (anchors.get(a) ?? []).length, live: (anchors.get(a) ?? []).length > 0 })), rows: rows.filter((r) => !(r.status === 'no_financials' && r.cash.bank === null && !r.receipts.bank && !r.spend_total.bank)).reverse() }

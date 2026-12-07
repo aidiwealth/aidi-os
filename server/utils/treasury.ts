@@ -303,7 +303,8 @@ export async function treasuryView(sc: TScope) {
   const bySpender = [...spend3.entries()].map(([name, total]) => ({ name, total: Math.round(total), monthly: Math.round(total / 3) })).sort((a, b) => b.total - a.total).slice(0, 200)
   const budgets = new Map((await db().query<{ category: string; monthly: string }>('SELECT category, monthly FROM banking.budgets WHERE scope = $1', [sc.group ? 'group' : ent ?? 'group'])).rows.map((r) => [r.category, Number(r.monthly)]))
   const accts = (await listAccounts().catch(() => [])).map((a) => ({ key: 'cat:' + a.parent + ':' + a.name, label: a.name, parent: a.parent }))
-  const catLabel = (k: string) => STD_CATS.find((c) => c.key === k)?.label ?? accts.find((a) => a.key === k)?.label ?? k
+  // A category whose chart-of-accounts entry was removed (e.g. Financials cleared) still shows its own name, never the key.
+  const catLabel = (k: string) => STD_CATS.find((c) => c.key === k)?.label ?? accts.find((a) => a.key === k)?.label ?? k.replace(/^cat:[a-z_]*:/, '')
   const byCat = Object.entries(cats).map(([k, ms]) => ({ key: k, label: catLabel(k), last: lastM ? ms[lastM] ?? 0 : 0, prev: prevM ? ms[prevM] ?? 0 : 0, avg3: last3.reduce((s, m) => s + (ms[m] ?? 0), 0) / Math.max(1, last3.length), budget: budgets.get(k) ?? null })).sort((a, b) => b.avg3 - a.avg3)
   const topVendors = [...vend.values()].map((v) => ({ key: v.key, name: v.name, category: catLabel(v.category ?? 'opex_other'), last: lastM ? v.months[lastM] ?? 0 : 0, prev: prevM ? v.months[prevM] ?? 0 : 0, total: v.total, recurring: v.recurring })).sort((a, b) => b.total - a.total).slice(0, 200)
   const movers = [...vend.values()].map((v) => ({ name: v.name, last: lastM ? v.months[lastM] ?? 0 : 0, prev: prevM ? v.months[prevM] ?? 0 : 0 })).map((x) => ({ ...x, change: x.last - x.prev })).filter((x) => Math.abs(x.change) > 0).sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 50)

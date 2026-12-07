@@ -95,7 +95,7 @@ async function loadTx() { tx.value = await sf('/api/treasury/transactions', { qu
 watch(() => [tab.value, f.month, f.dir, f.category, f.page], () => { if (tab.value === 'txns') void loadTx() }, { immediate: true })
 let qt: ReturnType<typeof setTimeout> | undefined
 watch(() => f.q, () => { clearTimeout(qt); qt = setTimeout(() => { f.page = 0; void loadTx() }, 300) })
-const catLabel = (k: string | null) => d.value?.categories.find((c) => c.key === k)?.label ?? k ?? '—'
+const catLabel = (k: string | null) => d.value?.categories.find((c) => c.key === k)?.label ?? k?.replace(/^cat:[a-z_]*:/, '') ?? '—'
 async function setCat(t: T, category: string, always: boolean) {
   try { const r = await sf<{ updated: number }>('/api/treasury/categorize', { method: 'POST', body: { id: t.id, category, always } }); ok.value = always ? 'Every payment to ' + t.vendor + ' now goes under ' + catLabel(category) + ' (' + r.updated + ' updated).' : 'Saved.'; await loadTx(); void refresh() }
   catch (e) { msg.value = err(e) }
