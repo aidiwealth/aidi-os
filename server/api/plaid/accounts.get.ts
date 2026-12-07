@@ -37,7 +37,10 @@ export default defineEventHandler(async (event): Promise<Record<string, unknown>
   const only = ent.success && inLimit(ent.data) ? ent.data : null
   const visible = all0.filter((a) => inLimit(a.entity_id))
   const accts0 = only ? visible.filter((a) => a.entity_id === only) : visible
-  const ents = org.kind === 'company' ? await custEntities() : []
+  // The companies an account can belong to: a Finvry company's own companies, or (Aidi OS) every company in the
+  // workspace the person can see, so one bank login shared by several companies is split account by account.
+  const lim = String(event.context.entityScope ?? '').split(',').filter(Boolean)
+  const ents = org.kind === 'company' ? await custEntities() : (await db().query<{ id: string; name: string; hidden: boolean }>("SELECT id, name, hidden FROM core.entities WHERE status <> 'closed' ORDER BY name")).rows.filter((e) => (!e.hidden || seesHidden()) && (!lim.length || lim.includes(e.id)))
   const entName = new Map(ents.map((e) => [e.id, e.name]))
   // Accounts a connection returned that are not used: duplicates of ones already connected, or taken out by hand.
   const skipped = manage ? (await db().query<{ id: string; item_id: string; name: string; mask: string | null; reason: string; dup_entity: string | null; dup_item: string | null; institution: string | null; item_entity: string | null }>(

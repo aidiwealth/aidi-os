@@ -3,15 +3,25 @@
 // outside the US (or a group), it says these are part of the cash, not all of it.
 // With `link` (Financials, the dashboard, when Banking is on the plan) it is one line pointing to Banking, where the
 // accounts are shown and managed, so they are not managed in two places.
-const props = withDefaults(defineProps<{ compact?: boolean; entity?: string | null; link?: string | null }>(), { compact: false, entity: null, link: null })
+// assign (Aidi OS Banking): Manage also lists every account with the company it belongs to, so one bank login shared
+// by several companies (one Chase login for Aidi Ventures, Telroi…) is split account by account.
+const props = withDefaults(defineProps<{ compact?: boolean; entity?: string | null; link?: string | null; assign?: boolean }>(), { compact: false, entity: null, link: null, assign: false })
 const emit = defineEmits<{ changed: [] }>()
-interface A { id: string; item_id: string; name: string; mask: string | null; type?: string | null; subtype: string | null; debt?: boolean; currency: string; current: string | null; available: string | null; updated_at: string; institution: string | null; error: string | null }
+interface A { id: string; item_id: string; name: string; mask: string | null; type?: string | null; subtype: string | null; debt?: boolean; currency: string; current: string | null; available: string | null; updated_at: string; institution: string | null; error: string | null; entity_id?: string | null }
 const { data, refresh } = await useFetch<{ ng?: boolean; available?: boolean; manage?: boolean; enabled: boolean; env: string; items: { id: string; institution: string | null; error: string | null }[]; accounts: A[]; total: number; owed?: number; currency: string; coverage?: { reported: number | null; as_of: string | null; share: number | null; partial: boolean; group: boolean } | null }>('/api/plaid/accounts', { query: computed(() => (props.entity ? { entity: props.entity } : {})), key: 'plaid-accounts' + (props.entity ? ':' + props.entity : '') })
 
 const SYM: Record<string, string> = { USD: '$', NGN: '₦', GBP: '£', EUR: '€' }
 const fmt = (v: string | number | null, c: string) => (v === null ? '—' : (SYM[c] ?? c + ' ') + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const pl = usePlaidLink(async () => { emit('changed'); await refresh() }, () => props.entity), { busy, msg, connect, reconnect, resync, disconnect } = pl
 const manage = ref(false)
+type Co = { id: string; name: string }
+const cos = computed(() => ((data.value as { companies?: Co[] } | null)?.companies ?? []))
+const skipped = computed(() => ((data.value as { skipped?: { id: string; item_id: string; name: string; mask: string | null; reason: string; institution: string | null }[] } | null)?.skipped ?? []))
+const mv = ref(''), mvMsg = ref('')
+const errOf = (e: unknown) => (e as { data?: { error?: { message?: string } } }).data?.error?.message ?? 'That did not work.'
+async function moveTo(a: A, entityId: string) { if (!entityId) return; mv.value = a.id; mvMsg.value = ''; try { await $fetch('/api/plaid/accounts/' + a.id, { method: 'POST', body: { entity_id: entityId } }); await refresh(); emit('changed') } catch (e) { mvMsg.value = errOf(e) } finally { mv.value = '' } }
+async function takeOut(a: A) { if (!await askConfirm('Leave out ' + a.name + (a.mask ? ' ··' + a.mask : '') + '? It stays connected at the bank, but its balance and payments are not counted. You can use it again here.')) return; mv.value = a.id; mvMsg.value = ''; try { await $fetch('/api/plaid/accounts/' + a.id, { method: 'POST', body: { remove: true } }); await refresh(); emit('changed') } catch (e) { mvMsg.value = errOf(e) } finally { mv.value = '' } }
+async function useAgain(s: { id: string }, entityId: string) { mv.value = s.id; mvMsg.value = ''; try { await $fetch('/api/plaid/skipped/' + s.id, { method: 'POST', body: entityId ? { entity_id: entityId } : {} }); await refresh(); emit('changed') } catch (e) { mvMsg.value = errOf(e) } finally { mv.value = '' } }
 // Cards and loans are money owed: shown after the bank accounts, marked as owed, and not in the balance.
 const cash = computed(() => (data.value?.accounts ?? []).filter((a) => !a.debt))
 const sorted = computed(() => [...(data.value?.accounts ?? [])].sort((a, b) => Number(!!a.debt) - Number(!!b.debt)))
@@ -43,6 +53,16 @@ const ago = (d: string) => { const m = Math.round((Date.now() - new Date(d).getT
       </div>
     </div>
     <div v-if="manage" class="mg"><div v-for="it in data.items" :key="it.id" class="mi"><b>{{ it.institution ?? 'Bank' }}</b><span v-if="it.error" class="err">Needs attention: {{ it.error }}</span><button v-if="it.error" class="lk" type="button" :disabled="busy" @click="reconnect(it.id)">Reconnect</button><button v-if="!it.error" class="lk rs" type="button" @click="resync(it.id, it.institution)">Resync</button><button class="lk red" type="button" @click="disconnect(it.id, it.institution)">Disconnect</button></div></div>
+    <div v-if="manage && assign && cos.length" class="asg">
+      <p class="ah"><b>Which company each account belongs to</b><span>One bank login can hold accounts for several companies. Choose each account's company; its balance and payments move with it.</span></p>
+      <div v-for="a in sorted" :key="a.id" class="ar"><span class="an">{{ a.institution ?? 'Bank' }} · {{ a.name }}<em v-if="a.mask"> ··{{ a.mask }}</em><em v-if="a.debt"> · card or loan</em></span>
+        <select :value="a.entity_id ?? ''" :disabled="mv === a.id" :aria-label="'Company for ' + a.name" @change="moveTo(a, ($event.target as HTMLSelectElement).value)"><option value="" disabled>Choose…</option><option v-for="c in cos" :key="c.id" :value="c.id">{{ c.name }}</option></select>
+        <button class="lk red" type="button" :disabled="mv === a.id" @click="takeOut(a)">Not ours</button></div>
+      <template v-if="skipped.length"><p class="ah sm"><b>Left out</b><span>Duplicates of accounts already connected, or taken out by hand.</span></p>
+        <div v-for="x in skipped" :key="x.id" class="ar"><span class="an">{{ x.institution ?? 'Bank' }} · {{ x.name }}<em v-if="x.mask"> ··{{ x.mask }}</em><em> · {{ x.reason === 'duplicate' ? 'already connected' : 'left out' }}</em></span>
+          <select :disabled="mv === x.id" :aria-label="'Use ' + x.name + ' for'" @change="useAgain(x, ($event.target as HTMLSelectElement).value)"><option value="">Use it for…</option><option v-for="c in cos" :key="c.id" :value="c.id">{{ c.name }}</option></select><span /></div></template>
+      <p v-if="mvMsg" class="error">{{ mvMsg }}</p>
+    </div>
     <p v-else-if="data.items.some((i) => i.error)" class="err">{{ data.items.filter((i) => i.error).map((i) => (i.institution ?? 'A bank') + ' needs attention').join(' · ') }}. <button v-if="data.manage" class="lk" type="button" :disabled="busy" @click="reconnect(data.items.find((i) => i.error)!.id)">Reconnect</button> <button class="lk" type="button" @click="manage = true">Manage</button></p>
     <p v-if="data.coverage?.partial" class="cov"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg><span>US accounts only{{ data.coverage.reported ? ': ' + short(data.total, data.currency) + ' of the ' + short(data.coverage.reported, data.currency) + ' cash in Financials' + (data.coverage.as_of ? ' (' + new Date(data.coverage.as_of + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }) + ')' : '') : '' }}. Cash, runway and forecasts use Financials.</span></p>
     <p v-if="msg" class="error">{{ msg }}</p>
@@ -51,6 +71,10 @@ const ago = (d: string) => { const m = Math.round((Date.now() - new Date(d).getT
 <style scoped>
 .bf.ln { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 16px; text-decoration: none; color: inherit; } .bf.ln:hover { border-color: var(--c-rule-strong); }
 .go { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--c-blue-deep); white-space: nowrap; } .go svg { width: 14px; height: 14px; }
+.asg { display: flex; flex-direction: column; border-top: 1px solid var(--c-line-soft); padding-top: 10px; } .ah { margin: 0 0 6px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; } .ah span { color: var(--c-muted); font-size: 12.5px; } .ah.sm { margin-top: 12px; }
+.ar { display: grid; grid-template-columns: minmax(0, 1fr) 220px 64px; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--c-line-soft); font-size: 13.5px; } .an { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .an em { font-style: normal; color: var(--c-muted); }
+.ar .lk.red { margin-left: 0; justify-self: end; } .ar select { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--c-rule-strong); background: #fff; border-radius: 0; width: 100%; }
+@media (max-width: 640px) { .ar { grid-template-columns: 1fr; gap: 6px; } }
 .bf { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: #fff; border: 1px solid var(--c-line-soft, var(--c-rule)); }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tt { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; } .tt b { font-size: 14px; font-weight: 600; color: var(--c-ink); }

@@ -82,7 +82,7 @@ const big = (v: number, c: string) => new Intl.NumberFormat('en-US', { style: 'c
             <td class="r mut nw">{{ a.statements }}<span v-if="a.continuous === false" class="gap">gap</span></td></tr></tbody></table>
       </div>
     </template>
-    <ClientOnly><BankFeeds class="feeds" :entity="entity || null" /></ClientOnly>
+    <ClientOnly><BankFeeds class="feeds" :entity="entity || null" :assign="canManage" /></ClientOnly>
   </div>
 </template>
 
