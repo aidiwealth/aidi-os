@@ -8,7 +8,10 @@ export default defineEventHandler(async (event) => {
   await requireModule(event, 'financials')
   const org = (await currentOrg())!
   const to = (org.settings.reporting_currency as string) || 'USD'
-  const ents = (await db().query<{ id: string; name: string; currency: string | null; main: boolean }>("SELECT id, name, currency, parent_id IS NULL AS main FROM core.entities WHERE kind = 'operating' AND status <> 'closed' ORDER BY (parent_id IS NOT NULL), created_at")).rows
+  // Every company the group adds up: operating companies and the holding, management or GP company at the top (a family
+  // office's Aidi Ventures LLC is a holding company), never funds, SPVs, trusts or households, and never a hidden one
+  // (the group figures leave hidden companies out too).
+  const ents = (await db().query<{ id: string; name: string; currency: string | null; main: boolean }>("SELECT id, name, currency, parent_id IS NULL AS main FROM core.entities WHERE kind NOT IN ('fund', 'spv', 'trust', 'household') AND status <> 'closed' AND NOT coalesce(hidden, false) ORDER BY (parent_id IS NOT NULL), (kind <> 'holding'), created_at")).rows
   if (ents.length < 2) return null
   const today = new Date().toISOString().slice(0, 10), base = (org.settings.currency as string) || 'USD'
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
