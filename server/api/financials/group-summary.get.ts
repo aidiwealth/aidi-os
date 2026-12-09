@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   const today = new Date().toISOString().slice(0, 10), base = (org.settings.currency as string) || 'USD'
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
   type Row = Record<string, number | null> & { m: string }
-  interface Item { rateAt: (m: string) => number | null; id: string; name: string; main: boolean; currency: string; rate: number | null; latest: string | null; months: Row[]; revenue: number | null; net_income: number | null; cash: number | null; cash_at: string | null; ttm_revenue: number | null }
+  interface Item { rateAt: (m: string) => number | null; source: string | null; id: string; name: string; main: boolean; currency: string; rate: number | null; latest: string | null; months: Row[]; revenue: number | null; net_income: number | null; cash: number | null; cash_at: string | null; ttm_revenue: number | null }
   const list: Item[] = []
   const book = await rateBook()
   const tagged = new Set((await db().query<{ name: string }>('SELECT lower(name) AS name FROM financials.accounts WHERE intercompany').catch(() => ({ rows: [] as { name: string }[] }))).rows.map((x) => x.name))
@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
     const d: Row[] = rows.map((r) => ({ ...deriveLines(r.lines, 1), m: r.period_end.slice(0, 7), ic_rev: icRev(r.detail) }) as unknown as Row)
     const last = d[d.length - 1]
     const cashRow = [...d].reverse().find((x) => num(x.cash) !== null)
-    list.push({ rateAt: (m: string) => book.convert(cur, to, m)?.rate ?? null, id: e.id, name: e.name, main: e.main, currency: cur, rate, latest: last?.m ?? null, months: d,
+    list.push({ rateAt: (m: string) => book.convert(cur, to, m)?.rate ?? null, source: rows[rows.length - 1]?.source ?? null, id: e.id, name: e.name, main: e.main, currency: cur, rate, latest: last?.m ?? null, months: d,
       revenue: num(last?.revenue), net_income: num(last?.net_income), cash: num(cashRow?.cash), cash_at: cashRow?.m ?? null,
       ttm_revenue: d.length ? d.slice(-12).reduce((s, x) => s + (num(x.revenue) ?? 0), 0) : null })
   }

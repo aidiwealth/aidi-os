@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Group overview for a company with subsidiaries: the group's revenue, profit and cash converted to one currency, for
 // the latest month every entity has reported, and each entity in its own currency beside the converted figure.
-interface Ent { id: string; name: string; main: boolean; currency: string; rate: number | null; latest: string | null; revenue: number | null; net_income: number | null; cash: number | null; cash_at: string | null; ttm_revenue: number | null; revenue_conv: number | null; net_income_conv: number | null; cash_conv: number | null; ttm_conv: number | null; at_common: { revenue_local?: number | null; revenue: number | null; net_income: number | null; cash: number | null } | null; behind: boolean }
+interface Ent { id: string; name: string; main: boolean; source?: string | null; currency: string; rate: number | null; latest: string | null; revenue: number | null; net_income: number | null; cash: number | null; cash_at: string | null; ttm_revenue: number | null; revenue_conv: number | null; net_income_conv: number | null; cash_conv: number | null; ttm_conv: number | null; at_common: { revenue_local?: number | null; revenue: number | null; net_income: number | null; cash: number | null } | null; behind: boolean }
 interface G { currency: string; rate_as_of: string | null; common: string | null; entities: Ent[]; total: { month: string; revenue: number; net_income: number; cash: number; entities: number; ic_revenue?: number } | null; ttm: number; series: { month: string; revenue: number; net_income: number; cash: number; entities: number }[]; missing_rate: string[]; without_figures: string[] }
 // On the group's Overview: only the companies, side by side (the group's own figures are the page's tiles and charts).
 const props = defineProps<{ companies?: boolean }>()
+// Where a company's latest month came from, so the group says what it is adding up.
+const srcOf = (v?: string | null) => (v === 'bank' ? ' · from your bank' : v === 'quickbooks' ? ' · from QuickBooks' : v === 'upload' ? ' · from a spreadsheet' : v === 'sheet' ? ' · linked sheet' : v === 'manual' ? ' · typed in' : '')
 const emit = defineEmits<{ open: [subject: string] }>()
 const { data: g } = await useFetch<G | null>('/api/financials/group-summary', { server: false })
 const mon = (m: string | null, long = false) => (m ? new Date(m + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: long ? 'long' : 'short', year: 'numeric', timeZone: 'UTC' }) : '—')
@@ -32,7 +34,7 @@ const sym = computed(() => ({ USD: '$', NGN: '₦', GBP: '£', EUR: '€' } as R
     <div class="gw" :class="{ one: props.companies }">
       <table class="t" data-nosearch><thead><tr><th>Company</th><th class="r">Revenue ({{ mon(g.common) }})</th><th class="r">In {{ g.currency }}</th><th class="r">Net income</th><th class="r">Cash</th><th>Share of revenue</th></tr></thead>
         <tbody><tr v-for="e in g.entities" :key="e.id">
-          <td><button type="button" class="lk" @click="emit('open', 'entity:' + e.id)">{{ e.name }}</button><span class="sub">{{ e.main ? 'Company' : 'Subsidiary' }} · {{ e.currency }}{{ e.latest ? ' · figures to ' + mon(e.latest) : ' · no figures yet' }}</span></td>
+          <td><button type="button" class="lk" @click="emit('open', 'entity:' + e.id)">{{ e.name }}</button><span class="sub">{{ e.main ? 'Company' : 'Subsidiary' }} · {{ e.currency }}{{ e.latest ? ' · figures to ' + mon(e.latest) + srcOf(e.source) : ' · no figures yet' }}</span><button v-if="!e.latest" type="button" class="lk add" @click="emit('open', 'entity:' + e.id)">Add its figures →</button></td>
           <td class="r">{{ e.currency === g.currency ? '' : money(e.at_common?.revenue_local ?? null, e.currency) }}</td>
           <td class="r"><b>{{ money(e.at_common?.revenue, g.currency) }}</b></td>
           <td class="r" :class="{ neg: (e.at_common?.net_income ?? 0) < 0 }">{{ money(e.at_common?.net_income, g.currency) }}</td>
@@ -57,4 +59,5 @@ const sym = computed(() => ({ USD: '$', NGN: '₦', GBP: '£', EUR: '€' } as R
 .lk { background: none; border: 0; padding: 0; font: inherit; color: var(--c-blue-deep); cursor: pointer; text-align: left; } .btn.sm { padding: 5px 10px; font-size: 12.5px; }
 .note { margin: 0; font-size: 12.5px; color: var(--c-warn); }
 @media (max-width: 1000px) { .gw { grid-template-columns: 1fr; } .gt { grid-template-columns: 1fr 1fr; } }
+.lk.add { display: block; margin-top: 2px; font-size: 12.5px; }
 </style>

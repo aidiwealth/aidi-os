@@ -85,11 +85,12 @@ async function loadStatementsBase(subject: string, periodType: string, currency:
   // Other currencies convert at the company's book rate for that month (fx-book.ts: its own rate, else its nearest own
   // rate, else that month's recorded daily rate, else today's), and each row says which rate each company used.
   // A hidden subsidiary is never added in, for anyone (197_entity_hidden_cost_centre.sql).
-  const company = (await currentOrg())?.kind === 'company'
+  // The same rule on Finvry and Aidi OS: every company in any currency (converted below; Aidi OS used to leave out
+  // companies reporting in another currency), never funds, SPVs, trusts or households (as the companies table).
   const r0 = await db().query<{ period_end: string; lines: L; detail: Record<string, number> | null; currency: string; who: string | null; kpis: Record<string, number> | null; entity_id: string | null; mkey: string; cost_centre: boolean }>(`SELECT to_char(s.period_end, 'YYYY-MM-DD') AS period_end, s.lines, s.detail, s.kpis, s.currency, coalesce(e.name, c.name) AS who, s.entity_id,
       coalesce(s.entity_id::text, 'c:' || s.company_id::text) AS mkey, coalesce(e.group_role = 'cost_centre', false) AS cost_centre FROM financials.statements s
-      LEFT JOIN portfolio.companies c ON c.id = s.company_id LEFT JOIN core.entities e ON e.id = s.entity_id WHERE s.period_type = $1 AND ($3 OR s.currency = $2) AND (s.entity_id IS NOT NULL OR c.relationship = 'subsidiary')
-        AND NOT coalesce(e.hidden, false) ORDER BY s.period_end`, [periodType, currency, company])
+      LEFT JOIN portfolio.companies c ON c.id = s.company_id LEFT JOIN core.entities e ON e.id = s.entity_id WHERE s.period_type = $1 AND (s.entity_id IS NOT NULL OR c.relationship = 'subsidiary')
+        AND NOT coalesce(e.hidden, false) AND coalesce(e.kind, '') NOT IN ('fund', 'spv', 'trust', 'household') ORDER BY s.period_end`, [periodType])
   const r = { rows: completePeriods(r0.rows, periodType) }
   const tagged = new Set((await db().query<{ name: string }>('SELECT lower(name) AS name FROM financials.accounts WHERE intercompany').catch(() => ({ rows: [] as { name: string }[] }))).rows.map((x) => x.name))
   const kpiRules = ((await currentOrg())?.settings.kpi_rules ?? {}) as Record<string, KpiRule>

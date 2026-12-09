@@ -233,7 +233,7 @@ const today = new Date().toISOString().slice(0, 10)
           </div>
           <p v-else class="mut">No full months yet.</p>
         </div>
-        <p v-if="d.ledger.count" class="src">{{ d.ledger.count.toLocaleString('en-US') }} payments{{ d.ledger.since ? ' since ' + day(d.ledger.since) : '' }} · from {{ d.rails.filter((r) => r.on).map((r) => r.label.toLowerCase()).join(', ') || 'no source yet' }} · <NuxtLink to="/data-sources" class="lk">Data sources</NuxtLink></p>
+        <p v-if="d.ledger.count" class="src">{{ d.ledger.count.toLocaleString('en-US') }} payments{{ d.ledger.since ? ' since ' + day(d.ledger.since) : '' }} · from {{ d.rails.filter((r) => r.on).map((r) => r.label.toLowerCase()).join(', ') || 'no source yet' }}<template v-if="!aidi"> · <NuxtLink to="/data-sources" class="lk">Data sources</NuxtLink></template></p>
       </template>
 
       <template v-if="tab === 'spend'">
