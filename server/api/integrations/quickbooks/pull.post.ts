@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
     await db().query('UPDATE financials.connections SET last_pulled_at = now() WHERE id = $1', [c.id])
     await set('mapping')
     const out = await extractStatement(text, b.data.period_type + ' ending ' + b.data.period_end, 'quickbooks:' + c.realm_id)
-    return { ...out, period_end: b.data.period_end, period_type: b.data.period_type, kpis: Object.fromEntries(out.kpis.map((k) => [k.name, k.value])), source: 'QuickBooks' + (c.company_name ? ' · ' + c.company_name : '') }
+    return { ...out, period_end: b.data.period_end, period_type: b.data.period_type, kpis: Object.fromEntries(out.kpis.map((k) => [k.name, k.value])), source: 'QuickBooks' + (c.company_name ? ' · ' + c.company_name : ''), subject: b.data.subject }
   }, (err) => {
     const e = err as { data?: { error?: { code?: string; message?: string } }; statusCode?: number }
     const code = e.data?.error?.code

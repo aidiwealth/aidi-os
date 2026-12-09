@@ -68,11 +68,35 @@ const monthly = computed(() => mdata.value?.statements ?? [])
 watch(data, () => { if (periodType.value !== 'month') void refreshM() })
 const range = reactive({ from: '', to: '' })
 watch(monthly, (m) => { if (m.length && !range.to) { range.to = m[m.length - 1]!.period_end.slice(0, 7); range.from = m[Math.max(0, m.length - 12)]!.period_end.slice(0, 7) } }, { immediate: true })
-const inRange = computed(() => monthly.value.filter((r) => r.period_end.slice(0, 7) >= range.from && r.period_end.slice(0, 7) <= range.to))
+// Saved years and quarters (e.g. pulled from QuickBooks), so a custom range before the monthly figures still shows them.
+const { data: ydata } = await useFetch<{ statements: St[] }>('/api/financials', { query: { subject, period_type: 'year', currency, raw: rawQ }, watch: [subject, currency, original], server: false, key: 'fin-y' })
+const { data: qdata } = await useFetch<{ statements: St[] }>('/api/financials', { query: { subject, period_type: 'quarter', currency, raw: rawQ }, watch: [subject, currency, original], server: false, key: 'fin-q' })
+const startOf = (end: string, months: number) => { const d = new Date(end.slice(0, 7) + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - months + 1); return d.toISOString().slice(0, 7) }
+const inRange = computed(() => {
+  const m = monthly.value.filter((r) => r.period_end.slice(0, 7) >= range.from && r.period_end.slice(0, 7) <= range.to)
+  // A saved year or quarter (QuickBooks, uploads) that sits wholly inside the range stands in for the months it covers:
+  // the accountant's figures win over months drafted from the bank, and nothing is counted twice.
+  let out: St[] = [...m]
+  const span = (r: St) => [startOf(r.period_end, r.period_type === 'year' ? 12 : r.period_type === 'quarter' ? 3 : 1), r.period_end.slice(0, 7)] as const
+  for (const list of [ydata.value?.statements ?? [], qdata.value?.statements ?? []]) {
+    for (const r of list) {
+      const [from, to] = span(r)
+      if (from < range.from || to > range.to || out.some((o) => o.period_type !== 'month' && span(o)[0] <= to && span(o)[1] >= from)) continue
+      out = out.filter((o) => o.period_type !== 'month' || o.period_end.slice(0, 7) < from || o.period_end.slice(0, 7) > to); out.push(r)
+    }
+  }
+  return out.sort((a, b) => a.period_end.localeCompare(b.period_end))
+})
+const rangeMonths = computed(() => inRange.value.reduce((t, r) => t + (r.period_type === 'year' ? 12 : r.period_type === 'quarter' ? 3 : 1), 0))
+// With no monthly figures, the custom range starts from the saved years or quarters.
+watch([ydata, qdata], () => { if (range.to || monthly.value.length) return; const all = [...(ydata.value?.statements ?? []), ...(qdata.value?.statements ?? [])].sort((a, b) => a.period_end.localeCompare(b.period_end)); if (!all.length) return; range.to = all[all.length - 1]!.period_end.slice(0, 7); range.from = startOf(all[0]!.period_end, all[0]!.period_type === 'year' ? 12 : 3) })
 const vrows = computed<St[]>(() => {
   if (view.value === 'custom') return inRange.value
-  if (view.value === 'month' || rows.value.length) return rows.value
-  return rollUp(monthly.value as unknown as FinRow[], view.value).map((r) => ({ ...r, id: null, notes: null, show_to_lps: false, source: 'rolled' })) as unknown as St[]
+  if (view.value === 'month') return rows.value
+  // Saved quarters or years (QuickBooks, uploads) and, for every other one, the sum of its months, together.
+  const saved = new Set(rows.value.map((r) => r.period_end.slice(0, 7)))
+  const fromMonths = rollUp(monthly.value as unknown as FinRow[], view.value).filter((r) => !saved.has(r.period_end.slice(0, 7))).map((r) => ({ ...r, id: null, notes: null, show_to_lps: false, source: 'rolled' })) as unknown as St[]
+  return [...rows.value, ...fromMonths].sort((a, b) => a.period_end.localeCompare(b.period_end))
 })
 // Group figures: the latest month's intercompany eliminations (balances are at a date, so the latest month is the one to check).
 const elim = computed(() => (subject.value === 'group' ? [...monthly.value].reverse().find((r) => r.eliminated) ?? null : null))
@@ -82,7 +106,7 @@ const elimMonth = computed(() => (elim.value ? new Date(elim.value.period_end.sl
 // Quarters and years added up from monthly figures (the Statements table showed only ones saved as quarters or years,
 // so it was empty for the group and anyone who reports monthly). A period not yet complete says so.
 const partLabel = (r: St) => { const m = (r as St & { months?: number }).months ?? 0, full = view.value === 'year' ? 12 : 3; return (subject.value === 'group' ? 'Consolidated, a' : 'A') + 'dded up from ' + (m && m < full ? m + ' of ' + full + ' months so far' : 'months') }
-const rolled = computed(() => view.value !== 'month' && view.value !== 'custom' && !rows.value.length && vrows.value.length > 0)
+const rolled = computed(() => view.value !== 'month' && view.value !== 'custom' && vrows.value.some((r) => r.source === 'rolled'))
 const rangeTotal = computed(() => (view.value === 'custom' && inRange.value.length ? combine(inRange.value as unknown as FinRow[], inRange.value[inRange.value.length - 1]!.period_end, 'custom') : null))
 const latest = computed(() => (rangeTotal.value as unknown as St | null) ?? vrows.value[vrows.value.length - 1]); const prev = computed(() => (view.value === 'custom' ? undefined : vrows.value[vrows.value.length - 2]))
 // Cash: the latest period that has it (a P&L-only month should not blank the balance).
@@ -218,6 +242,9 @@ async function fromGoogle() { src.busy = 'gs'; msg.value = ''; try { const gr = 
 const qbWall = ref(false)
 // QuickBooks pulls run in the background (they can take over a minute); the page follows the job.
 const qbJob = useAiJob<Record<string, unknown>>()
+// A QuickBooks pull that was never saved (page closed or refreshed first) is offered again instead of being lost.
+const { data: qbPend, refresh: rQbPend } = await useFetch<{ pending: (Parameters<typeof applyProposal>[0] & { period_end: string; period_type: string }) | null }>('/api/financials/qb-pending', { query: computed(() => ({ subject: co.value?.subject ?? subject.value })), server: false, default: () => ({ pending: null }) })
+function openQbPending() { const p = qbPend.value?.pending; if (!p) return; openForm(); applyProposal(p); qbPend.value = { pending: null } }
 const qbStage = computed(() => (qbJob.stage.value === 'mapping' ? 'Mapping the figures…' : 'Reading QuickBooks…'))
 async function fromQuickBooks() { if (!periodEnd.value) { msg.value = 'Choose the period first.'; return } src.busy = 'qb'; msg.value = ''; try { const r = await $fetch<{ job?: string } & Record<string, unknown>>('/api/integrations/quickbooks/pull', { method: 'POST', body: { subject: form.subject, period_type: form.period_type, period_end: periodEnd.value } }); if (!r.job) { applyProposal(r as never); return } const out = await qbJob.follow(r.job); if (out) applyProposal(out as never); else { const f = qbJob.fail.value as { message: string; code?: string } | null; msg.value = f?.message ?? 'Could not pull from QuickBooks.'; if (f?.code === 'quickbooks_reconnect') await loadSources() } } catch (e) { msg.value = errOf(e, 'Could not pull from QuickBooks.'); if ((e as { data?: { data?: { error?: { code?: string } } } }).data?.data?.error?.code === 'quickbooks_reconnect') await loadSources() } finally { src.busy = '' } }
 async function qbDisconnect() { if (!await askConfirm('Disconnect QuickBooks for this entity or company?')) return; await $fetch('/api/integrations/quickbooks/disconnect', { method: 'POST', body: { subject: form.subject } }); await loadSources() }
@@ -255,7 +282,7 @@ async function save() {
       lines: Object.fromEntries(Object.entries(form.lines).map(([k, v]) => [k, num(v)]).filter(([, v]) => v !== null)), kpis: Object.fromEntries(form.kpis.filter((k) => k.name.trim() && num(k.value) !== null).map((k) => [k.name.trim(), num(k.value)])),
       detail: Object.fromEntries(form.cats.filter((c) => c.name.trim() && num(c.value) !== null).map((c) => [c.line + '|' + c.name.trim(), num(c.value)])),
       notes: form.notes || undefined, show_to_lps: isFund.value && form.show_to_lps, document_id: form.document_id || undefined } })
-    ok.value = r.replaced ? 'Statement updated.' : 'Statement saved.'; showForm.value = false; subject.value = form.subject; periodType.value = form.period_type; currency.value = form.currency; await refresh()
+    ok.value = r.replaced ? 'Statement updated.' : 'Statement saved.'; showForm.value = false; subject.value = form.subject; view.value = form.period_type as 'month' | 'quarter' | 'year'; periodType.value = form.period_type; void rQbPend(); currency.value = form.currency; await refresh()
   } catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.' } finally { busy.value = false }
 }
 
@@ -306,6 +333,7 @@ const SECS = [['pl', 'Profit and loss', 'Revenue, costs and profit for the perio
       </div>
     </template>
     <template v-else>
+    <div v-if="qbPend?.pending" class="bnk"><span><b>Your QuickBooks figures for {{ lbl(qbPend.pending.period_end, qbPend.pending.period_type) }} were not saved.</b> Open them, check them and click Save figures.</span><button class="btn sm" type="button" @click="openQbPending">Open</button></div>
     <div v-if="tab === 'overview' && bdOffer.length" class="bnk"><span><b>{{ bdNew ? (rows.length ? bdNew + ' month' + (bdNew === 1 ? '' : 's') + ' missing from Financials can be drafted from your bank.' : 'Start your Financials from your bank.') : bdOffer.length + ' month' + (bdOffer.length === 1 ? '' : 's') + ' drafted from your bank can be updated.' }}</b> Drafted from Banking on a cash basis, for you to review.</span><button class="btn sm" type="button" @click="openBd">Review</button></div>
     <p v-if="tab === 'overview' && fromBank" class="hint">{{ fromBank }} month{{ fromBank === 1 ? ' is' : 's are' }} drafted from your bank (cash basis).</p>
     <AppModal :open="bdOpen" title="Financials from your bank" wide @close="bdOpen = false">
@@ -318,8 +346,8 @@ const SECS = [['pl', 'Profit and loss', 'Revenue, costs and profit for the perio
     <ClientOnly><StructureAsk v-if="canEdit && baseCo && !baseCo.structure && !structDone && pages.length <= 1" :name="baseCo.name" @answered="structAnswered" /></ClientOnly>
     <ClientOnly><BankFeeds v-if="canEdit && tab === 'overview' && subject !== 'group' && !bankLocked" compact class="feeds" :link="canPath('/treasury') ? '/treasury' + (subject.startsWith('entity:') ? '?s=' + subject : '') : null" :entity="subject.startsWith('entity:') ? subject.slice(7) : null" :assign="canEdit" /></ClientOnly>
     <ClientOnly v-if="subject !== 'group' && tab !== 'shares'"><SheetLinks target="financials" :subject="co?.subject ?? subject" :subject-label="co?.name ?? subjLabel" :currency="co?.currency ?? currency" :can-edit="canEdit" @synced="refresh()" /></ClientOnly>
-    <div v-if="view === 'custom' && monthly.length" class="rng"><label>From<input v-model="range.from" type="month" :max="range.to"></label><label>To<input v-model="range.to" type="month" :min="range.from"></label><span>{{ inRange.length }} month{{ inRange.length === 1 ? '' : 's' }}: totals for the range, balances at its end</span></div>
-    <p v-if="rolled" class="hint">Added up from your monthly figures.</p>
+    <div v-if="view === 'custom' && (monthly.length || ydata?.statements?.length || qdata?.statements?.length)" class="rng"><label>From<input v-model="range.from" type="month" :max="range.to"></label><label>To<input v-model="range.to" type="month" :min="range.from"></label><span>{{ rangeMonths }} month{{ rangeMonths === 1 ? '' : 's' }}: totals for the range, balances at its end</span></div>
+    <p v-if="rolled" class="hint">{{ rows.length ? 'Periods marked “Added up from months” are worked out from your monthly figures; the others are saved as ' + (view === 'year' ? 'years' : 'quarters') + ' (QuickBooks, uploads or typed in).' : 'Added up from your monthly figures.' }}</p>
     <ClientOnly><CashFlowAsk v-if="canEdit && !isGroup && monthly.length >= 2 && !monthly.some((r) => ['operating_cf', 'investing_cf', 'financing_cf'].some((k) => typeof r.lines[k] === 'number'))" :subject="co?.subject ?? subject" @answered="cfAnswered" /></ClientOnly>
     <div v-if="co && canEdit && hasSec && data?.cash_policy == null" class="secq"><span><b>Your figures include treasury bills or other securities.</b> Show them to investors as "Cash &amp; marketable securities"?</span><span class="sb"><button class="btn sm" type="button" @click="setSec(true)">Yes, with cash for investors</button><button class="btn secondary sm" type="button" @click="setSec(false)">No, bank balance only</button></span></div>
     <template v-if="vrows.length && latest">
@@ -349,7 +377,7 @@ const SECS = [['pl', 'Profit and loss', 'Revenue, costs and profit for the perio
         <FinBalanceSheet :rows="view === 'custom' ? inRange : vrows" :months="monthly" :safe="data?.safe_treatment ?? null" :label="(d: string) => lbl(d)" />
       </template>
       <div v-else-if="tab === 'statements'" class="card flat"><ClientOnly><CashFlowAsk v-if="rows.some((r) => r.cf_generated)" :subject="co?.subject ?? subject" show-on @answered="cfAnswered" /></ClientOnly><div v-if="canEdit && !converting && subject !== 'group'" class="bulk"><span>{{ picked.length ? picked.length + ' selected' : 'Select periods to delete them, or clear some figures' }}</span><button type="button" class="link" @click="coaOpen = true">Your categories</button><button v-if="picked.length" class="link" type="button" @click="picked = []">Unselect</button><button class="btn secondary sm" type="button" @click="clearOpen = true">{{ picked.length ? 'Delete or clear selected' : 'Delete or clear figures' }}</button></div><div class="scroll"><table class="table"><thead><tr><th v-if="canEdit && !converting && subject !== 'group'" class="cb"><input type="checkbox" :checked="allPicked" aria-label="Select all" @change="pickAll(($event.target as HTMLInputElement).checked)"></th><th>Period</th><th class="n">Revenue</th><th class="n">Gross margin</th><th class="n">EBITDA</th><th class="n">Net income</th><th class="n">Cash</th><th /></tr></thead>
-        <tbody><tr v-for="r in [...vrows].reverse()" :key="r.period_end" :class="{ pk: r.id && picked.includes(r.id) }"><td v-if="canEdit && !converting && subject !== 'group'" class="cb"><input v-if="r.id" v-model="picked" type="checkbox" :value="r.id" :aria-label="'Select ' + lbl(r.period_end)"></td><td><b>{{ lbl(r.period_end) }}</b><span class="sub">{{ r.source === 'upload' ? 'From spreadsheet' : r.source === 'sheet' ? 'Linked sheet' : r.source === 'api' ? 'From the API' : r.source === 'group' ? 'Consolidated' : r.source === 'rolled' ? partLabel(r) : r.source === 'bank' ? 'From your bank' : 'Entered' }}{{ r.show_to_lps ? ' · shown to LPs' : '' }}</span></td>
+        <tbody><tr v-for="r in [...vrows].reverse()" :key="r.period_end" :class="{ pk: r.id && picked.includes(r.id) }"><td v-if="canEdit && !converting && subject !== 'group'" class="cb"><input v-if="r.id" v-model="picked" type="checkbox" :value="r.id" :aria-label="'Select ' + lbl(r.period_end, r.period_type || undefined)"></td><td><b>{{ lbl(r.period_end, r.period_type || undefined) }}{{ view === 'custom' && r.period_type === 'year' ? ' (full year)' : view === 'custom' && r.period_type === 'quarter' ? ' (quarter)' : '' }}</b><span class="sub">{{ r.source === 'upload' ? 'From spreadsheet' : r.source === 'sheet' ? 'Linked sheet' : r.source === 'api' ? 'From the API' : r.source === 'group' ? 'Consolidated' : r.source === 'rolled' ? partLabel(r) : r.source === 'bank' ? 'From your bank' : 'Entered' }}{{ r.show_to_lps ? ' · shown to LPs' : '' }}</span></td>
           <td class="n"><Money :value="r.derived.revenue" :currency="r.currency" /></td><td class="n">{{ pctFmt(r.derived.gross_margin) }}</td><td class="n"><Money :value="r.derived.ebitda" :currency="r.currency" /></td>
           <td class="n"><Money :value="r.derived.net_income" :currency="r.currency" /></td><td class="n"><Money :value="r.derived.cash" :currency="r.currency" /></td>
           <td class="n"><template v-if="r.id && canEdit && !converting"><button class="link" type="button" @click="openForm(r)">Edit</button> · <DeleteButton type="statement" :id="r.id" :name="lbl(r.period_end) + ' statement'" link @deleted="refresh()" /></template></td></tr></tbody></table></div></div>
