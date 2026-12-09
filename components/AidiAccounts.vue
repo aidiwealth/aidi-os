@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // Aidi OS Banking, Overview: each bank account (balances from tied-out statements), the largest as cards, every one in
 // a table, adding an account and live US bank connections. The company is chosen at the top of the page.
-const props = defineProps<{ entity: string }>()
+// `legacy`: Bank & cash now lists accounts as Finvry does (BankAccounts); this list only shows the earlier statement
+// accounts (tie-out by account) when there are any, without the empty state or live banks.
+const props = defineProps<{ entity: string; legacy?: boolean }>()
 interface Acct { id: string; entity_id: string; entity: string; bank_name: string; account_name: string; last4: string | null; currency: string; kind: string; active: boolean; balance: string | null; as_of: string | null; statements: number; continuous: boolean | null }
 // Fetched together, not one after another (each wait is a round trip to the server).
 const [__p546_0, __p546_1, __p546_2] = await Promise.all([
@@ -57,7 +59,7 @@ const big = (v: number, c: string) => new Intl.NumberFormat('en-US', { style: 'c
 </script>
 
 <template>
-  <div class="aa" :class="{ lf: !rows.length && hasLive }">
+  <div v-if="!legacy || rows.length" class="aa" :class="{ lf: !rows.length && hasLive }">
     <AppModal :open="adding" title="Add a bank account" @close="adding = false"><form class="mfrm" @submit.prevent="add">
       <label class="label">Entity<select v-model="form.entity_id" required><option value="" disabled>Choose</option><option v-for="e in entities ?? []" :key="e.id" :value="e.id">{{ e.name }}</option></select></label>
       <label class="label">Bank<input v-model="form.bank_name" required maxlength="120" placeholder="e.g. Chase, GTBank"></label>
@@ -87,7 +89,7 @@ const big = (v: number, c: string) => new Intl.NumberFormat('en-US', { style: 'c
             <td class="r mut nw">{{ a.statements }}<span v-if="a.continuous === false" class="gap">gap</span></td></tr></tbody></table>
       </div>
     </template>
-    <ClientOnly><BankFeeds class="feeds" :entity="entity || null" :assign="canManage" /></ClientOnly>
+    <ClientOnly v-if="!legacy"><BankFeeds class="feeds" :entity="entity || null" :assign="canManage" /></ClientOnly>
   </div>
 </template>
 

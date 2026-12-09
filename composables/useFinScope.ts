@@ -13,6 +13,8 @@ export async function useFinScope() {
   const route = useRoute(), router = useRouter()
   // Both started before any await: a composable loses the app's context after its first await.
   const pS = useFetch<FinSubjects>('/api/financials/subjects', { key: 'fin-subjects' })
+  // Before the first await (see above).
+  const remembered = useCookie<string | null>('fin_s', { maxAge: 60 * 60 * 24 * 180, sameSite: 'lax', default: () => null })
   const pM = useFetch<{ roles: string[]; entity_scoped?: boolean }>('/api/auth/me', { key: 'me' })
   const [{ data: subj, refresh: refreshSubjects }, { data: me }] = await Promise.all([pS, pM])
   const scoped = computed(() => !!me.value?.entity_scoped)
@@ -32,9 +34,11 @@ export async function useFinScope() {
       ...(s?.companies ?? []).filter((c) => c.relationship === 'subsidiary').map((c) => ({ value: 'company:' + c.id, label: c.name, sub: 'Subsidiary', group: false }))]
   })
   const fallback = computed(() => options.value[0]?.value ?? (co.value?.subject ?? 'group'))
+  // The last company chosen is remembered (a cookie), so Financials, Banking / Bank & cash and the reports open on it
+  // even when a menu link has no ?s=.
   const s = computed<string>({
-    get: () => { const q = String(route.query.s ?? ''); return options.value.some((o) => o.value === q) ? q : fallback.value },
-    set: (v) => { void router.replace({ query: { ...route.query, s: v } }) },
+    get: () => { const q = String(route.query.s ?? ''); if (options.value.some((o) => o.value === q)) return q; const r = remembered.value ?? ''; return options.value.some((o) => o.value === r) ? r : fallback.value },
+    set: (v) => { remembered.value = v; void router.replace({ query: { ...route.query, s: v } }) },
   })
   const isGroup = computed(() => s.value === 'group')
   const entityId = computed(() => (s.value.startsWith('entity:') ? s.value.slice(7) : null))

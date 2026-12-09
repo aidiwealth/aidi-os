@@ -19,7 +19,9 @@ const go = (t: string) => router.replace({ query: { ...route.query, t: t === 'ov
 const tabsShown = computed(() => ([['overview', 'Overview'], ['spend', 'Spend'], ['txns', 'Transactions'], ['cut', 'Cut list'], ['perks', 'Perks']] as const).filter(([k]) => k !== 'perks' || perksOn.value))
 const co = await useCoScope()
 const { data: ents } = await useFetch<{ id: string; name: string }[]>('/api/entities', { key: 'aidi-entities', immediate: !!props.aidi, default: () => [] })
-const aidiPick = computed({ get: () => (props.aidi ? String(route.query.c ?? 'group') : 'group'), set: (v: string) => { void router.replace({ query: { ...route.query, c: v === 'group' ? undefined : v } }) } })
+// Aidi OS: the same company choice as Financials (?s=group / ?s=entity:<id>, remembered between pages), so moving
+// between Financials and Bank & cash stays on one company. An old ?c= link still opens on its company.
+const aidiPick = computed({ get: () => { if (!props.aidi) return 'group'; const c = route.query.c ? String(route.query.c) : ''; if (c) return c; return co.s.value.startsWith('entity:') ? co.s.value.slice(7) : 'group' }, set: (v: string) => { co.s.value = v === 'group' ? 'group' : 'entity:' + v; if (route.query.c) void router.replace({ query: { ...route.query, c: undefined, s: co.s.value } }) } })
 const cust = computed(() => (props.aidi ? aidiPick.value : co.cust.value))
 const sf = props.aidi ? $fetch.create({ onRequest({ options }) { options.query = { ...(options.query ?? {}), cust: aidiPick.value } } }) : co.sf
 const isGroup = computed(() => (props.aidi ? aidiPick.value === 'group' : co.isGroup.value))
@@ -163,6 +165,9 @@ const vendorsOf = (label: string) => (d.value?.top_vendors ?? []).filter((v) => 
 // Perks: offers from partners the company already pays.
 interface PerkLite { id: string; partner: string }
 const { canPath } = useModuleAccess()
+// Uploading statements and linking sheets (admins and GPs), on Aidi OS as on Finvry.
+const { data: meUp } = useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me', server: false })
+const canUp = computed(() => (meUp.value?.roles ?? []).some((r) => r === 'admin' || r === 'gp'))
 const perksOn = computed(() => !props.aidi && canPath('/perks'))
 const { data: pk } = useFetch<{ perks: PerkLite[] }>('/api/perks', { server: false, key: 'treasury-perks', immediate: !props.aidi })
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -173,8 +178,8 @@ const today = new Date().toISOString().slice(0, 10)
 </script>
 <template>
   <section class="tr">
-    <div class="hd"><div><CompanyMenu v-if="aidi" v-model="aidiPick" :options="picks" meta="Bank & cash · tied-out statements and live banks" menu-label="Bank & cash for" /><ScopeSwitch v-else page="Banking" /><p class="lead">{{ aidi ? (isGroup ? 'Every account and payment across the group.' : 'Every account and payment for this company.') + ' Balances come from statements that tie out.' : 'Every account and payment in one place. Read-only: Finvry never holds or moves your money.' }}</p></div>
-      <div class="tb"><button v-if="!d?.ng" class="ic" type="button" :disabled="busy" title="Refresh bank feed" aria-label="Refresh bank feed" @click="sync"><svg :class="{ spin: busy }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg></button><template v-if="!aidi"><button class="btn secondary" :disabled="busy" @click="lk = true">Link a sheet</button><button class="btn" :disabled="busy" @click="openUpload(null)">Upload statement</button></template></div></div>
+    <div class="hd"><div><CompanyMenu v-if="aidi" v-model="aidiPick" :options="picks" meta="Bank & cash · live banks and uploaded statements" menu-label="Bank & cash for" /><ScopeSwitch v-else page="Banking" /><p class="lead">{{ aidi ? (isGroup ? 'Every account and payment across the group.' : 'Every account and payment for this company.') + ' Live banks update on their own; other accounts come from statements you upload.' : 'Every account and payment in one place. Read-only: Finvry never holds or moves your money.' }}</p></div>
+      <div class="tb"><button v-if="!d?.ng" class="ic" type="button" :disabled="busy" title="Refresh bank feed" aria-label="Refresh bank feed" @click="sync"><svg :class="{ spin: busy }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg></button><template v-if="!aidi || canUp"><button class="btn secondary" :disabled="busy" @click="lk = true">Link a sheet</button><button class="btn" :disabled="busy" @click="openUpload(null)">Upload statement</button></template></div></div>
     <nav class="tabs"><button v-for="[k, l] in tabsShown" :key="k" :class="{ on: tab === k }" @click="go(k)">{{ l }}<span v-if="k === 'cut' && d?.cut_list.length" class="n">{{ d.cut_list.length }}</span><span v-if="k === 'perks' && perkHits.length" class="n">{{ perkHits.length }}</span></button></nav>
     <transition name="toast"><p v-if="ok" class="toast" role="status">{{ ok }}<button type="button" aria-label="Close" @click="ok = ''">×</button></p></transition><p v-if="msg" class="error">{{ msg }}</p>
     <ClientOnly v-if="!aidi"><PendingUpdates kind="bank_txns" what="transactions" @done="refresh()" /></ClientOnly>
@@ -184,7 +189,13 @@ const today = new Date().toISOString().slice(0, 10)
         <div v-if="d.ledger.count && d.cash_from !== 'financials' && !isGroup" class="hb">No monthly figures in Financials yet. <NuxtLink :to="'/financials?bank=1' + (entityId ? '&s=entity:' + entityId : '')" class="lk">Start them from your bank →</NuxtLink></div>
         <div class="ov">
           <div class="hero">
-            <template v-if="d.cash !== null">
+            <template v-if="ua && (nLive || nUp)">
+              <span class="ht">{{ ua.holdings_total ? 'Cash and investments today' : 'Cash in the bank today' }}</span>
+              <b class="hv">{{ big(ua.all_total) }}</b>
+              <span class="hs">{{ (nLive + nUp) + ' account' + (nLive + nUp === 1 ? '' : 's') }}{{ ua.holdings_total ? ' · incl. ' + m(ua.holdings_total) + ' investments' : '' }}{{ ua.as_of ? ' · as of ' + day(ua.as_of) : '' }}</span>
+              <span v-if="d.cash !== null" class="hs">Month-end {{ d.cash_month ? mon(d.cash_month) + ' ' : '' }}in Financials {{ m(d.cash) }}{{ d.cash_investments ? ' (incl. ' + m(d.cash_investments) + ' treasury bills)' : '' }}<span v-if="d.cash_reconciled" class="rcok"><i />Reconciled</span></span>
+            </template>
+            <template v-else-if="d.cash !== null">
               <span class="ht">Cash{{ d.cash_month ? ' · ' + mon(d.cash_month) : '' }}<span v-if="d.cash_reconciled" class="rcok"><i />Reconciled</span></span>
               <b class="hv">{{ big(d.cash) }}</b>
               <span class="hs">{{ d.cash_investments ? 'Incl. ' + m(d.cash_investments) + ' treasury bills · ' : '' }}{{ ua && (nLive || nUp) ? 'In the bank today ' + m(ua.all_total) + ' · ' + (nLive + nUp) + ' account' + (nLive + nUp === 1 ? '' : 's') : '' }}{{ ua?.as_of ? ' · ' + day(ua.as_of) : '' }}</span>
@@ -206,8 +217,8 @@ const today = new Date().toISOString().slice(0, 10)
             <StatTile label="Recurring payments" :value="m(d.recurring_total)" note="A month · see the cut list" clickable @click="go('cut')" />
           </div>
         </div>
-        <AidiAccounts v-if="aidi" :entity="entityId ?? ''" />
-        <ClientOnly v-else><BankAccounts :live="data?.ng ? null : live ?? null" :uploaded="ua ?? null" :group="isGroup" :entity="isGroup ? null : entityId" :ng="!!data?.ng" @upload="openUpload" @valuation="(a: UpAcc | null) => openUpload(a, 'valuation')" @sheet="lk = true" @changed="changed" @refresh-live="refreshLive" /></ClientOnly>
+        <AidiAccounts v-if="aidi" legacy :entity="entityId ?? ''" />
+        <ClientOnly><BankAccounts :live="data?.ng ? null : live ?? null" :uploaded="ua ?? null" :group="isGroup" :entity="isGroup ? null : entityId" :ng="!!data?.ng" @upload="openUpload" @valuation="(a: UpAcc | null) => openUpload(a, 'valuation')" @sheet="lk = true" @changed="changed" @refresh-live="refreshLive" /></ClientOnly>
         <ClientOnly><InvestmentAccounts v-if="!aidi && !data?.ng" :entity="isGroup ? null : entityId" :fallback="companies.find((c) => c.main)?.id ?? companies[0]?.id ?? null" /></ClientOnly>
         <div class="card chart">
           <div class="ch"><h2>Money in and out</h2><div class="lg"><span><i class="in" />In</span><span><i class="out" />Out</span><span class="mut">Transfers left out · {{ d.currency }}</span></div></div>
