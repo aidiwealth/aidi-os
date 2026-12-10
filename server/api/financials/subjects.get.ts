@@ -17,6 +17,9 @@ export default defineEventHandler(async (event) => {
   const subsOk = await subsidiariesAllowed()
   const pages = subsOk ? all : all.filter((p) => p.main)
   if (company && pages[0]?.main) company.name = pages[0].name
+  // The group's currency: the reporting currency set for the organisation, else its own, else USD (Aidi OS: USD). Listed
+  // first, so a company saving in NGN never turns the group view into naira.
+  const reporting = /^[A-Z]{3}$/.test(String(rep ?? '')) ? rep! : /^[A-Z]{3}$/.test(String(org.settings.currency ?? '')) ? String(org.settings.currency) : 'USD'
   if (company) company.group_name = String(org.settings.group_name ?? '').trim() || company.name + ' group'
-  return { company, pages, subs_hidden: all.length - pages.length, paid: org.kind === 'company' && org.plan_code === 'company_scale', entities: e.rows, companies: c.rows, currencies: cur.rows.map((r) => r.currency), lines: LINES, derived: DERIVED }
+  return { company, pages, subs_hidden: all.length - pages.length, paid: org.kind === 'company' && org.plan_code === 'company_scale', entities: e.rows, companies: c.rows, currencies: [...new Set([reporting, ...cur.rows.map((r) => r.currency)])], reporting, lines: LINES, derived: DERIVED }
 })

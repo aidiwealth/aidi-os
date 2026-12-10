@@ -44,7 +44,7 @@ export async function useFinScope() {
   const entityId = computed(() => (s.value.startsWith('entity:') ? s.value.slice(7) : null))
   const current = computed(() => options.value.find((o) => o.value === s.value) ?? null)
   // The page's currency: a company page its own; the group the reporting currency (else the company's).
-  const currencyOf = (v: string) => (v === 'group' ? co.value?.reporting ?? co.value?.currency ?? subj.value?.currencies[0] ?? 'USD' : pages.value.find((p) => 'entity:' + p.id === v)?.currency ?? (subj.value as { entities?: { id: string; currency?: string | null }[] } | null)?.entities?.find((e) => 'entity:' + e.id === v)?.currency ?? co.value?.currency ?? 'USD')
+  const currencyOf = (v: string) => (v === 'group' ? co.value?.reporting ?? co.value?.currency ?? (subj.value as { reporting?: string } | null)?.reporting ?? subj.value?.currencies[0] ?? 'USD' : pages.value.find((p) => 'entity:' + p.id === v)?.currency ?? (subj.value as { entities?: { id: string; currency?: string | null }[] } | null)?.entities?.find((e) => 'entity:' + e.id === v)?.currency ?? co.value?.currency ?? 'USD')
   // (Aidi OS entities carry their own currency too, e.g. NGN for a Nigerian company, so their figures are typed and read in it.)
   const hasGroup = computed(() => options.value.some((o) => o.group))
   // The group's own name (set by the founder), else the main company's name with "group".
