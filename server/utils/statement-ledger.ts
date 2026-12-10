@@ -19,8 +19,13 @@ export async function syncStatementLedger(): Promise<number> {
   // Gone or switched-off accounts and removed statements: their rows and balances go too.
   await db().query(`DELETE FROM banking.ledger l WHERE l.source = 'statement' AND NOT EXISTS (
     SELECT 1 FROM banking.transactions t JOIN banking.accounts a ON a.id = t.account_id WHERE a.active AND t.feed_ref IS NULL AND t.id::text = l.source_ref)`)
-  await db().query(`DELETE FROM banking.balances b WHERE b.source = 'statement' AND NOT EXISTS (
-    SELECT 1 FROM banking.statements s JOIN banking.accounts a ON a.id = s.account_id WHERE a.active AND s.source <> 'feed' AND ${STMT_LABEL_SQL} = b.account_label AND s.period_end = b.as_of)`)
+  // Only balances that belong to these statement accounts: a statement uploaded on Bank & cash the Finvry way
+  // (banking.uploads, its own account name) keeps its balances. They were being wiped here on every page load, so
+  // uploaded accounts showed no balance.
+  await db().query(`DELETE FROM banking.balances b WHERE b.source = 'statement'
+      AND EXISTS (SELECT 1 FROM banking.accounts a WHERE ${STMT_LABEL_SQL} = b.account_label)
+      AND NOT EXISTS (SELECT 1 FROM banking.uploads u WHERE u.account_label = b.account_label)
+      AND NOT EXISTS (SELECT 1 FROM banking.statements s JOIN banking.accounts a ON a.id = s.account_id WHERE a.active AND s.source <> 'feed' AND ${STMT_LABEL_SQL} = b.account_label AND s.period_end = b.as_of)`)
   // Month-end (statement-end) balances: the closing balance of each statement.
   await db().query(`INSERT INTO banking.balances (entity_id, account_label, as_of, balance, currency, source)
     SELECT DISTINCT ON (${STMT_LABEL_SQL}, s.period_end) a.entity_id, ${STMT_LABEL_SQL}, s.period_end, s.closing_balance, a.currency, 'statement'
