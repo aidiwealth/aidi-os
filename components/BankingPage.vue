@@ -221,7 +221,7 @@ const today = new Date().toISOString().slice(0, 10)
         </div>
         <AidiAccounts v-if="aidi" legacy :entity="entityId ?? ''" />
         <ClientOnly><BankAccounts :live="data?.ng ? null : live ?? null" :uploaded="ua ?? null" :group="isGroup" :entity="isGroup ? null : entityId" :ng="!!data?.ng" @upload="openUpload" @valuation="(a: UpAcc | null) => openUpload(a, 'valuation')" @sheet="lk = true" @changed="changed" @refresh-live="refreshLive" :broker-on="!!inv?.on" @brokerage="inv?.connect()" /></ClientOnly>
-        <ClientOnly><InvestmentAccounts v-if="!data?.ng" ref="inv" :entity="isGroup ? null : entityId" :fallback="companies.find((c) => c.main)?.id ?? companies[0]?.id ?? null" /></ClientOnly>
+        <ClientOnly><InvestmentAccounts v-if="!data?.ng" ref="inv" @changed="changed" :entity="isGroup ? null : entityId" :fallback="companies.find((c) => c.main)?.id ?? companies[0]?.id ?? null" /></ClientOnly>
         <div class="card chart">
           <div class="ch"><h2>Money in and out</h2><div class="lg"><span><i class="in" />In</span><span><i class="out" />Out</span><span class="mut">Transfers left out · {{ d.currency }}</span></div></div>
           <div v-if="d.months.length" class="plot" @mouseleave="hover = null">

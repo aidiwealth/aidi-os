@@ -33,14 +33,27 @@ export default defineEventHandler(async (event) => {
       if (!stmtAt || r.at > stmtAt) stmtAt = r.at
     }
   }
+  // Brokerages connected through Plaid (Charles Schwab, Fidelity…) that are set to count in cash today: their accounts'
+  // balances (cash plus holdings at the last market close), as uploaded brokerage accounts count on Finvry. The group's
+  // own accounts only, never a wealth client's.
+  let brk = 0
+  const bIds = sc.group ? sc.companies.map((c) => c.id) : [sc.entity ?? main ?? '']
+  for (const l of (await db().query<{ entity_id: string | null; institution: string | null; accounts: { name: string; balance: number | null; currency?: string }[] | null }>(
+    'SELECT entity_id, institution, accounts FROM wealth.brokerage_links b WHERE in_cash AND (wm_client_id IS NULL OR EXISTS (SELECT 1 FROM wm.clients c WHERE c.id = b.wm_client_id AND c.house)) AND coalesce(entity_id, $2::uuid) = ANY($1::uuid[])', [bIds, main]).catch(() => ({ rows: [] }))).rows) {
+    for (const a of l.accounts ?? []) {
+      if (a.balance == null) continue
+      const k = await rate(a.currency ?? 'USD'); if (!Number.isFinite(k) || !k) continue
+      const v = a.balance * k; brk += v; upAcc.push({ label: (l.institution ?? 'Brokerage') + ' ' + a.name, v, e: l.entity_id ?? main ?? '' })
+    }
+  }
   // Where the cash sits, largest first, at most five parts (the rest together).
   const top = (xs: { label: string; v: number }[]) => { const s = xs.filter((x) => x.v > 0).sort((a, b) => b.v - a.v); return s.length > 5 ? [...s.slice(0, 4), { label: s.length - 4 + ' more', v: s.slice(4).reduce((t, x) => t + x.v, 0) }] : s }
   let parts: { label: string; v: number }[]
   if (sc.group) {
     const by = new Map<string, number>(); for (const [e, v] of liveBy) by.set(e, (by.get(e) ?? 0) + v); for (const a of upAcc) by.set(a.e, (by.get(a.e) ?? 0) + a.v)
     parts = top([...by].map(([e, v]) => ({ label: names.get(e) ?? 'Other', v })))
-  } else if (live > 0 && upAcc.length) parts = top([{ label: 'Live banks', v: live }, { label: 'Statements', v: up.total + stmt }])
+  } else if (live > 0 && upAcc.length) parts = top([{ label: 'Live banks', v: live }, { label: 'Statements', v: up.total + stmt }, ...(brk ? [{ label: 'Brokerages', v: brk }] : [])])
   else parts = top([...liveAcc, ...upAcc])
   const asOf = [liveAt?.slice(0, 10) ?? null, stmtAt, ...up.accounts.map((a) => a.as_of)].filter(Boolean).sort().pop() ?? null
-  return { ...up, live_total: Math.round(live * 100) / 100, all_total: Math.round((live + up.total + stmt) * 100) / 100, statement_accounts: stmtN, as_of: asOf, parts: parts.map((p) => ({ label: p.label, value: Math.round(p.v * 100) / 100 })) }
+  return { ...up, holdings_total: Math.round(((up.holdings_total ?? 0) + brk) * 100) / 100, brokerage_total: Math.round(brk * 100) / 100, live_total: Math.round(live * 100) / 100, all_total: Math.round((live + up.total + stmt + brk) * 100) / 100, statement_accounts: stmtN, as_of: asOf, parts: parts.map((p) => ({ label: p.label, value: Math.round(p.v * 100) / 100 })) }
 })

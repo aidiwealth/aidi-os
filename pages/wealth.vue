@@ -15,7 +15,7 @@ const { data: wmClients } = __p868_2
 const { data: me } = __p868_3
 const canEdit = computed(() => !!me.value?.roles?.some((r) => ['admin', 'gp'].includes(r)))
 const CAT: Record<string, string> = { venture: 'Venture', private_stake: 'Private stakes', secondaries: 'Secondaries', public_securities: 'Public securities', fund: 'Funds', bonds: 'Bonds & bills', retirement: 'Retirement', cash: 'Cash', crypto: 'Digital assets', precious_metals: 'Precious metals', real_estate: 'Real estate', other: 'Other', liability: 'Liabilities' }
-const SEC: [string, string, string][] = [['family', 'Family NAV', 'What the family owns across the group, less liabilities (conservative basis).'], ['wealth', 'Aidi Wealth: Main Fund', 'The family\'s own account at Aidi Wealth (Aidi Family). Also counted in family NAV.'], ['client', 'Aidi Wealth: client assets', 'Third-party assets advised or managed by Aidi Wealth. Not part of family NAV.'], ['venture', 'Venture positions', 'Aidi Angel Fund portfolio, by company (full positions).'], ['real_estate', 'Real estate', 'Property interests and estimated market values.']]
+const SEC: [string, string, string][] = [['family', 'Family NAV', 'What the family owns across the group, less liabilities (conservative basis).'], ['wealth', 'Aidi Wealth: Main Fund', 'The family\'s own account at Aidi Wealth (The Gbolade Family). Also counted in family NAV.'], ['client', 'Aidi Wealth: client assets', 'Third-party assets advised or managed by Aidi Wealth. Not part of family NAV.'], ['venture', 'Venture positions', 'Aidi Angel Fund portfolio, by company (full positions).'], ['real_estate', 'Real estate', 'Property interests and estimated market values.']]
 const tab = ref('family'); const onlyFlags = ref(false)
 // Millions written as 2.00M by hand: the server and the browser shorten numbers differently.
 const usd = (v: number | string | null, c = 'USD') => { if (v === null || v === '') return '—'; const n = Number(v), big = Math.abs(n) >= 1e6
@@ -38,12 +38,36 @@ const bookLine = (r: R) => { const b = r.meta?.book_basis as Basis | undefined; 
   // Month names written out here: the server and the browser abbreviate them differently (Sept, Sep).
   const d = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(b.period_end.slice(5, 7)) - 1] + ' ' + b.period_end.slice(0, 4)
   return 'Book value · equity ' + usd(b.equity, b.currency) + (b.less_subsidiaries ? ' less ' + usd(b.less_subsidiaries, b.currency) + ' group stakes' : '') + (b.pct !== 100 ? ' × ' + b.pct + '%' : '') + ' · ' + d + ' ' + (SRC[b.source] ?? b.source) + (b.pct_how?.startsWith('from') ? ' · ' + b.pct + '% ' + b.pct_how : '') }
+// Roll up: positions in the same account (a brokerage account, or one platform for one owner) as one line with their
+// total, opened to see each position. On by default; the choice is remembered in this browser.
+const byAcct = ref(true)
+onMounted(() => { try { byAcct.value = localStorage.getItem('aum_rollup') !== '0' } catch { /* private mode */ } })
+watch(byAcct, (v) => { try { localStorage.setItem('aum_rollup', v ? '1' : '0') } catch { /* private mode */ } })
+const opened = ref<string[]>([])
+const toggle = (k: string) => { opened.value = opened.value.includes(k) ? opened.value.filter((x) => x !== k) : [...opened.value, k] }
+type Item = { k: 'r'; r: R } | { k: 'a'; id: string; label: string; owner: string; rows: R[]; cost: number | null; value: number; cur: string; asOf: string | null }
+const ownerOf = (r: R) => r.client_name ?? r.entity ?? '—'
+function itemsOf(rows: R[]): Item[] {
+  if (!byAcct.value) return rows.map((r) => ({ k: 'r' as const, r }))
+  const keyOf = (r: R) => (r.platform && r.category !== 'liability' ? r.platform + '|' + String(r.meta?.account ?? '') + '|' + (r.wm_client_id ?? r.entity_id ?? r.client_name ?? '') : '')
+  const m = new Map<string, R[]>(); const order: string[] = []
+  rows.forEach((r, i) => { const k = keyOf(r) || '#' + i; if (!m.has(k)) { m.set(k, []); order.push(k) } m.get(k)!.push(r) })
+  return order.map((k) => {
+    const rs = m.get(k)!
+    if (rs.length === 1) return { k: 'r' as const, r: rs[0]! }
+    const curs = [...new Set(rs.map((x) => x.currency))], costs = rs.filter((x) => x.cost !== null && x.cost !== '')
+    return { k: 'a' as const, id: k, label: [rs[0]!.platform, rs[0]!.meta?.account as string | undefined].filter(Boolean).join(' · '), owner: ownerOf(rs[0]!), rows: rs,
+      cost: costs.length ? costs.reduce((t, x) => t + Number(x.cost), 0) : null, value: rs.reduce((t, x) => t + Number(x.current_value ?? 0), 0), cur: curs.length === 1 ? curs[0]! : 'USD',
+      asOf: rs.map((x) => x.as_of).filter(Boolean).sort().pop() ?? null }
+  })
+}
+const dateOf = (d: string | null) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }) : '—')
 const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_cost: 'At cost', nil: 'Held at nil', written_off: 'Written off', sold: 'Sold' }
 </script>
 <template>
   <section v-if="data">
     <p class="label">Family Office</p>
-    <div class="head"><div><h1>Investments &amp; AUM</h1><p class="lead">One list of every holding. The family's own account at Aidi Wealth (Aidi Family) shows under Main Fund and counts in family NAV; other clients' assets show under client assets. A holding added here or on a wealth client's Holdings tab is the same line, so add it once.</p></div><button v-if="canEdit" class="btn" @click="edit()">Add holding</button></div>
+    <div class="head"><div><h1>Investments &amp; AUM</h1><p class="lead">One list of every holding. The family's own account at Aidi Wealth (The Gbolade Family) shows under Main Fund and counts in family NAV; other clients' assets show under client assets. A holding added here or on a wealth client's Holdings tab is the same line, so add it once.</p></div><button v-if="canEdit" class="btn" @click="edit()">Add holding</button></div>
     <div class="kp">
       <div class="k hero"><em>Family NAV (conservative)</em><b>{{ brief(usd(data.totals.nav)) }}</b><i>Management basis {{ usd(data.totals.mgmtNav) }}</i></div>
       <div class="k"><em>Total assets</em><b>{{ brief(usd(data.totals.assets)) }}</b><i>less {{ usd(data.totals.liabilities) }} liabilities</i></div>
@@ -55,13 +79,14 @@ const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_
       <div class="card secs"><button v-for="[k, l, d] in SEC" :key="k" type="button" class="sb" :class="{ on: tab === k }" @click="tab = k"><b>{{ l }}</b><span>{{ d }}</span></button></div></div>
     <BrokerageLinks v-if="canEdit" :entities="entities ?? []" :clients="wmClients ?? []" @changed="refresh()" />
     <ApmexUpload v-if="canEdit" :entities="entities ?? []" :clients="wmClients ?? []" @changed="refresh()" />
+    <label v-if="groups.length" class="rlw"><input v-model="byAcct" type="checkbox"> Group positions by account</label>
     <div v-for="[cat, rows] in groups" :key="cat" class="grp">
       <p class="gh">{{ CAT[cat] ?? cat }} <span>{{ usd(rows.reduce((a, r) => a + Number(r.current_value ?? 0), 0)) }}</span></p>
       <div class="box"><table><thead><tr><th>Holding</th><th>{{ tab === 'client' ? 'Client' : 'Held by' }}</th><th class="n">{{ tab === 'venture' ? 'Invested' : 'Cost' }}</th><th class="n">Value</th><th v-if="tab === 'venture'" class="n">Multiple</th><th>As of</th><th /></tr></thead>
-        <tbody><tr v-for="r in rows" :key="r.id"><td><b class="nm">{{ r.name }}</b><span v-if="bookLine(r)" class="sub bk">{{ bookLine(r) }}</span><span class="sub">{{ [r.platform, r.status !== 'active' ? ST[r.status] : '', r.ownership_pct ? Number(r.ownership_pct) + '%' : '', plain(r.notes)].filter(Boolean).join(' · ') }}</span><span v-for="(fl, i) in flagText(r.notes)" :key="i" class="flag">{{ fl }}</span></td>
-          <td class="mut">{{ r.client_name ?? r.entity ?? '—' }}<NuxtLink v-if="r.wm_client_id" :to="'/wealth-mgmt/clients/' + r.wm_client_id" class="owner">{{ r.wm_client }}</NuxtLink></td><td class="n mut">{{ usd(r.cost, r.currency) }}</td><td class="n"><b :class="{ neg: r.category === 'liability' }">{{ r.category === 'liability' ? '−' : '' }}{{ usd(r.current_value, r.currency) }}</b><span v-if="r.realized && Number(r.realized)" class="sub">+ {{ usd(r.realized, r.currency) }} realized</span><span v-if="r.meta?.mgmt_value" class="sub">mgmt {{ usd(r.meta.mgmt_value as number) }}</span><span v-if="r.meta?.last_valuation" class="sub">at {{ usd(r.meta.last_valuation as number) }} valuation</span></td>
+        <tbody><template v-for="it in itemsOf(rows)" :key="it.k === 'r' ? it.r.id : it.id"><tr v-if="it.k === 'a'" class="ac" :class="{ op: opened.includes(it.id) }" @click="toggle(it.id)"><td><b class="nm"><span class="car">{{ opened.includes(it.id) ? '▾' : '▸' }}</span>{{ it.label }}</b><span class="sub">{{ it.rows.length }} positions · click to {{ opened.includes(it.id) ? 'close' : 'see each' }}</span></td><td class="mut">{{ it.owner }}</td><td class="n mut">{{ it.cost === null ? '—' : usd(it.cost, it.cur) }}</td><td class="n"><b>{{ usd(it.value, it.cur) }}</b></td><td v-if="tab === 'venture'" class="n" /><td class="mut">{{ dateOf(it.asOf) }}</td><td /></tr><template v-for="r in (it.k === 'r' ? [it.r] : opened.includes(it.id) ? it.rows : [])" :key="r.id"><tr :class="{ ch: it.k === 'a' }"><td><b class="nm">{{ r.name }}</b><span v-if="bookLine(r)" class="sub bk">{{ bookLine(r) }}</span><span class="sub">{{ [r.platform, r.status !== 'active' ? ST[r.status] : '', r.ownership_pct ? Number(r.ownership_pct) + '%' : '', plain(r.notes)].filter(Boolean).join(' · ') }}</span><span v-for="(fl, i) in flagText(r.notes)" :key="i" class="flag">{{ fl }}</span></td>
+          <td class="mut">{{ r.client_name ?? r.entity ?? '—' }}<NuxtLink v-if="r.wm_client_id && r.wm_client !== ownerOf(r)" :to="'/wealth-mgmt/clients/' + r.wm_client_id" class="owner">{{ r.wm_client }}</NuxtLink></td><td class="n mut">{{ usd(r.cost, r.currency) }}</td><td class="n"><b :class="{ neg: r.category === 'liability' }">{{ r.category === 'liability' ? '−' : '' }}{{ usd(r.current_value, r.currency) }}</b><span v-if="r.realized && Number(r.realized)" class="sub">+ {{ usd(r.realized, r.currency) }} realized</span><span v-if="r.meta?.mgmt_value" class="sub">mgmt {{ usd(r.meta.mgmt_value as number) }}</span><span v-if="r.meta?.last_valuation" class="sub">at {{ usd(r.meta.last_valuation as number) }} valuation</span></td>
           <td v-if="tab === 'venture'" class="n">{{ moic(r) }}</td><td class="mut">{{ r.as_of ? new Date(r.as_of + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }) : '—' }}</td>
-          <td class="n"><button v-if="canEdit" class="link" @click="edit(r)">Edit</button></td></tr></tbody></table></div>
+          <td class="n"><button v-if="canEdit" class="link" @click="edit(r)">Edit</button></td></tr></template></template></tbody></table></div>
     </div>
     <EmptyState v-if="!groups.length" card icon="portfolio" :title="onlyFlags ? 'Nothing flagged here' : 'No holdings yet'" text="Add a holding with its value and date. Update the value whenever a statement arrives."><button v-if="canEdit && !onlyFlags" class="btn" @click="edit()">Add holding</button></EmptyState>
     <AppModal :open="open" :title="f.id ? 'Edit holding' : 'Add a holding'" wide @close="open = false">
@@ -102,5 +127,7 @@ const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_
 .frm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .frm input:not([type="checkbox"]), .frm select, .frm textarea { width: 100%; min-width: 0; box-sizing: border-box; } .frm .w { grid-column: 1 / -1; } label.label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; } input, select, textarea { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--c-rule-strong); background: #fff; } .cb { display: flex; gap: 8px; align-items: center; font-size: 13.5px; } .cb input { width: auto; } .error { color: var(--c-danger); }
 @media (max-width: 1100px) { .kp { grid-template-columns: 1fr 1fr; } .top2 { grid-template-columns: 1fr; } .frm { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .mtv { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--c-muted); justify-content: flex-end; }
+.ac { cursor: pointer; background: #fafbfc; } .ac:hover { background: var(--c-paper-2); } .car { display: inline-block; width: 16px; color: var(--c-muted); font-size: 11px; } tr.ch td:first-child { padding-left: 34px; }
+.rlw { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c-ink-soft); }
 .owner { display: block; width: fit-content; margin-top: 3px; font-size: 11.5px; padding: 1px 7px; background: var(--c-signal-soft); color: var(--c-blue-deep); text-decoration: none; }
 </style>
