@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   let rows: string[][] = []
   if (/\.csv$/i.test(f.filename ?? '') || /csv|text/.test(f.type ?? '')) rows = f.data.toString('utf8').split(/\r?\n/).filter(Boolean).map((l) => l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.replace(/^"|"$/g, '').trim()))
   else {
-    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(f.data as unknown as ArrayBuffer)
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await fixXlsx(Buffer.from(f.data)) as unknown as ArrayBuffer)
     for (const ws of wb.worksheets.slice(0, 3)) { rows.push(['## Sheet: ' + ws.name]); ws.eachRow((r) => { rows.push((r.values as unknown[]).slice(1).map((c) => { const x = c as { result?: unknown; text?: string } | Date | null; return x instanceof Date ? x.toISOString().slice(0, 10) : x && typeof x === 'object' ? String(x.result ?? x.text ?? '') : String(x ?? '') })) }) }
   }
   rows = rows.slice(0, 800)

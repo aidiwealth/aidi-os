@@ -24,7 +24,7 @@ export async function sheetToText(buf: Buffer, ext: 'xlsx' | 'csv', sheets = 3, 
   } else {
     const { default: Excel } = await import('exceljs') // loaded only when a file is uploaded
     const wb = new Excel.Workbook()
-    await wb.xlsx.load(buf as unknown as ArrayBuffer)
+    await wb.xlsx.load(await fixXlsx(buf) as unknown as ArrayBuffer)
     wb.worksheets.slice(0, sheets).forEach((ws) => {
       lines.push('## Sheet: ' + ws.name)
       let n = 0

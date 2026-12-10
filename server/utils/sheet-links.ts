@@ -62,6 +62,7 @@ function csvRows(text: string): Cell[][] {
 }
 export async function readGrids(buf: Buffer, ext: 'xlsx' | 'csv', lim: { tabs?: number; rows?: number; cols?: number } = {}): Promise<Grid[]> {
   if (ext === 'csv') return [{ name: 'Sheet1', rows: csvRows(buf.toString('utf8')) }]
+  buf = await fixXlsx(buf) // cell notes stored where exceljs cannot read them (xlsx-fix.ts)
   // Streamed: large workbooks (tens of thousands of formula rows) read in seconds rather than minutes.
   const { default: Excel } = await import('exceljs')
   const { Readable } = await import('node:stream')

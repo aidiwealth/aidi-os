@@ -435,7 +435,7 @@ export async function parseWifiGuestSheet(buf: Buffer, fileName: string): Promis
   let grid: unknown[][] = []
   if (/\.xlsx$/i.test(fileName)) {
     const { default: Excel } = await import('exceljs')
-    const wb = new Excel.Workbook(); await wb.xlsx.load(buf as unknown as ArrayBuffer)
+    const wb = new Excel.Workbook(); await wb.xlsx.load(await fixXlsx(buf) as unknown as ArrayBuffer)
     wb.worksheets[0]?.eachRow((r) => { if (grid.length < 5001) grid.push((r.values as unknown[]).slice(1).map((v) => (v instanceof Date ? v : v && typeof v === 'object' ? ('text' in (v as object) ? String((v as { text: unknown }).text) : 'result' in (v as object) ? (v as { result: unknown }).result : '') : v))) })
   } else grid = parseCsvRows(buf.toString('utf8').replace(/^﻿/, '')).slice(0, 5001)
   const cell = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v ?? '').trim())

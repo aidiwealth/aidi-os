@@ -12,7 +12,7 @@ function csvRows(text: string): Row[] {
 }
 async function xlsxRows(buf: Buffer): Promise<Row[]> {
   const { default: Excel } = await import('exceljs')
-  const wb = new Excel.Workbook(); await wb.xlsx.load(buf as unknown as ArrayBuffer)
+  const wb = new Excel.Workbook(); await wb.xlsx.load(await fixXlsx(buf) as unknown as ArrayBuffer)
   const ws = wb.worksheets[0]; const out: Row[] = []
   ws?.eachRow((r) => { if (out.length < 5000) out.push((r.values as unknown[]).slice(1).map((v) => (v && typeof v === 'object' ? ('text' in (v as object) ? String((v as { text: unknown }).text) : 'result' in (v as object) ? String((v as { result: unknown }).result) : '') : v == null ? '' : String(v)))) })
   return out
