@@ -49,14 +49,15 @@ type Item = { k: 'r'; r: R } | { k: 'a'; id: string; label: string; owner: strin
 const ownerOf = (r: R) => r.client_name ?? r.entity ?? '—'
 function itemsOf(rows: R[]): Item[] {
   if (!byAcct.value) return rows.map((r) => ({ k: 'r' as const, r }))
-  const keyOf = (r: R) => (r.platform && r.category !== 'liability' ? r.platform + '|' + String(r.meta?.account ?? '') + '|' + (r.wm_client_id ?? r.entity_id ?? r.client_name ?? '') : '')
+  // Lines no longer held (sold, or from a disconnected connection) never roll up with the ones still held.
+  const keyOf = (r: R) => (r.platform && r.category !== 'liability' ? r.platform + '|' + String(r.meta?.account ?? '') + '|' + (r.wm_client_id ?? r.entity_id ?? r.client_name ?? '') + (r.status === 'active' ? '' : '|' + r.status) : '')
   const m = new Map<string, R[]>(); const order: string[] = []
   rows.forEach((r, i) => { const k = keyOf(r) || '#' + i; if (!m.has(k)) { m.set(k, []); order.push(k) } m.get(k)!.push(r) })
   return order.map((k) => {
     const rs = m.get(k)!
     if (rs.length === 1) return { k: 'r' as const, r: rs[0]! }
     const curs = [...new Set(rs.map((x) => x.currency))], costs = rs.filter((x) => x.cost !== null && x.cost !== '')
-    return { k: 'a' as const, id: k, label: [rs[0]!.platform, rs[0]!.meta?.account as string | undefined].filter(Boolean).join(' · '), owner: ownerOf(rs[0]!), rows: rs,
+    return { k: 'a' as const, id: k, label: [rs[0]!.platform, rs[0]!.meta?.account as string | undefined].filter(Boolean).join(' · ') + (rs[0]!.status === 'active' ? '' : ' · ' + (ST[rs[0]!.status] ?? rs[0]!.status).toLowerCase()), owner: ownerOf(rs[0]!), rows: rs,
       cost: costs.length ? costs.reduce((t, x) => t + Number(x.cost), 0) : null, value: rs.reduce((t, x) => t + Number(x.current_value ?? 0), 0), cur: curs.length === 1 ? curs[0]! : 'USD',
       asOf: rs.map((x) => x.as_of).filter(Boolean).sort().pop() ?? null }
   })

@@ -49,9 +49,14 @@ export async function refreshItem(itemRowId: string, accessTokenEnc: string, rep
           continue
         }
       }
-      await db().query(`INSERT INTO banking.plaid_accounts (item_id, account_id, name, mask, type, subtype, currency, current, available, updated_at, entity_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now(),$10)
-      ON CONFLICT (account_id) DO UPDATE SET name = EXCLUDED.name, current = EXCLUDED.current, available = EXCLUDED.available, currency = EXCLUDED.currency, updated_at = now(), entity_id = coalesce(EXCLUDED.entity_id, banking.plaid_accounts.entity_id)`,
+      const ins = await db().query<{ fresh: boolean }>(`INSERT INTO banking.plaid_accounts (item_id, account_id, name, mask, type, subtype, currency, current, available, updated_at, entity_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now(),$10)
+      ON CONFLICT (account_id) DO UPDATE SET name = EXCLUDED.name, current = EXCLUDED.current, available = EXCLUDED.available, currency = EXCLUDED.currency, updated_at = now(), entity_id = coalesce(EXCLUDED.entity_id, banking.plaid_accounts.entity_id)
+      RETURNING (xmax = 0) AS fresh`,
       [itemRowId, a.account_id, name, a.mask ?? null, a.type ?? null, a.subtype ?? null, a.balances.iso_currency_code || a.balances.unofficial_currency_code || 'USD', a.balances.current, a.balances.available, was?.entity_id ?? null])
+      // An account newly counted on a connection that has already read its payments (e.g. it was skipped as a duplicate
+      // until the other login was disconnected): the connection reads its whole history again, so this account's past
+      // payments come in. Payments already in are not added twice.
+      if (ins.rows[0]?.fresh) await db().query('UPDATE banking.plaid_items SET tx_cursor = NULL, needs_sync = true WHERE id = $1 AND tx_cursor IS NOT NULL', [itemRowId])
     }
     await db().query('UPDATE banking.plaid_items SET error = NULL WHERE id = $1', [itemRowId])
   } catch (err) { await db().query('UPDATE banking.plaid_items SET error = $2 WHERE id = $1', [itemRowId, String((err as Error).message).slice(0, 300)]) }
