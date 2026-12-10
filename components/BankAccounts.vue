@@ -8,8 +8,9 @@ export interface UpAcc { key: string; label: string; entity_id: string | null; e
 export interface LiveAcc { id: string; item_id: string; name: string; mask: string | null; subtype: string | null; debt?: boolean; currency: string; current: string | null; available: string | null; updated_at: string; institution: string | null; error: string | null; entity_id?: string | null; entity?: string | null }
 export interface Skipped { id: string; item_id: string; name: string; mask: string | null; institution: string | null; reason: string; kept_in: string | null; dup_item?: string | null }
 export interface LiveData { available?: boolean; manage?: boolean; enabled: boolean; env: string; items: { id: string; institution: string | null; error: string | null; history_from?: string | null; short?: boolean }[]; accounts: LiveAcc[]; companies?: { id: string; name: string }[]; skipped?: Skipped[] }
-const props = defineProps<{ live: LiveData | null; uploaded: { accounts: UpAcc[] } | null; group?: boolean; ng?: boolean; entity?: string | null }>()
-const emit = defineEmits<{ upload: [a: UpAcc | null]; valuation: [a: UpAcc | null]; sheet: []; changed: []; refreshLive: [] }>()
+// brokerOn: Plaid investment accounts are switched on (Platform → Settings), so a brokerage can be connected live.
+const props = defineProps<{ live: LiveData | null; uploaded: { accounts: UpAcc[] } | null; group?: boolean; ng?: boolean; entity?: string | null; brokerOn?: boolean }>()
+const emit = defineEmits<{ upload: [a: UpAcc | null]; valuation: [a: UpAcc | null]; sheet: []; changed: []; refreshLive: []; brokerage: [] }>()
 const { sf } = await useCoScope()
 const pl = usePlaidLink(() => emit('changed'), () => props.entity), { busy: plBusy, msg: plMsg, progress } = pl
 const show = ref<'all' | 'live' | 'up'>('all'), manage = ref(false), open = ref(''), busy = ref(''), msg = ref(''), addOpen = ref(false)
@@ -120,7 +121,8 @@ function add(k: 'bank' | 'statement' | 'sheet') { addOpen.value = false; if (k =
           <div v-if="addOpen" class="menu" @mouseleave="addOpen = false">
             <button v-if="canConnect" type="button" @click="add('bank')"><b>Connect a US bank</b><span>Live balances and payments</span></button>
             <button type="button" @click="add('statement')"><b>Upload a statement</b><span>Any bank, any format</span></button>
-            <button type="button" @click="addOpen = false; emit('valuation', null)"><b>Add a brokerage account</b><span>Cash plus holdings, from month-end valuations</span></button>
+            <button v-if="brokerOn && !ng" type="button" @click="addOpen = false; emit('brokerage')"><b>Connect a brokerage</b><span>Schwab, Fidelity, Robinhood and others: live holdings and balances</span></button>
+            <button type="button" @click="addOpen = false; emit('valuation', null)"><b>Brokerage from statements</b><span>No live link: cash plus holdings from month-end valuations</span></button>
             <button type="button" @click="add('sheet')"><b>Link a sheet</b><span>Updates when the sheet changes</span></button>
           </div></div>
       </div>

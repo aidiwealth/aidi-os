@@ -5,7 +5,7 @@
 const props = defineProps<{ entity: string | null; fallback: string | null }>()
 interface A { account_id: string; name: string; balance: number | null; currency?: string }
 interface L { id: string; institution: string | null; status: string; error: string | null; last_sync: string | null; accounts: A[]; entity: string | null }
-const q = computed(() => (props.entity ? { entity: props.entity } : {}))
+const q = computed(() => ({ own: '1', ...(props.entity ? { entity: props.entity } : {}) }))
 const { data, refresh } = await useFetch<{ links: L[]; on: boolean }>('/api/brokerages', { query: q, server: false, default: () => ({ links: [], on: false }) })
 const busy = ref(''), msg = ref(''), ok = ref('')
 const err = (e: unknown, d: string) => (e as { data?: { error?: { message?: string } } }).data?.error?.message ?? d
@@ -34,6 +34,8 @@ async function connect() {
     }).open()
   } catch (e) { msg.value = err(e, 'Could not start the connection.'); busy.value = '' }
 }
+// Bank & cash's "+ Add → Connect a brokerage" starts the same connection.
+defineExpose({ connect, on: computed(() => !!data.value?.on) })
 async function act(l: L, action: 'sync' | 'remove') {
   if (action === 'remove' && !await askConfirm('Disconnect ' + (l.institution ?? 'this investment account') + '?')) return
   msg.value = ''; ok.value = ''; busy.value = l.id

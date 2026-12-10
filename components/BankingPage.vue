@@ -168,6 +168,8 @@ const { canPath } = useModuleAccess()
 // Uploading statements and linking sheets (admins and GPs), on Aidi OS as on Finvry.
 const { data: meUp } = useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me', server: false })
 const canUp = computed(() => (meUp.value?.roles ?? []).some((r) => r === 'admin' || r === 'gp'))
+// The investment accounts card (Plaid brokerages: Schwab, Fidelity…), so "+ Add → Connect a brokerage" can start it.
+const inv = ref<{ connect: () => Promise<void>; on: boolean } | null>(null)
 const perksOn = computed(() => !props.aidi && canPath('/perks'))
 const { data: pk } = useFetch<{ perks: PerkLite[] }>('/api/perks', { server: false, key: 'treasury-perks', immediate: !props.aidi })
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -218,8 +220,8 @@ const today = new Date().toISOString().slice(0, 10)
           </div>
         </div>
         <AidiAccounts v-if="aidi" legacy :entity="entityId ?? ''" />
-        <ClientOnly><BankAccounts :live="data?.ng ? null : live ?? null" :uploaded="ua ?? null" :group="isGroup" :entity="isGroup ? null : entityId" :ng="!!data?.ng" @upload="openUpload" @valuation="(a: UpAcc | null) => openUpload(a, 'valuation')" @sheet="lk = true" @changed="changed" @refresh-live="refreshLive" /></ClientOnly>
-        <ClientOnly><InvestmentAccounts v-if="!aidi && !data?.ng" :entity="isGroup ? null : entityId" :fallback="companies.find((c) => c.main)?.id ?? companies[0]?.id ?? null" /></ClientOnly>
+        <ClientOnly><BankAccounts :live="data?.ng ? null : live ?? null" :uploaded="ua ?? null" :group="isGroup" :entity="isGroup ? null : entityId" :ng="!!data?.ng" @upload="openUpload" @valuation="(a: UpAcc | null) => openUpload(a, 'valuation')" @sheet="lk = true" @changed="changed" @refresh-live="refreshLive" :broker-on="!!inv?.on" @brokerage="inv?.connect()" /></ClientOnly>
+        <ClientOnly><InvestmentAccounts v-if="!data?.ng" ref="inv" :entity="isGroup ? null : entityId" :fallback="companies.find((c) => c.main)?.id ?? companies[0]?.id ?? null" /></ClientOnly>
         <div class="card chart">
           <div class="ch"><h2>Money in and out</h2><div class="lg"><span><i class="in" />In</span><span><i class="out" />Out</span><span class="mut">Transfers left out · {{ d.currency }}</span></div></div>
           <div v-if="d.months.length" class="plot" @mouseleave="hover = null">
