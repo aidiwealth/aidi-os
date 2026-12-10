@@ -17,10 +17,14 @@ const canEdit = computed(() => !!me.value?.roles?.some((r) => ['admin', 'gp'].in
 const CAT: Record<string, string> = { venture: 'Venture', private_stake: 'Private stakes', secondaries: 'Secondaries', public_securities: 'Public securities', fund: 'Funds', bonds: 'Bonds & bills', retirement: 'Retirement', cash: 'Cash', crypto: 'Digital assets', precious_metals: 'Precious metals', real_estate: 'Real estate', other: 'Other', liability: 'Liabilities' }
 const SEC: [string, string, string][] = [['family', 'Family net worth', 'What the family owns across the group, less liabilities (conservative basis).'], ['wealth', 'Aidi Wealth: Main Fund', 'The family\'s own account at Aidi Wealth (The Gbolade Family). Also counted in family net worth.'], ['client', 'Aidi Wealth: client assets', 'Third-party assets advised or managed by Aidi Wealth. Not part of family net worth.'], ['venture', 'Venture positions', 'Aidi Angel Fund portfolio, by company (full positions).'], ['real_estate', 'Real estate', 'Property interests and estimated market values.']]
 const tab = ref('family'); const onlyFlags = ref(false)
+// Sold positions stay on record (for gains and history) but are hidden unless asked for.
+const showSold = ref(false)
 // Millions written as 2.00M by hand: the server and the browser shorten numbers differently.
 const usd = (v: number | string | null, c = 'USD') => { if (v === null || v === '') return '—'; const n = Number(v), big = Math.abs(n) >= 1e6
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: c, minimumFractionDigits: big ? 2 : 0, maximumFractionDigits: big ? 2 : 0 }).format(big ? n / 1e6 : n) + (big ? 'M' : '') }
-const list = computed(() => (data.value?.rows ?? []).filter((r) => (tab.value === 'family' ? r.in_nav || (r.category === 'liability' && r.section === 'family') : r.section === tab.value) && (!onlyFlags.value || /FLAG:/.test(r.notes ?? ''))))
+const inTab = computed(() => (data.value?.rows ?? []).filter((r) => (tab.value === 'family' ? r.in_nav || (r.category === 'liability' && r.section === 'family') : r.section === tab.value) && (!onlyFlags.value || /FLAG:/.test(r.notes ?? ''))))
+const soldN = computed(() => inTab.value.filter((r) => r.status === 'sold').length)
+const list = computed(() => inTab.value.filter((r) => showSold.value || r.status !== 'sold'))
 const groups = computed(() => { const m = new Map<string, R[]>(); for (const r of list.value) { const k = r.category === 'liability' ? 'liability' : r.category; if (!m.has(k)) m.set(k, []); m.get(k)!.push(r) } return [...m.entries()].sort((a, b) => (a[0] === 'liability' ? 1 : b[0] === 'liability' ? -1 : 0)) })
 const mix = computed(() => Object.entries(data.value?.byCat ?? {}).filter(([, v]) => v > 0).map(([k, v]) => ({ label: CAT[k] ?? k, value: Math.round(v) })))
 const flagText = (n: string | null) => (n ?? '').split('FLAG:').slice(1).map((s) => s.trim()).filter(Boolean)
@@ -80,7 +84,7 @@ const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_
       <div class="card secs"><button v-for="[k, l, d] in SEC" :key="k" type="button" class="sb" :class="{ on: tab === k }" @click="tab = k"><b>{{ l }}</b><span>{{ d }}</span></button></div></div>
     <BrokerageLinks v-if="canEdit" :entities="entities ?? []" :clients="wmClients ?? []" @changed="refresh()" />
     <ApmexUpload v-if="canEdit" :entities="entities ?? []" :clients="wmClients ?? []" @changed="refresh()" />
-    <label v-if="groups.length" class="rlw"><input v-model="byAcct" type="checkbox"> Group positions by account</label>
+    <div v-if="groups.length || soldN" class="rlw"><label><input v-model="byAcct" type="checkbox"> Group positions by account</label><label v-if="soldN"><input v-model="showSold" type="checkbox"> Show sold ({{ soldN }})</label></div>
     <div v-for="[cat, rows] in groups" :key="cat" class="grp">
       <p class="gh">{{ CAT[cat] ?? cat }} <span>{{ usd(rows.reduce((a, r) => a + Number(r.current_value ?? 0), 0)) }}</span></p>
       <div class="box"><table><thead><tr><th>Holding</th><th>{{ tab === 'client' ? 'Client' : 'Held by' }}</th><th class="n">{{ tab === 'venture' ? 'Invested' : 'Cost' }}</th><th class="n">Value</th><th v-if="tab === 'venture'" class="n">Multiple</th><th>As of</th><th /></tr></thead>
@@ -129,6 +133,6 @@ const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_
 @media (max-width: 1100px) { .kp { grid-template-columns: 1fr 1fr; } .top2 { grid-template-columns: 1fr; } .frm { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .mtv { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--c-muted); justify-content: flex-end; }
 .ac { cursor: pointer; background: #fafbfc; } .ac:hover { background: var(--c-paper-2); } .car { display: inline-block; width: 16px; color: var(--c-muted); font-size: 11px; } tr.ch td:first-child { padding-left: 34px; }
-.rlw { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c-ink-soft); }
+.rlw { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; color: var(--c-ink-soft); } .rlw label { display: inline-flex; align-items: center; gap: 6px; }
 .owner { display: block; width: fit-content; margin-top: 3px; font-size: 11.5px; padding: 1px 7px; background: var(--c-signal-soft); color: var(--c-blue-deep); text-decoration: none; }
 </style>
