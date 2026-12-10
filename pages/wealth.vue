@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Investments & AUM: family NAV, Aidi Wealth AUM and client assets, venture positions, real estate and liabilities.
+// Investments & AUM: family net worth, Aidi Wealth AUM and client assets, venture positions, real estate and liabilities.
 useHead({ title: 'Investments & AUM' })
 interface R { wm_client_id?: string | null; wm_client?: string | null; id: string; entity_id: string | null; entity: string | null; client_name: string | null; section: string; category: string; name: string; platform: string | null; currency: string; cost: string | null; current_value: string | null; realized: string | null; ownership_pct: string | null; status: string; as_of: string | null; notes: string | null; meta: Record<string, unknown>; in_nav: boolean; in_aum: boolean }
 interface T { assets: number; liabilities: number; nav: number; mgmtNav: number; wealthAum: number; clientAssets: number; ventureCost: number; ventureValue: number; ventureRealized: number; realEstate: number; flags: number }
@@ -15,7 +15,7 @@ const { data: wmClients } = __p868_2
 const { data: me } = __p868_3
 const canEdit = computed(() => !!me.value?.roles?.some((r) => ['admin', 'gp'].includes(r)))
 const CAT: Record<string, string> = { venture: 'Venture', private_stake: 'Private stakes', secondaries: 'Secondaries', public_securities: 'Public securities', fund: 'Funds', bonds: 'Bonds & bills', retirement: 'Retirement', cash: 'Cash', crypto: 'Digital assets', precious_metals: 'Precious metals', real_estate: 'Real estate', other: 'Other', liability: 'Liabilities' }
-const SEC: [string, string, string][] = [['family', 'Family NAV', 'What the family owns across the group, less liabilities (conservative basis).'], ['wealth', 'Aidi Wealth: Main Fund', 'The family\'s own account at Aidi Wealth (The Gbolade Family). Also counted in family NAV.'], ['client', 'Aidi Wealth: client assets', 'Third-party assets advised or managed by Aidi Wealth. Not part of family NAV.'], ['venture', 'Venture positions', 'Aidi Angel Fund portfolio, by company (full positions).'], ['real_estate', 'Real estate', 'Property interests and estimated market values.']]
+const SEC: [string, string, string][] = [['family', 'Family net worth', 'What the family owns across the group, less liabilities (conservative basis).'], ['wealth', 'Aidi Wealth: Main Fund', 'The family\'s own account at Aidi Wealth (The Gbolade Family). Also counted in family net worth.'], ['client', 'Aidi Wealth: client assets', 'Third-party assets advised or managed by Aidi Wealth. Not part of family net worth.'], ['venture', 'Venture positions', 'Aidi Angel Fund portfolio, by company (full positions).'], ['real_estate', 'Real estate', 'Property interests and estimated market values.']]
 const tab = ref('family'); const onlyFlags = ref(false)
 // Millions written as 2.00M by hand: the server and the browser shorten numbers differently.
 const usd = (v: number | string | null, c = 'USD') => { if (v === null || v === '') return '—'; const n = Number(v), big = Math.abs(n) >= 1e6
@@ -68,9 +68,9 @@ const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_
 <template>
   <section v-if="data">
     <p class="label">Family Office</p>
-    <div class="head"><div><h1>Investments &amp; AUM</h1><p class="lead">One list of every holding. The family's own account at Aidi Wealth (The Gbolade Family) shows under Main Fund and counts in family NAV; other clients' assets show under client assets. A holding added here or on a wealth client's Holdings tab is the same line, so add it once.</p></div><button v-if="canEdit" class="btn" @click="edit()">Add holding</button></div>
+    <div class="head"><div><h1>Investments &amp; AUM</h1><p class="lead">One list of every holding. The family's own account at Aidi Wealth (The Gbolade Family) shows under Main Fund and counts in family net worth; other clients' assets show under client assets. A holding added here or on a wealth client's Holdings tab is the same line, so add it once.</p></div><button v-if="canEdit" class="btn" @click="edit()">Add holding</button></div>
     <div class="kp">
-      <div class="k hero"><em>Family NAV (conservative)</em><b>{{ brief(usd(data.totals.nav)) }}</b><i>Management basis {{ usd(data.totals.mgmtNav) }}</i></div>
+      <div class="k hero"><em>Family net worth (conservative)</em><b>{{ brief(usd(data.totals.nav)) }}</b><i>Management basis {{ usd(data.totals.mgmtNav) }}</i></div>
       <div class="k"><em>Total assets</em><b>{{ brief(usd(data.totals.assets)) }}</b><i>less {{ usd(data.totals.liabilities) }} liabilities</i></div>
       <div class="k"><em>Aidi Wealth AUM</em><b>{{ brief(usd(data.totals.wealthAum)) }}</b><i>{{ usd(data.totals.clientAssets) }} client assets advised</i></div>
       <div class="k"><em>Venture positions</em><b>{{ brief(usd(data.totals.ventureValue + data.totals.ventureRealized)) }}</b><i>{{ usd(data.totals.ventureCost) }} invested · {{ data.totals.ventureCost ? ((data.totals.ventureValue + data.totals.ventureRealized) / data.totals.ventureCost).toFixed(2) + 'x' : '—' }}</i></div>
@@ -109,7 +109,7 @@ const ST: Record<string, string> = { active: 'Active', realized: 'Realized', at_
           <div class="label mtv"><span>{{ f.cap ? 'SAFE cap ' + usd(f.cap) : 'No cap on file' }}</span><button type="button" class="btn secondary" :disabled="!f.cap || !Number(f.last_valuation) || !Number(f.cost)" @click="markToValuation">Mark to valuation</button></div></template>
         <label class="label">Status<select v-model="f.status"><option v-for="(l, k) in ST" :key="k" :value="k">{{ l }}</option></select></label>
         <label class="label">Value as of<input v-model="f.as_of" type="date"></label>
-        <label class="cb"><input v-model="f.in_nav" type="checkbox"> Count in family NAV</label><label class="cb"><input v-model="f.in_aum" type="checkbox"> Count in reported AUM</label>
+        <label class="cb"><input v-model="f.in_nav" type="checkbox"> Count in family net worth</label><label class="cb"><input v-model="f.in_aum" type="checkbox"> Count in reported AUM</label>
         <label class="label w">Notes (start a line with FLAG: to mark something to resolve)<textarea v-model="f.notes" rows="3" maxlength="3000" /></label>
         <p v-if="msg" class="error w">{{ msg }}</p>
       </form>
