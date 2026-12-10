@@ -4,7 +4,7 @@ const { canPath } = useModuleAccess()
 // Financials. Finvry companies: always their own company. Aidi OS: the group (consolidated) or any fund, entity or company.
 useHead({ title: 'Financials' })
 interface Line { key: string; label: string; section: string }
-interface Subjects { company: { subject: string; name: string; currency: string; reporting: string | null; rate_as_of: string | null; structure?: 'single' | 'group' | null } | null; entities: { id: string; name: string; kind: string }[]; companies: { id: string; name: string; relationship: string }[]; currencies: string[]; lines: Line[]; derived: { key: string; label: string }[]; pages?: { id: string; name: string; currency: string | null; main: boolean; hidden?: boolean; group_role?: string }[]; paid?: boolean }
+interface Subjects { company: { subject: string; name: string; currency: string; reporting: string | null; rate_as_of: string | null; structure?: 'single' | 'group' | null } | null; entities: { id: string; name: string; kind: string; currency?: string | null }[]; companies: { id: string; name: string; relationship: string }[]; currencies: string[]; lines: Line[]; derived: { key: string; label: string }[]; pages?: { id: string; name: string; currency: string | null; main: boolean; hidden?: boolean; group_role?: string }[]; paid?: boolean }
 interface St { id: string | null; period_end: string; period_type: string; currency: string; lines: Record<string, number>; kpis: Record<string, number>; detail?: Record<string, number>; notes: string | null; show_to_lps: boolean; source: string; derived: Record<string, number | null>; cf_generated?: boolean; parts?: { who: string; currency: string; rate: number; uses: { quote: string; month: string; per_usd: number; source: 'book' | 'book_near' | 'history' | 'daily'; from_month?: string }[]; lines: Record<string, number> }[]; left_out?: string[]; eliminated?: { receivables: number; payables: number; equity: number; unreconciled: number; income: number; costs: number; items: { line: string; name: string; value: number; who: string }[] } }
 // The company (or the group) being viewed lives in the address (?s=), shared with every Financials sub-page.
 const fs = await useFinScope()
@@ -270,7 +270,7 @@ onMounted(() => { const q = useRoute().query; if (q.add === 'sub') pickPage('+ad
 async function fromSheet(ev: Event) {
   const f = (ev.target as HTMLInputElement).files?.[0]; if (!f) return
   busy.value = true; msg.value = ''
-  const fd = new FormData(); fd.append('file', f); fd.append('wanted', periodEnd.value || 'latest period')
+  const fd = new FormData(); fd.append('file', f); fd.append('wanted', periodEnd.value || 'latest period'); fd.append('currency', form.currency)
   try {
     const r = await $fetch<{ period_end: string | null; period_type: string; currency: string; lines: Record<string, number | null>; kpis: Record<string, number>; notes: string; document_id: string; more_periods: MorePeriod[]; categories?: { name: string; line: string; value: number }[] }>('/api/financials/extract', { method: 'POST', body: fd })
     // Every period in the file: this one in the form (with the company's own categories), the rest saved in one go.
@@ -424,7 +424,7 @@ const SECS = [['pl', 'Profit and loss', 'Revenue, costs and profit for the perio
     <AppModal :open="showForm" :title="rows.some((r) => r.period_end === periodEnd && r.period_type === form.period_type) ? 'Edit figures' : 'Add figures'" wide @close="showForm = false">
       <form id="finf" class="frm" @submit.prevent="save">
         <DropZone accept=".xlsx,.csv,.pdf,application/pdf" :disabled="busy" :label="busy ? 'Reading your file…' : 'Fill from a file'" hint="Excel, CSV or PDF (PDFs are read with AI; check every figure) · or click to choose" @change="fromSheet" />
-        <p class="hint tph">No sheet yet? <a href="/api/financials/template">Download the Finvry template</a>.</p>
+        <p class="hint tph">No sheet yet? <a :href="'/api/financials/template?currency=' + form.currency">Download the Finvry template</a> (in {{ form.currency }}).</p>
         <div v-if="more.length" class="more"><span><b>{{ more.length }} more period{{ more.length === 1 ? '' : 's' }} {{ srcTag === 'quickbooks' ? 'from QuickBooks' : 'in this file' }}</b>: {{ more.length > 6 ? more[0]!.period_end.slice(0, 7) + ' to ' + more[more.length - 1]!.period_end.slice(0, 7) : more.map((p) => p.period_end.slice(0, 7)).join(', ') }}.</span><button type="button" class="btn secondary sm" :disabled="moreBusy || !form.subject" @click="saveMore">{{ moreBusy ? 'Saving…' : 'Save these ' + more.length }}</button></div>
         <div v-if="form.subject && form.subject !== 'group'" class="srcs">
           <div class="src"><span class="sl"><b>Google Sheets</b><em>Share the sheet as "Anyone with the link: Viewer", then paste the link.</em></span><span class="sr"><input v-model="src.gs" placeholder="https://docs.google.com/spreadsheets/d/…"><button type="button" class="btn secondary sm" :disabled="!src.gs || !!src.busy" @click="fromGoogle">{{ src.busy === 'gs' ? 'Reading…' : 'Import' }}</button></span></div>

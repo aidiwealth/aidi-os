@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   // with its own accounts); companies and entities always are.
   // Hidden subsidiaries: admins only (seesHidden), and marked.
   const see = seesHidden()
-  const e = await db().query("SELECT e.id, e.name, e.kind, e.hidden FROM core.entities e WHERE e.status <> 'closed' AND ($1 OR NOT e.hidden) AND (e.kind NOT IN ('fund','spv') OR EXISTS (SELECT 1 FROM financials.statements s WHERE s.entity_id = e.id)) ORDER BY (e.kind IN ('fund','spv')) DESC, e.name", [see])
+  const e = await db().query("SELECT e.id, e.name, e.kind, e.hidden, e.currency FROM core.entities e WHERE e.status <> 'closed' AND ($1 OR NOT e.hidden) AND (e.kind NOT IN ('fund','spv') OR EXISTS (SELECT 1 FROM financials.statements s WHERE s.entity_id = e.id)) ORDER BY (e.kind IN ('fund','spv')) DESC, e.name", [see])
   const c = await db().query("SELECT id, name, relationship FROM portfolio.companies ORDER BY (relationship = 'subsidiary') DESC, name")
   const cur = await db().query<{ currency: string }>('SELECT DISTINCT currency FROM financials.statements ORDER BY 1')
   const org = (await currentOrg())!
