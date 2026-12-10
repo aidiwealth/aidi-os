@@ -133,14 +133,14 @@ export async function syncPlaidItem(it: PItem): Promise<{ added: number; modifie
     // The bank reports money out as a positive amount.
     return { entity: a.entity_id ?? it.entity_id, plaid: a.id, ref: t.transaction_id, date: t.date, description: t.name, vendor: t.merchant_name ?? null, amount: -t.amount, currency: t.iso_currency_code || t.unofficial_currency_code || 'USD', account: feedLabel(it.institution, a), bank_category: t.personal_finance_category?.primary ?? null, category: cardPay ? 'transfer' : card && t.amount < 0 ? 'other_income' : undefined }
   }
-  const added = await addToLedger('bank_feed', p.added.map(toRail).filter((x): x is RailTxn => !!x), it.entity_id ?? await companyEntityId())
+  const added = await addToLedger('bank_feed', p.added.map(toRail).filter((x): x is RailTxn => !!x), it.entity_id ?? await bankHomeEntityId())
   let modified = 0
   for (const t of p.modified) {
     const r = toRail(t); if (!r) continue
     const dir = r.amount < 0 ? 'out' : 'in', amt = Math.abs(r.amount)
     // Amounts in the company's currency and dollars keep their ratio to the new amount.
     const u = await db().query("UPDATE banking.ledger SET txn_date = $2, description = $3, direction = $4, amount_base = CASE WHEN amount = 0 THEN amount_base ELSE round(amount_base * $5 / amount, 2) END, amount_usd = CASE WHEN amount = 0 OR amount_usd IS NULL THEN amount_usd ELSE round(amount_usd * $5 / amount, 2) END, amount = $5 WHERE source = 'bank_feed' AND source_ref = $1", [r.ref, r.date, r.description.slice(0, 500), dir, amt])
-    if (!u.rowCount) modified += await addToLedger('bank_feed', [r], it.entity_id ?? await companyEntityId()); else modified++
+    if (!u.rowCount) modified += await addToLedger('bank_feed', [r], it.entity_id ?? await bankHomeEntityId()); else modified++
   }
   const gone = p.removed.map((x) => x.transaction_id)
   const removed = gone.length ? (await db().query("DELETE FROM banking.ledger WHERE source = 'bank_feed' AND source_ref = ANY($1::text[])", [gone])).rowCount ?? 0 : 0

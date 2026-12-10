@@ -26,7 +26,7 @@ export default defineEventHandler(async (event): Promise<Record<string, unknown>
   // Each account belongs to a company (set on the account, else its connection's, else the main company). When the
   // request names a company, only that company's accounts are shown and added into the bank total, for every
   // workspace kind (a Finvry company and a family office). The group view names no company and shows them all, each once.
-  const main = await companyEntityId().catch(() => null)
+  const main = await bankHomeEntityId().catch(() => null)
   const all0 = (await db().query<{ id: string; item_id: string; name: string; mask: string | null; type: string | null; subtype: string | null; currency: string; current: string | null; available: string | null; updated_at: string; institution: string | null; error: string | null; entity_id: string | null }>(
     'SELECT a.id, a.item_id, a.name, a.mask, a.type, a.subtype, a.currency, a.current::text, a.available::text, a.updated_at, i.institution, i.error, coalesce(a.entity_id, i.entity_id) AS entity_id FROM banking.plaid_accounts a JOIN banking.plaid_items i ON i.id = a.item_id WHERE i.wm_client_id IS NULL ORDER BY i.institution, a.name')).rows
     .map((a) => ({ ...a, entity_id: a.entity_id ?? main }))

@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'admin', 'gp')
   const b = z.object({ label: z.string().min(1).max(160), entity_id: z.string().uuid().nullable(), kind: z.enum(['bank', 'brokerage']).optional(), include_holdings: z.boolean().optional() }).safeParse(await readBody(event))
   if (!b.success) throw apiError('invalid', 'Invalid request.')
-  const sc = await forecastScope(event), e = b.data.entity_id ?? await companyEntityId()
+  const sc = await forecastScope(event), e = b.data.entity_id ?? await bankHomeEntityId()
   if (!e || !(sc.group ? sc.companies.some((c) => c.id === e) : sc.entity === e)) throw apiError('not_found', 'Not found', 404)
   await db().query(`INSERT INTO banking.account_settings (entity_id, account_label, kind, include_holdings) VALUES ($1, $2, coalesce($3, 'bank'), coalesce($4, true))
     ON CONFLICT (organization_id, entity_id, account_label) DO UPDATE SET kind = coalesce($3, banking.account_settings.kind), include_holdings = coalesce($4, banking.account_settings.include_holdings), updated_at = now()`,

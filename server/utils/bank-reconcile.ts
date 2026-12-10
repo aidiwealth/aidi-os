@@ -27,7 +27,7 @@ const SPEND_LINES: [string, string][] = [['cogs', 'Cost of revenue'], ['opex_pay
 const close = (a: number, b: number, rel: number, abs: number) => Math.abs(a - b) <= Math.max(abs, Math.abs(b) * rel)
 
 export async function reconView(sc: { group: boolean; entity: string | null; currency: string }, monthsBack = 12) {
-  const cur = sc.currency, rate = await rateTo(cur), main = await companyEntityId(), ent = sc.group ? null : sc.entity
+  const cur = sc.currency, rate = await rateTo(cur), main = await bankHomeEntityId(), ent = sc.group ? null : sc.entity
   const scope = sc.group ? 'group' : ent ?? 'group', subject = sc.group ? 'group' : ent ? 'entity:' + ent : 'group'
   const hidden = sc.group ? new Set((await db().query<{ id: string }>('SELECT id FROM core.entities WHERE hidden')).rows.map((r) => r.id)) : null
   const inScope = (e: string | null) => { const id = e ?? main; return (ent === null || id === ent) && !(hidden && id && hidden.has(id)) }

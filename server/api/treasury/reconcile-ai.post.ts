@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     await set('reading')
     const rv = await reconView(sc, 24), row = rv.rows.find((r) => r.month === month)
     if (!row) return { summary: 'No bank figures for this month yet.', suggestions: [], causes: [] }
-    const main = await companyEntityId(), rate = await rateTo(sc.currency)
+    const main = await bankHomeEntityId(), rate = await rateTo(sc.currency)
     const tx = (await db().query<{ id: string; d: string; vendor: string; description: string; direction: 'in' | 'out'; amount: number; currency: string; category: string | null; account: string | null }>(
       `SELECT id, txn_date::text AS d, vendor, left(description, 90) AS description, direction, amount::float, currency, category, account_label AS account FROM banking.ledger
         WHERE to_char(txn_date, 'YYYY-MM') = $1 AND ($2::uuid IS NULL OR coalesce(entity_id, $3::uuid) = $2) ORDER BY amount_usd DESC NULLS LAST, amount DESC LIMIT 220`, [month, sc.group ? null : sc.entity, main])).rows

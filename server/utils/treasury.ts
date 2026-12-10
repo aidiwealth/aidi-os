@@ -216,7 +216,7 @@ export const savingOf = (v: { status: string; monthly: number; saving_pct: numbe
 export interface TScope { group: boolean; entity: string | null; currency: string; until?: string }
 export async function rateTo(cur: string) { const m = new Map<string, number>(); return async (c: string) => { if (c === cur) return 1; if (!m.has(c)) m.set(c, (await fxRate(c, cur)) ?? 0); return m.get(c)! } }
 export async function treasuryView(sc: TScope) {
-  const cur = sc.currency, rate = await rateTo(cur), main = await companyEntityId(), ent = sc.group ? null : sc.entity
+  const cur = sc.currency, rate = await rateTo(cur), main = await bankHomeEntityId(), ent = sc.group ? null : sc.entity
   const raw = (await db().query<{ m: string; vendor_key: string; vendor: string; direction: string; category: string | null; currency: string; amt: string; last: string }>(
     `SELECT to_char(txn_date, 'YYYY-MM') AS m, vendor_key, max(vendor) AS vendor, direction, category, currency, sum(amount)::text AS amt, max(txn_date)::text AS last FROM banking.ledger
      WHERE txn_date >= date_trunc('month', now()) - interval '12 months' AND coalesce(category, '') NOT IN ('transfer', 'investment') AND ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1) AND NOT ($1::uuid IS NULL AND core.entity_hidden(coalesce(entity_id, $2::uuid))) GROUP BY 1, 2, 4, 5, 6`, [ent, main])).rows

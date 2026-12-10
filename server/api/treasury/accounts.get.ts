@@ -5,7 +5,7 @@
 import { isDebt } from '~/shared/bank'
 export default defineEventHandler(async (event) => {
   await requireRole(event, 'admin', 'gp', 'family')
-  const sc = await forecastScope(event), up = await uploadedAccounts(sc), rate = await rateTo(sc.currency), main = await companyEntityId()
+  const sc = await forecastScope(event), up = await uploadedAccounts(sc), rate = await rateTo(sc.currency), main = await bankHomeEntityId()
   const names = new Map(sc.companies.map((c) => [c.id, c.name]))
   let live = 0, liveAt: string | null = null
   const liveBy = new Map<string, number>(), liveAcc: { label: string; v: number }[] = []

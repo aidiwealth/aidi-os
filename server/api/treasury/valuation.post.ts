@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   const currency = /^[A-Z]{3}$/.test(field('currency')) ? field('currency') : 'USD', account = field('account').slice(0, 120)
   if (!account) throw apiError('invalid', 'Choose the account or give it a name.')
   const sc = await forecastScope(event), pick = z.string().uuid().safeParse(field('entity_id'))
-  const ent = !sc.group ? sc.entity : pick.success && sc.companies.some((c) => c.id === pick.data) ? pick.data : await companyEntityId()
+  const ent = !sc.group ? sc.entity : pick.success && sc.companies.some((c) => c.id === pick.data) ? pick.data : await bankHomeEntityId()
   if (!ent) throw apiError('invalid', 'Choose the company.')
   let rows: string[][]
   if (ext === 'csv') rows = parseCsvRows(file.data.toString('utf8'))

@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
    WHERE s.id = $1 AND s.skip AND i.wm_client_id IS NULL`, [id.data])).rows[0]
   if (!s0) throw apiError('not_found', 'Not found', 404)
   const scope = String(event.context.entityScope ?? '').split(',').filter(Boolean)
-  const co = s0.co ?? await companyEntityId().catch(() => null)
+  const co = s0.co ?? await bankHomeEntityId().catch(() => null)
   if (scope.length && (!co || !scope.includes(co))) throw apiError('not_found', 'Not found', 404)
   if (b.data.entity_id) {
     const t = (await db().query<{ hidden: boolean }>('SELECT hidden FROM core.entities WHERE id = $1', [b.data.entity_id])).rows[0]

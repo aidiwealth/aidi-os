@@ -8,7 +8,7 @@ export interface UpAccount { key: string; label: string; entity_id: string | nul
 export const accountKey = (entity: string | null, label: string) => (entity ?? '') + '|' + label
 
 export async function uploadedAccounts(sc: ForecastScope) {
-  const main = await companyEntityId(), ent = sc.group ? null : sc.entity
+  const main = await bankHomeEntityId(), ent = sc.group ? null : sc.entity
   const ids = sc.companies.map((c) => c.id), names = new Map(sc.companies.map((c) => [c.id, c.name]))
   const acc = (await db().query<{ entity_id: string | null; label: string; currency: string; n: number; d0: string; d1: string; tagged: number }>(
     `SELECT coalesce(entity_id, $2::uuid) AS entity_id, account_label AS label, mode() WITHIN GROUP (ORDER BY currency) AS currency, count(*)::int AS n,
@@ -55,7 +55,7 @@ export async function uploadedAccounts(sc: ForecastScope) {
 
 // Month-end balances for an account, from statements, that no remaining statement covers any more.
 async function dropBalances(entity: string | null, label: string, from: string | null, to: string | null) {
-  const main = await companyEntityId()
+  const main = await bankHomeEntityId()
   await db().query(`DELETE FROM banking.balances b WHERE b.source = 'statement' AND b.account_label = $1 AND coalesce(b.entity_id, $2::uuid) = coalesce($3::uuid, $2::uuid)
       AND ($4::date IS NULL OR b.as_of >= $4) AND ($5::date IS NULL OR b.as_of <= date_trunc('month', $5::date) + interval '1 month' - interval '1 day')
       AND NOT EXISTS (SELECT 1 FROM banking.uploads u WHERE u.account_label = b.account_label AND coalesce(u.entity_id, $2::uuid) = coalesce(b.entity_id, $2::uuid) AND b.as_of BETWEEN u.period_start AND u.period_end)`,
@@ -69,7 +69,7 @@ async function dropFile(docId: string | null) {
 
 // Delete one statement: the transactions it brought in, its balances (unless another statement covers them) and the file.
 export async function deleteUpload(id: string, allowed: string[]) {
-  const main = await companyEntityId()
+  const main = await bankHomeEntityId()
   const u = (await db().query<{ entity_id: string | null; account_label: string; period_start: string | null; period_end: string | null; doc_id: string | null }>(
     "SELECT entity_id, account_label, to_char(period_start, 'YYYY-MM-DD') AS period_start, to_char(period_end, 'YYYY-MM-DD') AS period_end, doc_id FROM banking.uploads WHERE id = $1", [id])).rows[0]
   if (!u || !allowed.includes(u.entity_id ?? main ?? '')) return null
@@ -82,7 +82,7 @@ export async function deleteUpload(id: string, allowed: string[]) {
 
 // Clear an uploaded account: every transaction it has (statements and linked-sheet rows), its balances and statements.
 export async function clearAccount(entity: string | null, label: string, allowed: string[]) {
-  const main = await companyEntityId(), e = entity ?? main
+  const main = await bankHomeEntityId(), e = entity ?? main
   if (!e || !allowed.includes(e)) return null
   const removed = (await db().query("DELETE FROM banking.ledger WHERE source = 'upload' AND account_label = $1 AND coalesce(entity_id, $2::uuid) = $3", [label, main, e])).rowCount ?? 0
   await db().query("DELETE FROM banking.balances WHERE source IN ('statement', 'sheet') AND account_label = $1 AND coalesce(entity_id, $2::uuid) = $3", [label, main, e])

@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
   w2.addRow(['Date', 'Payee', 'Amount', 'Who', 'Why']); head(w2, 1)
   for (const c of t.checks) w2.addRow([c.date, c.vendor, c.amount, c.spender ?? '', c.why + (c.count > 1 ? ' (' + c.count + ' payments)' : '')]).getCell(3).numFmt = money
   w2.columns.forEach((c, i) => (c.width = [12, 30, 14, 22, 50][i] ?? 12))
-  const main = await companyEntityId(), ent = sc.group ? null : sc.entity
+  const main = await bankHomeEntityId(), ent = sc.group ? null : sc.entity
   const pays = (await db().query<{ d: string; spender: string | null; vendor: string; description: string; amount: number; currency: string; category: string | null; account_label: string | null }>(
     "SELECT txn_date::text AS d, spender, vendor, description, amount::float, currency, category, account_label FROM banking.ledger WHERE direction = 'out' AND txn_date >= now() - interval '90 days' AND ($1::uuid IS NULL OR coalesce(entity_id, $2::uuid) = $1) ORDER BY txn_date DESC LIMIT 5000", [ent, main])).rows
   const w3 = wb.addWorksheet('Payments')

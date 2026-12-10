@@ -13,7 +13,7 @@ export async function syncBankCash(force = false): Promise<number> {
   last.set(org.id, Date.now())
   const companies = (await db().query<CustEntity>("SELECT id, name, currency, false AS main, hidden FROM core.entities WHERE status <> 'closed' ORDER BY name")).rows
   if (!companies.length) return 0
-  const main = await companyEntityId(), rate = await rateTo('USD')
+  const main = await bankHomeEntityId(), rate = await rateTo('USD')
   const cash = new Map<string, { v: number; n: number; at: string | null }>(), broker = new Map<string, { v: number; n: number; at: string | null }>()
   const add = (m: typeof cash, e: string, v: number, at: string | null) => { const x = m.get(e) ?? { v: 0, n: 0, at: null }; x.v += v; x.n++; if (at && (!x.at || at > x.at)) x.at = at; m.set(e, x) }
   // Live bank accounts (Plaid), not cards, loans or investment accounts.
