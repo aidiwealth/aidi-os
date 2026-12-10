@@ -83,8 +83,10 @@ const revD = computed(() => arcsOf(revL.value))
 // Trend: net worth line with today as a live dot.
 const tr = computed(() => {
   const pts = props.data.trend, v = pts.map((p) => p.v); if (v.length < 2) return null
-  const lo0 = Math.min(...v), hi0 = Math.max(...v), span = hi0 - lo0 || Math.abs(hi0) * 0.05 || 1
-  const lo = lo0 - span * 0.15, hi = hi0 + span * 0.15, W = 1000, H = 300
+  // The scale always spans at least 2% of the value, so a small move (e.g. $3k on $7.6M) reads as nearly flat
+  // instead of filling the chart top to bottom.
+  const lo0 = Math.min(...v), hi0 = Math.max(...v), s = Math.max(hi0 - lo0, Math.max(Math.abs(hi0), Math.abs(lo0)) * 0.02) || 1
+  const pad = (s - (hi0 - lo0)) / 2 + s * 0.15, lo = lo0 - pad, hi = hi0 + pad, W = 1000, H = 300
   const xy = v.map((x, i) => [(i / (v.length - 1)) * W, H - ((x - lo) / (hi - lo)) * H] as [number, number])
   // A smooth line that never overshoots the figures (monotone cubic, Fritsch–Carlson).
   const n = xy.length, dx = xy.map((p, i) => (i < n - 1 ? xy[i + 1]![0] - p[0] : 0)), sl = xy.map((p, i) => (i < n - 1 ? (xy[i + 1]![1] - p[1]) / dx[i]! : 0))
@@ -92,7 +94,10 @@ const tr = computed(() => {
   for (let i = 0; i < n - 1; i++) { if (sl[i] === 0) { m[i] = 0; m[i + 1] = 0; continue } const a = m[i]! / sl[i]!, b = m[i + 1]! / sl[i]!, h = a * a + b * b; if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * sl[i]!; m[i + 1] = t * b * sl[i]! } }
   let d = 'M' + xy[0]![0].toFixed(1) + ',' + xy[0]![1].toFixed(1)
   for (let i = 0; i < n - 1; i++) { const h = dx[i]! / 3, p1 = xy[i]!, p2 = xy[i + 1]!; d += ' C' + (p1[0] + h).toFixed(1) + ',' + (p1[1] + m[i]! * h).toFixed(1) + ' ' + (p2[0] - h).toFixed(1) + ',' + (p2[1] - m[i + 1]! * h).toFixed(1) + ' ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) }
-  const grid = [0.25, 0.5, 0.75].map((f) => ({ y: f * 100, v: hi - f * (hi - lo) }))
+  // Axis labels carry enough decimals to tell the grid lines apart ($7.70M, $7.66M, $7.62M).
+  const step = (hi - lo) / 4, big = Math.max(Math.abs(hi), Math.abs(lo)), unit = big >= 1e9 ? 1e9 : big >= 1e6 ? 1e6 : big >= 1e3 ? 1e3 : 1, suf = unit === 1e9 ? 'B' : unit === 1e6 ? 'M' : unit === 1e3 ? 'k' : ''
+  const dp = Math.min(3, Math.max(0, Math.ceil(-Math.log10(step / unit)))), tick = (x: number) => (x < 0 ? '−' : '') + '$' + (Math.abs(x) / unit).toFixed(dp) + suf
+  const grid = [0.25, 0.5, 0.75].map((f) => { const gv = hi - f * (hi - lo); return { y: f * 100, v: gv, l: tick(gv) } })
   const months = pts.map((p, i) => ({ x: (i / (pts.length - 1)) * 100, l: i === pts.length - 1 ? 'Today' : monthName(p.d).slice(0, 3) })).filter((_, i) => i % 2 === 0 || i === pts.length - 1)
   return { d, area: d + ' L' + W + ',' + H + ' L0,' + H + ' Z', last: xy[xy.length - 1]!, change: v[v.length - 1]! - v[0]!, grid, months, now: v[v.length - 1]! }
 })
@@ -148,7 +153,7 @@ const toggle = (zone: 'numbers' | 'panels', key: string) => emit('update:layout'
             <defs><linearGradient id="lbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2675b0" stop-opacity=".22" /><stop offset="1" stop-color="#2675b0" stop-opacity="0" /></linearGradient></defs>
             <line v-for="g in tr.grid" :key="g.y" x1="0" x2="1000" :y1="g.y * 3" :y2="g.y * 3" stroke="#0f1115" stroke-opacity=".07" stroke-dasharray="4 6" vector-effect="non-scaling-stroke" />
             <path :d="tr.area" fill="url(#lbg)" /><path :d="tr.d" fill="none" stroke="#1c547d" stroke-width="3.5" stroke-linecap="round" vector-effect="non-scaling-stroke" /></svg>
-            <span v-for="g in tr.grid" :key="'l' + g.y" class="yl" :style="{ top: g.y + '%' }">{{ short(g.v) }}</span>
+            <span v-for="g in tr.grid" :key="'l' + g.y" class="yl" :style="{ top: g.y + '%' }">{{ g.l }}</span>
             <div class="dot" :style="{ left: tr.last[0] / 10 + '%', top: tr.last[1] / 3 + '%' }" /><span class="nowl" :style="{ top: tr.last[1] / 3 + '%' }">{{ short(tr.now) }}</span></div>
           <div v-if="tr" class="ax"><span v-for="m in tr.months" :key="m.x" :style="{ left: m.x + '%' }">{{ m.l }}</span></div><p v-else class="mut">Not enough history yet.</p></template>
         <template v-else-if="p.key === 'revenue_by'"><h3>{{ PAN.revenue_by }} <small>this year</small></h3>
