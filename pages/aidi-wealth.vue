@@ -3,7 +3,7 @@
 // name and email), one question each, answered with cards. We then email a link to the onboarding conversation; an
 // adviser approves before the dashboard opens. Bot-checked from the first screen.
 definePageMeta({ layout: false })
-useHead({ title: 'Let\'s begin · Aidi Wealth', meta: [{ name: 'description', content: 'Financial planning and investing with Aidi Wealth. A few taps, then a short conversation that builds your plan.' }] })
+useHead({ title: 'Let\'s begin · Aidi', meta: [{ name: 'description', content: 'Financial planning and investing with Aidi. A few taps, then a short conversation that builds your plan.' }] })
 const HELP: [string, string, string][] = [['plan', 'A financial plan', 'Where you stand, what to do next'], ['investing', 'Investing', 'US stocks, ETFs and crypto'], ['retirement', 'Retirement', 'On track for when you stop'], ['children', 'Saving for children', 'Education and their future'], ['metals', 'Gold and silver', 'Held in a secure vault'], ['everything', 'Everything', 'The whole picture']]
 const AMT: [string, string][] = [['under_50k', 'Under $50k'], ['50k_250k', '$50k – $250k'], ['250k_1m', '$250k – $1M'], ['over_1m', 'Over $1M']]
 const f = reactive({ name: '', email: '', country: '', phone: '', help: [] as string[], amount: '', source: '', website_hp: '' })
@@ -22,7 +22,7 @@ async function next() {
 <template>
   <div class="aw">
     <aside class="lf">
-      <a href="https://aidiwealth.com" class="br" aria-label="Aidi Wealth"><AidiWordmark /><span>Wealth</span></a>
+      <a href="https://joinaidi.com" class="br" aria-label="Aidi"><AidiWordmark /><span>Wealth</span></a>
       <h1>{{ done ? 'Check your email.' : step === 1 ? 'Let\'s start with where you are.' : step === 2 ? 'What matters to you?' : step === 3 ? 'Roughly how much?' : 'Last, how do we reach you?' }}</h1>
       <p>{{ done ? 'We\'ve sent a link to ' + f.email + '. It opens a short conversation, about 8 minutes, that builds your plan. An adviser then looks over your answers, usually within one working day.' : 'A few taps, then your email. We\'ll send a link to a short conversation with our assistant that builds your plan.' }}</p>
       <ul><li>No million-dollar minimum</li><li>Stocks, T-bills, gold and digital assets</li><li>A person reviews every plan</li></ul>
