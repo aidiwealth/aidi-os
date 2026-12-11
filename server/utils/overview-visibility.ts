@@ -14,7 +14,11 @@ export async function overviewVisibility(): Promise<Record<string, string[]>> {
 export async function overviewAllowed(roles: string[]): Promise<Set<string>> {
   const cfg = await overviewVisibility()
   if (roles.includes('admin')) return new Set(OVERVIEW_SECTIONS.map((s) => s.key))
-  return new Set(OVERVIEW_SECTIONS.filter((s) => !cfg[s.key] || cfg[s.key]!.some((r) => roles.includes(r))).map((s) => s.key))
+  // Until an admin sets what GP2 sees ("Who sees what"), GP2 sees what GPs see: the sections only carry the venture
+  // capital areas GP2 can use, so nothing from the rest of the group reaches it.
+  const gp2Set = Object.values(cfg).some((a) => Array.isArray(a) && a.includes('gp2'))
+  const eff = roles.includes('gp2') && !gp2Set ? [...roles, 'gp'] : roles
+  return new Set(OVERVIEW_SECTIONS.filter((s) => !cfg[s.key] || cfg[s.key]!.some((r) => eff.includes(r))).map((s) => s.key))
 }
 export async function assertOverviewTab(roles: string[], key: string): Promise<void> {
   if (!(await overviewAllowed(roles)).has(key)) throw apiError('forbidden', 'Your admin has not shared this with your role.', 403)
