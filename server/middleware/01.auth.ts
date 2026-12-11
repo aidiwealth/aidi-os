@@ -1,10 +1,11 @@
 // Every /api route needs a signed-in user unless it is on this allow-list (public endpoints sit above the gate).
 // The signed-in person's workspace becomes the database context for the whole request.
 const PUBLIC = ['/api/ping', '/api/health', '/api/auth/request', '/api/auth/verify-otp', '/api/auth/magic', '/api/auth/logout', '/api/auth/return', '/api/auth/handoff']
-// GP2: Aidi Ventures' venture capital only (pitches, pipeline, portfolio, funds and LPs, credit, VC analytics). Inside
+// GP2: Aidi Ventures' venture capital only (pitches, pipeline, portfolio, funds and LPs, credit, VC analytics, plus
+// tasks, meeting minutes, LP and partner contacts, LP reports, decks and the investor page). Inside
 // those areas it works as a GP; sign-in, its own account, the menu, notifications and Overview stay open; everything
 // else answers "no access". Deal and loan files, and the fund vehicles to pick from, are opened narrowly (see the routes).
-const GP2_VC = /^\/api\/(deals|pipeline|portfolio|funds|vc|credit|analytics)(\/|$)/
+const GP2_VC = /^\/api\/(deals|pipeline|portfolio|funds|vc|credit|analytics|tasks|meetings|crm|updates|investors|investor-page|sharing|documents\/decks|ai\/write|media|charts|company\/logo)(\/|$)/
 const GP2_OPEN = /^\/api\/(auth|account|modules|notifications|overview)(\/|$)/
 const GP2_NARROW = /^\/api\/(documents\/[0-9a-f-]{36}\/download|entities)$/
 const SUPPORT_OK = /^\/api\/(auth\/(logout|return)|notifications\/seen)$/
@@ -22,6 +23,7 @@ export default defineEventHandler(async (event) => {
   // keeps its own role. Documents: only downloading services and support files.
   if (s.roles.includes('services') && /^\/api\/(services|cs-analytics)(\/|$)/.test(path)) s.roles = [...s.roles, 'team']
   if (s.roles.includes('gp2') && !s.roles.some((r) => ['admin', 'gp', 'team', 'family', 'services'].includes(r))) {
+    event.context.gp2Only = true
     if (GP2_VC.test(path)) s.roles = [...s.roles, 'gp']
     else if (GP2_NARROW.test(path) && event.method === 'GET') { s.roles = [...s.roles, 'gp']; event.context.gp2 = true }
     else if (!GP2_OPEN.test(path)) throw apiError('forbidden', 'Your access covers Aidi Ventures venture capital only.', 403)
@@ -50,6 +52,13 @@ export default defineEventHandler(async (event) => {
       const all = sc.tree?.length ? (await asPlatform(() => db().query<{ id: string }>('WITH RECURSIVE t AS (SELECT id FROM core.entities WHERE id = ANY($1::uuid[]) UNION SELECT e.id FROM core.entities e JOIN t ON e.parent_id = t.id) SELECT id FROM t', [sc.tree]))).rows.map((r) => r.id) : []
       event.context.entityScope = [...new Set([...all, ...(sc.only ?? [])])].join(',') || '00000000-0000-0000-0000-000000000000'
     }
+  }
+  // GP2 sees the meeting minutes of the venture side only (Aidi Ventures and the companies under it, funds and SPVs),
+  // plus meetings it created or attended — unless an admin already limited the role to particular companies.
+  if (event.context.gp2Only && !event.context.entityScope && /^\/api\/meetings(\/|$)/.test(path)) {
+    const v = (await asPlatform(() => db().query<{ id: string }>(`WITH RECURSIVE t AS (SELECT id FROM core.entities WHERE organization_id = $1 AND (name ILIKE 'aidi ventures%' OR kind IN ('fund', 'spv'))
+      UNION SELECT e.id FROM core.entities e JOIN t ON e.parent_id = t.id) SELECT id FROM t`, [s.orgId]))).rows.map((r) => r.id)
+    event.context.entityScope = v.join(',') || '00000000-0000-0000-0000-000000000000'
   }
   // Customer revenue is kept per company: work out which one (or the whole group) this request is for.
   if (s.orgId && (/^\/api\/financials(\/|$)/.test(path) || getQuery(event).cust !== undefined || event.context.entityScope)) event.context.custEntity = await resolveCustEntity(event)

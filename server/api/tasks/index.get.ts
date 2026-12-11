@@ -5,6 +5,8 @@ export default defineEventHandler(async (event) => {
   const q = getQuery(event)
   const gp = isTaskGp(user.roles)
   const where: string[] = [TASK_SEE]; const args: unknown[] = [user.userId, gp]
+  // GP2 works on Aidi Ventures only: its tasks, plus anything assigned to or created by it.
+  if (event.context.gp2Only) where.push("(t.business = 'ventures' OR t.assignee_id = $1 OR t.created_by = $1)")
   if (q.view !== 'all') where.push(`(t.assignee_id = $1 OR (t.assignee_group = 'team') OR (t.assignee_group = 'gp' AND $2::boolean))`)
   if (q.status === 'done') where.push("t.status = 'done'")
   else if (q.status !== 'all') where.push("(t.status <> 'done' OR t.completed_at > now() - interval '7 days')")
