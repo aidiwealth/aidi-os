@@ -62,6 +62,10 @@ const sub = (l: L) => l.accounts.reduce((s, a) => s + (a.balance ?? 0), 0)
 const nAcc = computed(() => rows.value.length)
 const latest = computed(() => (data.value?.links ?? []).map((l) => l.last_sync).filter(Boolean).sort().pop() ?? null)
 const menu = ref('')
+// Each brokerage folds to its header; which ones are open is remembered in this browser (all closed at first).
+const opened = ref<string[]>([])
+onMounted(() => { try { opened.value = JSON.parse(localStorage.getItem('inv_open') || '[]') } catch { /* private mode */ } })
+function fold(id: string) { opened.value = opened.value.includes(id) ? opened.value.filter((x) => x !== id) : [...opened.value, id]; try { localStorage.setItem('inv_open', JSON.stringify(opened.value)) } catch { /* private mode */ } }
 const short = (n: string) => n.replace(/\s*[·•]{1,2}\s*(\d{3,4})$/, '').trim()
 const mask = (n: string) => n.match(/(\d{3,4})$/)?.[1] ?? ''
 const initials = (s: string | null) => (s ?? 'B').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -81,9 +85,11 @@ const initials = (s: string | null) => (s ?? 'B').split(/\s+/).map((w) => w[0]).
       </div>
     </div>
     <div v-for="l in data.links" :key="l.id" class="bk">
-      <div class="bh">
-        <span class="mono">{{ initials(l.institution) }}</span>
-        <div class="bn"><b>{{ l.institution ?? 'Brokerage' }}</b><span>{{ l.client ?? l.entity ?? 'Unassigned' }} · updated {{ when(l.last_sync) }}</span></div>
+      <div class="bh" :class="{ shut: !opened.includes(l.id) }">
+        <button class="fold" type="button" :aria-expanded="opened.includes(l.id)" @click="fold(l.id)">
+          <i class="ch" aria-hidden="true">▸</i><span class="mono">{{ initials(l.institution) }}</span>
+          <span class="bn"><b>{{ l.institution ?? 'Brokerage' }}</b><span>{{ l.client ?? l.entity ?? 'Unassigned' }} · {{ l.accounts.length }} account{{ l.accounts.length === 1 ? '' : 's' }} · updated {{ when(l.last_sync) }}</span></span>
+        </button>
         <span v-if="l.in_cash" class="tag on">In cash today</span>
         <b class="bs">{{ money(sub(l)) }}</b>
         <div class="mw"><button class="kb" type="button" :aria-expanded="menu === l.id" aria-label="Options" @click="menu = menu === l.id ? '' : l.id">⋯</button>
@@ -94,6 +100,7 @@ const initials = (s: string | null) => (s ?? 'B').split(/\s+/).map((w) => w[0]).
           </div></div>
       </div>
       <p v-if="l.status === 'error'" class="error sm">{{ l.error }}</p>
+      <template v-if="opened.includes(l.id)">
       <div v-for="a in l.accounts" :key="a.account_id" class="ar" :class="{ zero: !a.balance }">
         <span class="an">{{ short(a.name) }}<em v-if="mask(a.name)">··{{ mask(a.name) }}</em></span>
         <span class="tag" :class="kindOf(a)">{{ KIND[kindOf(a)] }}</span>
@@ -101,6 +108,7 @@ const initials = (s: string | null) => (s ?? 'B').split(/\s+/).map((w) => w[0]).
         <b class="av">{{ money(a.balance, a.currency ?? 'USD') }}</b>
       </div>
       <p v-if="!l.accounts.length" class="mut sm pad">Balances appear once the brokerage has sent them.</p>
+      </template>
     </div>
     <p v-if="!data.links.length" class="mut sm">No investment accounts yet. Connect Charles Schwab, Fidelity, Robinhood and others to see their balances here.</p>
     <p v-else-if="rows.some((r) => r.k === 'retirement')" class="ft">Retirement accounts can't be spent without penalties, so leave them out of cash today unless you mean to count them.</p>
@@ -119,6 +127,11 @@ const initials = (s: string | null) => (s ?? 'B').split(/\s+/).map((w) => w[0]).
 .lg { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--c-muted); } .lg span { display: inline-flex; align-items: center; gap: 6px; } .lg i { width: 8px; height: 8px; display: inline-block; } .lg b { color: var(--c-ink); font-weight: 600; font-variant-numeric: tabular-nums; } .lg em { font-style: normal; }
 .bk { border: 1px solid var(--c-line-soft, #e6e8ec); }
 .bh { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--c-line-soft, #e6e8ec); }
+.bh.shut { border-bottom: 0; }
+.fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.fold:focus-visible { outline: 2px solid var(--c-blue, #3d7fb8); outline-offset: 3px; }
+.ch { font-style: normal; font-size: 12px; color: var(--c-muted, #7a8190); transition: transform .15s; width: 10px; }
+.fold[aria-expanded="true"] .ch { transform: rotate(90deg); }
 .mono { width: 34px; height: 34px; flex: none; display: grid; place-items: center; background: #eef0f6; color: var(--c-navy); font-weight: 700; font-size: 12.5px; }
 .bn { display: flex; flex-direction: column; min-width: 0; flex: 1; } .bn b { font-size: 14.5px; color: var(--c-ink); } .bn span { font-size: 12px; color: var(--c-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bs { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--c-ink); }
