@@ -29,7 +29,7 @@ const see = (k: string) => !data.value?.sections || data.value.sections.includes
 // Admins: who sees what, per role.
 interface Vis { sections: { key: string; label: string; tab?: boolean }[]; roles: string[]; visible: Record<string, string[]> }
 const vis = reactive({ open: false, busy: false, msg: '', data: null as Vis | null })
-const ROLE_LABEL: Record<string, string> = { gp: 'GP', team: 'Team', family: 'Family', adviser: 'Adviser' }
+const ROLE_LABEL: Record<string, string> = { gp: 'GP', gp2: 'GP2', team: 'Team', family: 'Family', adviser: 'Adviser' }
 async function openVis() { vis.open = true; vis.msg = ''; try { vis.data = await $fetch<Vis>('/api/overview/visibility') } catch { vis.msg = 'Could not load.' } }
 const allowedFor = (k: string, r: string) => !!vis.data?.visible[k]?.includes(r)
 function flip(k: string, r: string) { if (!vis.data) return; const cur = new Set(vis.data.visible[k] ?? []); if (cur.has(r)) cur.delete(r); else cur.add(r); vis.data.visible[k] = [...cur] }

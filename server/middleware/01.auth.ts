@@ -1,6 +1,12 @@
 // Every /api route needs a signed-in user unless it is on this allow-list (public endpoints sit above the gate).
 // The signed-in person's workspace becomes the database context for the whole request.
 const PUBLIC = ['/api/ping', '/api/health', '/api/auth/request', '/api/auth/verify-otp', '/api/auth/magic', '/api/auth/logout', '/api/auth/return', '/api/auth/handoff']
+// GP2: Aidi Ventures' venture capital only (pitches, pipeline, portfolio, funds and LPs, credit, VC analytics). Inside
+// those areas it works as a GP; sign-in, its own account, the menu, notifications and Overview stay open; everything
+// else answers "no access". Deal and loan files, and the fund vehicles to pick from, are opened narrowly (see the routes).
+const GP2_VC = /^\/api\/(deals|pipeline|portfolio|funds|vc|credit|analytics)(\/|$)/
+const GP2_OPEN = /^\/api\/(auth|account|modules|notifications|overview)(\/|$)/
+const GP2_NARROW = /^\/api\/(documents\/[0-9a-f-]{36}\/download|entities)$/
 const SUPPORT_OK = /^\/api\/(auth\/(logout|return)|notifications\/seen)$/
 const SUPPORT_NEVER = /^\/api\/(wallet|billing|company\/plan|company\/partner|api-keys|account|admin|integrations|plaid|auth|team|modules|settings\/(security|mfa))(\/|$)|\/(e?sign|signature)(\/|$)/
 export default defineEventHandler(async (event) => {
@@ -15,6 +21,11 @@ export default defineEventHandler(async (event) => {
   // The services desk role works the services area as team; elsewhere (records of other modules, the group library) it
   // keeps its own role. Documents: only downloading services and support files.
   if (s.roles.includes('services') && /^\/api\/(services|cs-analytics)(\/|$)/.test(path)) s.roles = [...s.roles, 'team']
+  if (s.roles.includes('gp2') && !s.roles.some((r) => ['admin', 'gp', 'team', 'family', 'services'].includes(r))) {
+    if (GP2_VC.test(path)) s.roles = [...s.roles, 'gp']
+    else if (GP2_NARROW.test(path) && event.method === 'GET') { s.roles = [...s.roles, 'gp']; event.context.gp2 = true }
+    else if (!GP2_OPEN.test(path)) throw apiError('forbidden', 'Your access covers Aidi Ventures venture capital only.', 403)
+  }
   // Support access ("Log in as"): view only unless changes were allowed when it started. Money, plan and billing,
   // keys, team and sign-in settings, switching workspace and signing documents are never done on someone's behalf.
   if (s.support && !['GET', 'HEAD', 'OPTIONS'].includes(event.method) && !SUPPORT_OK.test(path)) {

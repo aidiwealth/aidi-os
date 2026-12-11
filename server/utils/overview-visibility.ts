@@ -5,7 +5,7 @@ export const OVERVIEW_SECTIONS: { key: string; label: string; tab?: boolean }[] 
   { key: 'attention', label: 'Needs attention' }, { key: 'activity', label: 'Recent activity' }, { key: 'meetings', label: 'Team meetings' },
   { key: 'tab_vc', label: 'Venture capital tab', tab: true }, { key: 'tab_fo', label: 'Family office tab', tab: true }, { key: 'tab_cs', label: 'Client services tab', tab: true }, { key: 'tab_wm', label: 'Wealth management tab', tab: true }
 ]
-export const OVERVIEW_ROLES = ['gp', 'team', 'family', 'adviser'] as const
+export const OVERVIEW_ROLES = ['gp', 'gp2', 'team', 'family', 'adviser'] as const
 export async function overviewVisibility(): Promise<Record<string, string[]>> {
   const v = (await currentOrg())?.settings.overview_visible
   return v && typeof v === 'object' ? v as Record<string, string[]> : {}

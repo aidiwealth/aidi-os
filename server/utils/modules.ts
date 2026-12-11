@@ -4,13 +4,13 @@ import type { H3Event } from 'h3'
 
 export interface ModuleDef { code: string; group: 'vc' | 'fin' | 'fo' | 'cs' | 'admin' | 'wm'; label: string; to: string; roles: string[]; api: string[]; pages: string[]; switchable: boolean }
 export const MODULES: ModuleDef[] = [
-  { code: 'pitches', group: 'vc', label: 'Pitches', to: '/deals', roles: ['gp', 'team'], api: ['/api/deals', '/api/public/pitch'], pages: ['/deals'], switchable: true },
-  { code: 'pipeline', group: 'vc', label: 'Pipeline', to: '/pipeline', roles: ['gp', 'team'], api: ['/api/pipeline'], pages: ['/pipeline'], switchable: true },
-  { code: 'portfolio', group: 'vc', label: 'Portfolio', to: '/portfolio', roles: ['gp', 'team'], api: ['/api/portfolio', '/api/public/report'], pages: ['/portfolio', '/report'], switchable: true },
-  { code: 'funds', group: 'vc', label: 'Funds & LPs', to: '/funds', roles: ['gp', 'team'], api: ['/api/funds', '/api/vc'], pages: ['/funds'], switchable: true },
+  { code: 'pitches', group: 'vc', label: 'Pitches', to: '/deals', roles: ['gp', 'gp2', 'team'], api: ['/api/deals', '/api/public/pitch'], pages: ['/deals'], switchable: true },
+  { code: 'pipeline', group: 'vc', label: 'Pipeline', to: '/pipeline', roles: ['gp', 'gp2', 'team'], api: ['/api/pipeline'], pages: ['/pipeline'], switchable: true },
+  { code: 'portfolio', group: 'vc', label: 'Portfolio', to: '/portfolio', roles: ['gp', 'gp2', 'team'], api: ['/api/portfolio', '/api/public/report'], pages: ['/portfolio', '/report'], switchable: true },
+  { code: 'funds', group: 'vc', label: 'Funds & LPs', to: '/funds', roles: ['gp', 'gp2', 'team'], api: ['/api/funds', '/api/vc'], pages: ['/funds'], switchable: true },
   { code: 'directory', group: 'vc', label: 'Fund services', to: '/directory', roles: ['gp', 'team', 'family', 'adviser'], api: ['/api/directory'], pages: ['/directory'], switchable: true },
-  { code: 'credit', group: 'vc', label: 'Credit', to: '/credit', roles: ['gp', 'team'], api: ['/api/credit', '/api/public/cron/credit'], pages: ['/credit'], switchable: true },
-  { code: 'analytics', group: 'vc', label: 'Analytics', to: '/analytics', roles: ['gp', 'team', 'family'], api: ['/api/analytics'], pages: ['/analytics'], switchable: true },
+  { code: 'credit', group: 'vc', label: 'Credit', to: '/credit', roles: ['gp', 'gp2', 'team'], api: ['/api/credit', '/api/public/cron/credit'], pages: ['/credit'], switchable: true },
+  { code: 'analytics', group: 'vc', label: 'Analytics', to: '/analytics', roles: ['gp', 'gp2', 'team', 'family'], api: ['/api/analytics'], pages: ['/analytics'], switchable: true },
   { code: 'financials', group: 'fin', label: 'Financials', to: '/financials', roles: ['gp', 'team', 'family'], api: ['/api/financials'], pages: ['/financials'], switchable: true },
   { code: 'contacts', group: 'fin', label: 'Contacts', to: '/contacts', roles: ['gp', 'team'], api: ['/api/crm/contacts', '/api/crm/lists', '/api/crm/fields', '/api/crm/notes'], pages: ['/contacts'], switchable: true },
   { code: 'fundraising', group: 'fin', label: 'Fundraising', to: '/fundraising', roles: ['gp', 'team'], api: ['/api/fundraising', '/api/crm/pipelines', '/api/crm/deals', '/api/crm/stages', '/api/crm/meetings', '/api/crm/calendar', '/api/crm/investors'], pages: ['/fundraising'], switchable: true },

@@ -13,7 +13,7 @@ const { data: me } = __p95_2
 const isAdmin = computed(() => (me.value?.roles ?? []).includes('admin'))
 const isCo = computed(() => me.value?.org?.kind === 'company')
 const AIDI_ROLES = [
-  { v: 'admin', label: 'Admin' }, { v: 'gp', label: 'GP' }, { v: 'team', label: 'Team' }, { v: 'family', label: 'Family' },
+  { v: 'admin', label: 'Admin' }, { v: 'gp', label: 'GP' }, { v: 'gp2', label: 'GP2 · Aidi Ventures only' }, { v: 'team', label: 'Team' }, { v: 'family', label: 'Family' },
   { v: 'adviser', label: 'Adviser' }, { v: 'founder', label: 'Founder' }, { v: 'investor', label: 'Investor' }, { v: 'client', label: 'Client' }, { v: 'wealth_client', label: 'Wealth client' }
 ]
 const CO_ROLES = [{ v: 'admin', label: 'Admin · billing, plan and team' }, { v: 'gp', label: 'Founder · every company feature' }, { v: 'team', label: 'Team member · day-to-day work' }]

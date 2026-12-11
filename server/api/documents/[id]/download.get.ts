@@ -11,6 +11,13 @@ export default defineEventHandler(async (event) => {
   // The services desk opens services and support files only (as team would); nothing from the group library.
   if (d && deskOnly && !['services', 'support'].includes(d.area)) throw apiError('not_found', 'Document not found', 404)
   if (!d || !canSee(deskOnly ? [...user.roles, 'team'] : user.roles, d.sensitivity)) throw apiError('not_found', 'Document not found', 404)
+  // GP2 opens only files attached to venture records: pitch and deal decks, deal files, portfolio reports, credit files.
+  if (d && event.context.gp2 && d.uploaded_by !== user.userId) {
+    const vc = await db().query(`SELECT 1 WHERE EXISTS (SELECT 1 FROM deals.pitches WHERE deck_document_id = $1) OR EXISTS (SELECT 1 FROM deals.deals WHERE deck_document_id = $1)
+      OR EXISTS (SELECT 1 FROM deals.deal_events WHERE document_id = $1) OR EXISTS (SELECT 1 FROM portfolio.requests WHERE file_document_id = $1)
+      OR EXISTS (SELECT 1 FROM credit.covenant_checks WHERE document_id = $1) OR EXISTS (SELECT 1 FROM credit.checks WHERE document_id = $1)`, [id.data])
+    if (!vc.rowCount) throw apiError('not_found', 'Document not found', 404)
+  }
   // Library documents not tied to one of their companies stay hidden from someone limited to some companies.
   const scope = String(event.context.entityScope ?? '')
   if (scope && d.area === 'org' && d.uploaded_by !== user.userId && !(d.entity_id && scope.split(',').includes(d.entity_id))) throw apiError('not_found', 'Document not found', 404)

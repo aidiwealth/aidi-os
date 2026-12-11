@@ -16,7 +16,7 @@ const [__p1750_0, __p1750_1] = await Promise.all([
   useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me' })])
 const { data, refresh } = __p1750_0
 const { data: me } = __p1750_1
-const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'admin'].includes(r)))
+const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'gp2', 'admin'].includes(r)))
 useHead({ title: () => data.value?.fund.name ?? 'Fund' })
 const { money, x, pct, day } = useMoney()
 const cur = computed(() => data.value?.fund.currency ?? 'USD')
