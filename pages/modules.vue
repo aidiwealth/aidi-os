@@ -8,9 +8,9 @@ const groups = computed(() => {
   return Object.values(g)
 })
 const msg = ref('')
-const ROLE: Record<string, string> = { admin: 'Admin', gp: 'GP / founder', team: 'Team', family: 'Family', adviser: 'Adviser', services: 'Services desk' }
+const ROLE: Record<string, string> = { admin: 'Admin', gp: 'GP / founder', gp2: 'GP2', team: 'Team', family: 'Family', adviser: 'Adviser', services: 'Services desk' }
 const { data: meM } = await useFetch<{ org: { kind: string } | null; platform?: boolean }>('/api/auth/me', { key: 'me' })
-const PICK = computed(() => (meM.value?.org?.kind === 'company' ? ['gp', 'team'] : ['gp', 'team', 'family', 'adviser', 'services']))
+const PICK = computed(() => (meM.value?.org?.kind === 'company' ? ['gp', 'team'] : ['gp', 'gp2', 'team', 'family', 'adviser', 'services']))
 async function setRoles(m: Mod, role: string, on: boolean) { const cur = new Set(m.roles ?? []); cur.delete('admin'); if (on) cur.add(role); else cur.delete(role); msg.value = ''; try { await $fetch('/api/admin/module-roles', { method: 'POST', body: { code: m.code, roles: [...cur] } }); await refresh(); await refreshNuxtData() } catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.' } }
 async function resetRoles(m: Mod) { await $fetch('/api/admin/module-roles', { method: 'POST', body: { code: m.code, roles: [] } }); await refresh(); await refreshNuxtData() }
 const { data: con, refresh: refreshCon } = await useFetch<{ rows: { id: string; name: string; email: string; console: string | null }[]; canEdit: boolean; me: string }>('/api/platform/staff/members', { key: 'console-members', default: () => ({ rows: [], canEdit: false, me: '' }), server: false })

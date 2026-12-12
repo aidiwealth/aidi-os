@@ -2,7 +2,7 @@
 import { z } from 'zod'
 export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'admin')
-  const b = z.object({ code: z.string().max(40), roles: z.array(z.enum(['gp', 'team', 'family', 'adviser', 'services', 'founder', 'investor'])).max(8) }).safeParse(await readBody(event))
+  const b = z.object({ code: z.string().max(40), roles: z.array(z.enum(['gp', 'gp2', 'team', 'family', 'adviser', 'services', 'founder', 'investor'])).max(9) }).safeParse(await readBody(event))
   if (!b.success || !MODULES.some((m) => m.code === b.data.code)) throw apiError('invalid', 'Invalid request.')
   const org = (await currentOrg())!
   const cur = { ...((org.settings as Record<string, unknown>).module_roles as Record<string, string[]> | undefined ?? {}) }
