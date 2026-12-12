@@ -52,8 +52,9 @@ const status = (p: P) => (p.blocked ? 'Do not email' : !p.subscribed ? 'Unsubscr
         <p v-if="!ls?.lists.length" class="mut pad">No campaign lists yet.</p></div>
       <div class="box lp">
         <template v-if="cur"><div class="lt"><h3>{{ cur.list.name }}</h3><span class="mut">{{ cur.people.length }} people</span><button class="lk dn" @click="delList">Delete list</button></div>
-          <div class="ad"><textarea v-model="add.text" rows="4" placeholder="One per line: Jane Doe <jane@example.com>, or jane@example.com, Jane Doe, or just emails" />
-            <div class="ar2"><label class="btn secondary fl">Upload CSV<input type="file" accept=".csv,.txt" @change="fromFile"></label><span class="mut">{{ parsed.length }} {{ parsed.length === 1 ? 'address' : 'addresses' }} found</span><button class="btn" :disabled="!parsed.length || add.busy" @click="addPeople">{{ add.busy ? 'Adding…' : 'Add to list' }}</button></div>
+          <div class="ad"><DropZone accept=".csv,.txt" no-tip label="Drop a CSV of people here, or click to choose" hint="Any CSV with an email column; a name column is used when there is one" @change="fromFile" />
+            <textarea v-model="add.text" rows="4" class="pt" placeholder="Or paste, one per line: Jane Doe <jane@example.com>, or jane@example.com, Jane Doe, or just emails" />
+            <div class="ar2"><span class="mut">{{ parsed.length }} {{ parsed.length === 1 ? 'address' : 'addresses' }} found</span><button class="btn" :disabled="!parsed.length || add.busy" @click="addPeople">{{ add.busy ? 'Adding…' : 'Add to list' }}</button></div>
             <p v-if="ok" class="ok">{{ ok }}</p><p class="mut sm">Only add people who expect to hear from you. Unsubscribed and bounced addresses are never emailed.</p></div>
           <input v-model="q" class="sq" placeholder="Search this list" aria-label="Search this list">
           <table><tbody><tr v-for="p in shown.slice(0, 500)" :key="p.id"><td>{{ p.name }}<em>{{ p.email }}</em></td><td class="mut" :class="{ bad: p.blocked || !p.subscribed }">{{ status(p) }}</td><td class="n"><button class="lk" @click="rm(p)">Remove</button></td></tr>
@@ -81,7 +82,7 @@ const status = (p: P) => (p.blocked ? 'Do not email' : !p.subscribed ? 'Unsubscr
 .li { display: flex; justify-content: space-between; gap: 8px; background: none; border: 0; border-bottom: 1px solid var(--c-rule); padding: 11px 14px; font: inherit; text-align: left; cursor: pointer; } .li.on { background: var(--c-paper-2); font-weight: 600; } .li em { font-style: normal; color: var(--c-muted); }
 .lp { padding: 14px 16px; min-width: 0; } .lt { display: flex; align-items: baseline; gap: 10px; } .lt h3 { margin: 0; } .dn { margin-left: auto; color: #b3261e; }
 .ad { margin: 12px 0; } textarea, input { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--c-rule-strong); width: 100%; box-sizing: border-box; }
-.ar2 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .ar2 .btn:last-child { margin-left: auto; } .fl { position: relative; overflow: hidden; } .fl input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ar2 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .ar2 .btn:last-child { margin-left: auto; } .pt { margin-top: 8px; }
 .sq { margin: 6px 0 8px; } table { width: 100%; border-collapse: collapse; } td { padding: 8px 6px; border-bottom: 1px solid var(--c-rule); font-size: 13.5px; } td em { display: block; font-style: normal; color: var(--c-muted); font-size: 12.5px; } td.bad { color: #b3261e; } .n { text-align: right; }
 .lk { background: none; border: 0; padding: 0; color: var(--c-blue-deep); cursor: pointer; font: inherit; font-size: 13px; } .foot { margin-top: 18px; } label.label { display: flex; flex-direction: column; gap: 6px; }
 </style>
