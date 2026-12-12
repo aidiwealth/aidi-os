@@ -1,4 +1,5 @@
-// Every 15 minutes: email meeting reminders at each meeting's chosen notice time.
+// Every 15 minutes: email meeting reminders at each meeting's chosen notice time, and (from 07:00 UTC, morning in
+// Lagos) each task owner's reminder on the day a task falls due.
 import { timingSafeEqual } from 'node:crypto'
 export default defineEventHandler(async (event) => {
   const secret = useRuntimeConfig().cronSecret
@@ -23,6 +24,18 @@ export default defineEventHandler(async (event) => {
     await asPlatform(() => db().query('UPDATE services.raise_meetings SET ' + (m.day ? 'reminded_day' : 'reminded_hour') + ' = now() WHERE id = $1', [m.id]))
     if (m.email) { try { await emailRaiseMeeting(m.email, m.client, m, m.day ? 'day' : 'hour'); sent++ } catch (err) { console.error('[raise] reminder', err) } }
     if ((m as unknown as { inv_email?: string | null }).inv_email) { try { await emailRaiseMeeting((m as unknown as { inv_email: string }).inv_email, m.client, { ...m, investor: m.client }, m.day ? 'day' : 'hour', true); sent++ } catch (err) { console.error('[raise] investor reminder', err) } }
+  }
+  // Tasks due today (or yesterday, if that run was missed) and still open: one email to the owner per due date.
+  if (new Date().getUTCHours() >= 7) {
+    const tk = (await asPlatform(() => db().query<{ id: string; organization_id: string; title: string; notes: string | null; due: string; late: boolean; email: string; name: string | null }>(
+      `SELECT t.id, t.organization_id, t.title, t.notes, to_char(t.due_on, 'YYYY-MM-DD') AS due, t.due_on < current_date AS late, u.email, p.full_name AS name
+         FROM core.tasks t JOIN core.users u ON u.id = t.assignee_id AND u.status = 'active' LEFT JOIN core.people p ON p.id = u.person_id
+        WHERE t.status <> 'done' AND t.due_on BETWEEN current_date - 1 AND current_date AND t.due_reminded_on IS DISTINCT FROM t.due_on LIMIT 500`))).rows
+    for (const t of tk) {
+      await asPlatform(() => db().query('UPDATE core.tasks SET due_reminded_on = due_on WHERE id = $1', [t.id]))
+      setOrgContext(t.organization_id)
+      try { await sendTaskDue(t.email, (t.name ?? '').split(' ')[0] || 'there', t); sent++ } catch (err) { console.error('[tasks] due reminder', err) }
+    }
   }
   return { due: due.length + rm.length, sent }
 })
