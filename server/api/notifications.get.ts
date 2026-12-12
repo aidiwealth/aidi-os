@@ -22,7 +22,7 @@ export default defineEventHandler(async (event): Promise<Record<string, number>>
       if (n) out['/fundraising'] = n
     }
     // Pitches: new ones received since you last opened Pitches (spam left out).
-    if (org.kind !== 'company' && user.roles.some((r) => ['admin', 'gp', 'team'].includes(r))) {
+    if (org.kind !== 'company' && user.roles.some((r) => ['admin', 'gp', 'gp2', 'team'].includes(r))) {
       const since = await seen('pitches')
       const pn = (await db().query<{ n: number }>("SELECT count(*)::int AS n FROM deals.pitches WHERE received_at > $1 AND status <> 'spam'", [since]).catch(() => ({ rows: [{ n: 0 }] }))).rows[0]!.n
       if (pn) out['/deals'] = pn
@@ -39,5 +39,12 @@ export default defineEventHandler(async (event): Promise<Record<string, number>>
       if (j) out['/services'] = j
     }
   } catch (err) { console.error('[notifications]', err) }
+  // Count only pages this person can open (a GP2 never sees notices or secondaries it has no access to, and the tab
+  // title adds up only what it can act on).
+  const usable = await usableModules(user.roles, event)
+  for (const k of Object.keys(out)) {
+    const owners = MODULES.filter((m) => [m.to, ...m.pages].some((pg) => pg && (k === pg || k.startsWith(pg + '/'))))
+    if (owners.length && !owners.some((m) => usable.has(m.code))) delete out[k]
+  }
   return out
 })
