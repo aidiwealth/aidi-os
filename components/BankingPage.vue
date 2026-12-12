@@ -18,7 +18,7 @@ const tab = computed(() => (String(route.query.t) === 'reconcile' ? 'txns' : ['s
 const go = (t: string) => router.replace({ query: { ...route.query, t: t === 'overview' ? undefined : t } })
 const tabsShown = computed(() => ([['overview', 'Overview'], ['spend', 'Spend'], ['txns', 'Transactions'], ['cut', 'Cut list'], ['perks', 'Perks']] as const).filter(([k]) => k !== 'perks' || perksOn.value))
 const co = await useCoScope()
-const { data: ents } = await useFetch<{ id: string; name: string }[]>('/api/entities', { key: 'aidi-entities', immediate: !!props.aidi, default: () => [] })
+const { data: ents } = await useFetch<{ id: string; name: string }[]>('/api/entities', { key: 'aidi-entities-mine', query: { mine: '1' }, immediate: !!props.aidi, default: () => [] })
 // Aidi OS: the same company choice as Financials (?s=group / ?s=entity:<id>, remembered between pages), so moving
 // between Financials and Bank & cash stays on one company. An old ?c= link still opens on its company.
 const aidiPick = computed({ get: () => { if (!props.aidi) return 'group'; const c = route.query.c ? String(route.query.c) : ''; if (c) return c; return co.s.value.startsWith('entity:') ? co.s.value.slice(7) : 'group' }, set: (v: string) => { co.s.value = v === 'group' ? 'group' : 'entity:' + v; if (route.query.c) void router.replace({ query: { ...route.query, c: undefined, s: co.s.value } }) } })
@@ -28,7 +28,9 @@ const isGroup = computed(() => (props.aidi ? aidiPick.value === 'group' : co.isG
 const entityId = computed(() => (props.aidi ? (aidiPick.value === 'group' ? null : aidiPick.value) : co.entityId.value))
 const companies = computed(() => (props.aidi ? (ents.value ?? []).map((e) => ({ id: e.id, name: e.name, currency: null as string | null, main: false })) : co.companies.value))
 const { data: meB } = useNuxtData<{ org: { name?: string } | null }>('me')
-const picks = computed(() => [{ value: 'group', label: meB.value?.org?.name ?? 'All companies', sub: 'All companies' }, ...(ents.value ?? []).map((e) => ({ value: e.id, label: e.name, sub: 'Company' }))])
+// GP2 only: the group choice covers just the companies it represents.
+const gp2Only = computed(() => { const r = meUp.value?.roles ?? []; return r.includes('gp2') && !r.some((x) => ['admin', 'gp', 'team', 'family', 'services'].includes(x)) })
+const picks = computed(() => [gp2Only.value ? { value: 'group', label: 'My companies', sub: 'All companies you represent' } : { value: 'group', label: meB.value?.org?.name ?? 'All companies', sub: 'All companies' }, ...(ents.value ?? []).map((e) => ({ value: e.id, label: e.name, sub: 'Company' }))])
 const { data, refresh, pending } = await useFetch<D>('/api/treasury', { query: computed(() => ({ cust: cust.value })) })
 const d = computed(() => data.value)
 const m = (v: number | null | undefined) => (v === null || v === undefined ? '—' : briefMoney(v, d.value?.currency ?? 'USD'))
