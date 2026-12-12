@@ -14,7 +14,7 @@ const err = (e: unknown) => (e as { data?: { data?: { error?: { message?: string
 const msg = ref('')
 // new campaign
 const nu = reactive({ open: false, title: '', template: 'article', busy: false })
-async function create() { nu.busy = true; msg.value = ''; try { const r = await $fetch<{ id: string }>('/api/campaigns', { method: 'POST', body: { title: nu.title, template: nu.template } }); await navigateTo('/updates/' + r.id) } catch (e) { msg.value = err(e) } finally { nu.busy = false } }
+async function create() { nu.busy = true; msg.value = ''; try { const r = await $fetch<{ id: string }>('/api/campaigns', { method: 'POST', body: { title: nu.title, template: nu.template } }); await navigateTo('/campaigns/' + r.id) } catch (e) { msg.value = err(e) } finally { nu.busy = false } }
 // one campaign's recipients
 interface S { email: string; name: string; sent_at: string; delivery: string | null; first_opened_at: string | null; clicks: number; unsubscribed_at: string | null }
 const sends = ref<S[] | null>(null); const flt = ref('all')
@@ -59,7 +59,7 @@ onBeforeUnmount(() => clearInterval(tm))
 
     <div class="box"><table v-if="data.campaigns.length"><thead><tr><th>Campaign</th><th class="n">Sent</th><th class="n">Delivered</th><th class="n">Opened</th><th class="n">Clicked</th><th class="n">Bounced</th><th class="n">Spam</th><th class="n">Failed</th><th class="n">Unsub.</th></tr></thead>
       <tbody><template v-for="c in data.campaigns" :key="c.id"><tr class="cr" :class="{ on: open === c.id }">
-        <td><NuxtLink :to="'/updates/' + c.id" class="t">{{ c.title }}</NuxtLink> <span class="st" :class="c.send_state === 'sending' ? 'go' : c.sent_at ? 'sent' : ''">{{ c.send_state === 'sending' ? 'Sending…' : c.sent_at ? 'Sent ' + ago(c.sent_at) : 'Draft' }}</span>
+        <td><NuxtLink :to="'/campaigns/' + c.id" class="t">{{ c.title }}</NuxtLink> <span class="st" :class="c.send_state === 'sending' ? 'go' : c.sent_at ? 'sent' : ''">{{ c.send_state === 'sending' ? 'Sending…' : c.sent_at ? 'Sent ' + ago(c.sent_at) : 'Draft' }}</span>
           <span class="sub">{{ c.sent_to?.length ? c.sent_to.join(', ') : c.sent_at ? '' : 'Created ' + ago(c.created_at) }}<template v-if="c.sent"> · <button class="lk" @click="toggle(c.id)">{{ open === c.id ? 'Hide people' : 'See people' }}</button></template></span></td>
         <td class="n">{{ c.sent || '—' }}</td><td class="n">{{ pct(c.delivered, c.sent) }}</td><td class="n">{{ pct(c.opened, c.sent) }}</td><td class="n">{{ pct(c.clicked, c.sent) }}</td>
         <td class="n" :class="{ bad: c.sent && c.bounced / c.sent >= 0.02 }">{{ pct(c.bounced, c.sent) }}</td><td class="n" :class="{ bad: c.sent && c.complained / c.sent >= 0.001 }">{{ pct(c.complained, c.sent) }}</td><td class="n">{{ pct(c.failed, c.sent) }}</td><td class="n">{{ pct(c.unsubscribed, c.sent) }}</td></tr>
