@@ -49,9 +49,18 @@ export default defineEventHandler(async (event) => {
   }
   if (a === 'fincra_ngn') {
     if (r.c.country !== 'NG') throw apiError('invalid', 'Naira accounts are for Nigerian clients.')
-    if ((await db().query("SELECT 1 FROM wm.virtual_accounts WHERE client_id = $1 AND currency = 'NGN' AND status <> 'declined'", [id])).rowCount) throw apiError('exists', 'The Naira account is already open.', 409)
+    // One naira account per provider: switching to Nomba lets a client with an old Fincra account get a Nomba one.
+    if ((await db().query("SELECT 1 FROM wm.virtual_accounts WHERE client_id = $1 AND currency = 'NGN' AND status <> 'declined' AND provider = $2", [id, r.ngnVia])).rowCount) throw apiError('exists', 'The Naira account is already open.', 409)
     if (!r.c.bvn_enc) throw apiError('invalid', 'Complete BVN verification (KYC) first.')
     const k = r.c.kyc_detail as { name?: string }, names = (k.name || r.c.contact_name || r.c.name).split(/\s+/)
+    // Nomba: the account number is issued at once, in the client's name, on their verified BVN.
+    if (r.ngnVia === 'nomba') {
+      const v = await nombaVirtualAccount({ ref: 'wm' + id.replace(/-/g, ''), name: k.name || r.c.contact_name || r.c.name, bvn: decryptText(r.c.bvn_enc) })
+      const acct = { accountNumber: v.bankAccountNumber, bankName: v.bankName, accountName: v.bankAccountName || v.accountName, accountRef: v.accountRef }
+      await db().query("INSERT INTO wm.virtual_accounts (client_id, currency, fincra_id, status, account, provider, account_number) VALUES ($1,'NGN',NULL,'issued',$2,'nomba',$3) ON CONFLICT (client_id, currency) DO UPDATE SET fincra_id = NULL, status = 'issued', account = EXCLUDED.account, provider = 'nomba', account_number = EXCLUDED.account_number, reason = NULL, updated_at = now()", [id, JSON.stringify(acct), v.bankAccountNumber])
+      await audit({ event, actorUserId: user.userId, action: 'wm.virtual_account', objectType: 'wm_client', objectId: id, detail: { provider: 'nomba', currency: 'NGN' } })
+      return { ok: true, status: 'issued' }
+    }
     const v = await fincra('/profile/virtual-accounts/requests', 'POST', { currency: 'NGN', accountType: 'individual', KYCInformation: { firstName: names[0], lastName: names[names.length - 1], email: r.c.email ?? undefined, bvn: decryptText(r.c.bvn_enc) }, merchantReference: 'wm-' + id.slice(0, 8) + '-ngn' })
     const d = v.data ?? {}
     await db().query("INSERT INTO wm.virtual_accounts (client_id, currency, fincra_id, status, account) VALUES ($1,'NGN',$2,$3,$4) ON CONFLICT (client_id, currency) DO UPDATE SET fincra_id = EXCLUDED.fincra_id, status = EXCLUDED.status, account = EXCLUDED.account, reason = NULL, updated_at = now()", [id, d._id ?? d.id ?? null, d.status ?? 'pending', JSON.stringify(d.accountInformation ?? {})])

@@ -53,7 +53,7 @@ const sx = reactive({ plan_id: '', kind: 'deposit', amount: '' as string | numbe
         </template></div>
       <div v-else-if="data.switched?.alpaca && staff" class="card mut">Alpaca is switched on for the US but its keys are not set (NUXT_ALPACA_CLIENT_ID, NUXT_ALPACA_CLIENT_SECRET, NUXT_ALPACA_BASE_URL).</div>
       <!-- Fincra wallet -->
-      <div v-if="data.enabled.fincra && data.fincra" id="inv-wallet" class="card"><h3>Wallet <span v-if="staff" class="tag">Fincra · {{ data.fincra.currencies.join(' and ') }} accounts</span></h3>
+      <div v-if="data.enabled.fincra && data.fincra" id="inv-wallet" class="card"><h3>Wallet <span v-if="staff" class="tag">{{ data.fincra.provider === 'nomba' ? 'Nomba' : 'Fincra' }} · {{ data.fincra.currencies.join(' and ') }} accounts</span></h3>
         <div class="kp"><div v-for="c in data.fincra.currencies" :key="c"><span>{{ c }} balance</span><b>{{ brief(money(data.fincra.balances[c]?.balance ?? 0, c)) }}</b><em v-if="data.fincra.balances[c]?.pending" class="s">{{ money(data.fincra.balances[c].pending, c) }} withdrawal pending</em></div></div>
         <div v-for="c in data.fincra.currencies" :key="'va' + c" class="sub2"><h4>{{ c }} account</h4>
           <template v-for="va in data.fincra.accounts.filter((x: any) => x.currency === c)" :key="va.currency">

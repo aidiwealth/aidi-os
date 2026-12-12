@@ -33,12 +33,15 @@ export async function walletTopupSucceeded(reference: string, card: CardDetails 
 }
 export const MIN_TOPUP: Record<string, number> = { USD: 1000, NGN: 500000 }
 
-export interface WalletSettings { monnify_enabled: boolean; monnify_env: string; monnify_api_key?: string; monnify_secret_key?: string; monnify_contract_code?: string
+export interface WalletSettings { nomba_enabled?: boolean; monnify_enabled: boolean; monnify_env: string; monnify_api_key?: string; monnify_secret_key?: string; monnify_contract_code?: string
   bank_ngn?: { bank: string; account_number: string; account_name: string }; bank_usd?: { bank: string; account_number: string; account_name: string; routing?: string; swift?: string } }
 export async function walletSettings(): Promise<WalletSettings> {
   const r = await asPlatform(() => db().query<{ value: WalletSettings }>("SELECT value FROM platform.settings WHERE key = 'wallet'"))
   return Object.assign({ monnify_enabled: false, monnify_env: 'sandbox' }, r.rows[0]?.value ?? {}) as WalletSettings
 }
+// Nomba (preferred when on and its server keys are set) or Monnify gives each company its own naira account number.
+export const nombaWalletOn = (s: WalletSettings) => !!s.nomba_enabled && nombaReady()
+export const dedicatedOn = (s: WalletSettings) => nombaWalletOn(s) || monnifyOn(s)
 export const monnifyOn = (s: WalletSettings) => !!(s.monnify_enabled && s.monnify_api_key && s.monnify_secret_key && s.monnify_contract_code)
 
 async function saveCard(orgId: string, provider: string, c: CardDetails): Promise<void> {

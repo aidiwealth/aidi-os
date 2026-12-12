@@ -66,6 +66,7 @@ const OPTS: { k: string; group: 'svc' | 'int'; where: 'both' | 'US' | 'NG'; titl
   { k: 'savings', group: 'int', where: 'both', title: 'Savings plans', desc: 'Fixed-rate savings for self-directed clients, with monthly interest and certificates.', licence: true },
   { k: 'plaid', group: 'int', where: 'US', title: 'Bank linking (Plaid)', desc: 'Clients link their banks to show live balances next to their investments.', key: 'plaid' },
   { k: 'alpaca', group: 'int', where: 'US', title: 'Alpaca', desc: 'US stocks, ETFs and crypto: account opening with KYC, cash, client-placed orders, transfers.', licence: true, key: 'alpaca' },
+  { k: 'nomba', group: 'int', where: 'NG', title: 'Nomba', desc: 'Naira account numbers in the client\'s name (instant, on their verified BVN), with a wallet balance. Used instead of Fincra for naira when on.', licence: true, key: 'nomba' },
   { k: 'fincra', group: 'int', where: 'NG', title: 'Fincra', desc: 'Naira and US dollar receiving accounts in the client\'s name, with a wallet balance.', licence: true, key: 'fincra' },
   { k: 'busha', group: 'int', where: 'NG', title: 'Busha', desc: 'Crypto buy and sell in naira, recorded to the client\'s holdings.', licence: true, key: 'busha' }]
 const banks = reactive<Record<string, Record<string, string>>>({ US: {}, NG: {} })

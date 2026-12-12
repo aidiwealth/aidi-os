@@ -44,7 +44,9 @@ export async function railsFor(clientId: string) {
   const c = (await db().query<{ id: string; name: string; country: 'US' | 'NG'; model: string; email: string | null; phone: string | null; contact_name: string | null; bvn_enc: string | null; kyc_detail: Record<string, unknown> }>('SELECT id, name, country, model, email, phone, contact_name, bvn_enc, kyc_detail FROM wm.clients WHERE id = $1', [clientId])).rows[0]
   if (!c) throw apiError('not_found', 'Not found', 404)
   const cfg = (await wmSettings())[c.country]
-  return { c, cfg, alpaca: c.country === 'US' && cfg.alpaca && alpacaReady(), fincra: cfg.fincra && fincraReady(), busha: c.country === 'NG' && cfg.busha && bushaReady(), savings: cfg.savings && c.model === 'self_directed' }
+  // The wallet runs on Fincra or, for Nigerian clients with Nomba switched on, Nomba (naira accounts).
+  const viaNomba = c.country === 'NG' && !!cfg.nomba && nombaReady()
+  return { c, cfg, ngnVia: viaNomba ? 'nomba' as const : 'fincra' as const, alpaca: c.country === 'US' && cfg.alpaca && alpacaReady(), fincra: viaNomba || (cfg.fincra && fincraReady()), busha: c.country === 'NG' && cfg.busha && bushaReady(), savings: cfg.savings && c.model === 'self_directed' }
 }
 export async function providerRow(clientId: string, provider: string) { return (await db().query<{ id: string; external_id: string | null; status: string | null; detail: Record<string, any> }>('SELECT id, external_id, status, detail FROM wm.provider_accounts WHERE client_id = $1 AND provider = $2', [clientId, provider])).rows[0] ?? null }
 export async function saveProvider(clientId: string, provider: string, externalId: string | null, status: string | null, detail: Record<string, unknown>) {
@@ -70,10 +72,10 @@ export async function investView(clientId: string) {
     }
   }
   if (r.fincra) {
-    const vas = (await db().query<{ currency: string; status: string; account: Record<string, any>; reason: string | null }>('SELECT currency, status, account, reason FROM wm.virtual_accounts WHERE client_id = $1 ORDER BY currency DESC', [clientId])).rows
+    const vas = (await db().query<{ currency: string; status: string; account: Record<string, any>; reason: string | null }>("SELECT currency, status, account, reason, provider FROM wm.virtual_accounts WHERE client_id = $1 AND (currency <> 'NGN' OR provider = $2) ORDER BY currency DESC", [clientId, r.ngnVia])).rows
     const led = (await db().query<{ currency: string; bal: string; pending: string }>("SELECT currency, coalesce(sum(CASE WHEN status = 'confirmed' THEN (CASE WHEN kind IN ('withdrawal','fee') THEN -amount ELSE amount END) END), 0)::text AS bal, coalesce(sum(CASE WHEN status = 'requested' THEN amount END), 0)::text AS pending FROM wm.wallet_txns WHERE client_id = $1 GROUP BY currency", [clientId])).rows
     const txns = (await db().query("SELECT id, currency, kind, amount::float AS amount, status, reference, detail, created_at FROM wm.wallet_txns WHERE client_id = $1 ORDER BY created_at DESC LIMIT 30", [clientId])).rows
-    out.fincra = { accounts: vas, balances: Object.fromEntries(led.map((l) => [l.currency, { balance: Number(l.bal), pending: Number(l.pending) }])), txns, currencies: r.c.country === 'NG' ? ['NGN', 'USD'] : ['USD'] }
+    out.fincra = { provider: r.ngnVia, accounts: vas, balances: Object.fromEntries(led.map((l) => [l.currency, { balance: Number(l.bal), pending: Number(l.pending) }])), txns, currencies: r.c.country === 'NG' ? (r.ngnVia === 'nomba' && !(r.cfg.fincra && fincraReady()) ? ['NGN'] : ['NGN', 'USD']) : ['USD'] }
   }
   if (r.busha) out.busha = { account: await providerRow(clientId, 'busha') }
   if (r.savings || (await db().query('SELECT 1 FROM wm.savings_plans WHERE client_id = $1', [clientId])).rowCount) out.savings = await savingsView(clientId)
