@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   const slug = String(getRouterParam(event, 'slug') ?? '').toLowerCase()
   if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(slug)) throw apiError('not_found', 'This page does not exist.', 404)
   const r = await asPlatform(() => db().query<{ organization_id: string; published: boolean; headline: string | null; about: string | null; website: string | null; deck_url: string | null; contact_email: string | null; metrics: string[]; period_type: string; notify: boolean }>(
-    `SELECT p.room_link_id, p.slug AS page_slug, p.deck_id, p.board_id, p.forecast_id, p.forecast_group, p.email_gate, p.captable_id, p.captable_detail, p.logo_id, p.cover_id, p.show_sectors, p.organization_id, p.published, p.headline, p.about, p.website, p.deck_url, p.contact_email, p.metrics, p.period_type, (p.last_viewed_at IS NULL OR p.last_viewed_at < now() - interval '6 hours') AS notify
+    `SELECT p.room_link_id, p.slug AS page_slug, p.deck_id, p.board_id, p.forecast_id, p.forecast_group, p.email_gate, p.captable_id, p.captable_detail, p.logo_id, p.cover_id, p.show_sectors, p.show_logo, p.show_cover, p.organization_id, p.published, p.headline, p.about, p.website, p.deck_url, p.contact_email, p.metrics, p.period_type, (p.last_viewed_at IS NULL OR p.last_viewed_at < now() - interval '6 hours') AS notify
        FROM financials.public_pages p JOIN core.organizations o ON o.id = p.organization_id AND o.status = ANY($2::text[]) WHERE p.slug = $1`, [slug, LIVE_ORG_STATUSES]))
   const p = r.rows[0]
   if (!p || !p.published) throw apiError('not_found', 'This page does not exist.', 404)
@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   // Email first (when the page asks for it): the visitor sees the page's name and line, and a light veil over the rest.
   if ((p as unknown as { email_gate: boolean }).email_gate && !(await pageAccessOk(event, p.organization_id))) {
     const lid0 = await companyLogoId()
-    return { gated: true, email_gate: true, nda: null, branding, company: org.name, headline: p.headline, about: null, website: null, deck_url: null, contact_email: null, period_type: p.period_type, currency: 'USD', metrics: [], updates: [], logo: lid0 ? brands().finvry.url + '/api/public/media/' + lid0 : null, workspace: await publicWorkspace() }
+    return { gated: true, email_gate: true, nda: null, branding, company: org.name, headline: p.headline, about: null, website: null, deck_url: null, contact_email: null, period_type: p.period_type, currency: 'USD', metrics: [], updates: [], logo: lid0 && (p as unknown as { show_logo?: boolean }).show_logo !== false ? brands()[hostBrand(event)].url + '/api/public/media/' + lid0 : null, workspace: await publicWorkspace() }
   }
   if (ndaOn(branding, 'page') && !(await ndaSigned(p.organization_id, getQuery(event).nda))) return { gated: true, nda: { required: true, text: branding.nda_text, key: branding.org_key }, branding, company: org.name, headline: null, about: null, website: null, deck_url: null, contact_email: null, period_type: 'month', currency: 'USD', metrics: [], updates: [], workspace: await publicWorkspace() }
   // The group's figures when the company has subsidiaries (customers combined across them too), else the company's.
@@ -85,7 +85,8 @@ export default defineEventHandler(async (event) => {
     const ct = (await db().query<{ name: string }>('SELECT name FROM equity.captables WHERE id = $1', [pp.captable_id])).rows[0]
     if (ct) { const d = await memo('pct:' + ok + ':' + pp.captable_id, M, () => loadCapTable(pp.captable_id!)); captable = { name: ct.name, detail: pp.captable_detail, ...(pp.captable_detail === 'holders' ? { data: { ...d, holders: d.holders.map((h) => ({ id: h.id, name: h.name, kind: h.kind })) } } : { groups: capGroups(d) }) } }
   }
-  const mediaUrl = (x: string | null) => (x ? brands().finvry.url + '/api/public/media/' + x : null)
+  // Images come from the host the page is on: an Aidi OS page could not load them from app.finvry.com (its security policy).
+  const mediaUrl = (x: string | null) => (x ? brands()[hostBrand(event)].url + '/api/public/media/' + x : null)
   const roomUrl = roomRow && !roomRow.dead && roomRow.slug ? appBase + '/' + (p as unknown as { page_slug: string }).page_slug + '/' + roomRow.slug : null
   // Link previews can't show SVG, so the preview image is the logo only when it is a bitmap.
   const lid = await companyLogoId()
@@ -94,6 +95,6 @@ export default defineEventHandler(async (event) => {
   const financials = await memo('ifin:' + ok, M, () => investorFinancials()).catch(() => null)
   setHeader(event, 'Server-Timing', 'page;dur=' + (Date.now() - T0))
   const invite = inv.size ? { viewer: viewer === 'team' ? null : viewer, team: viewer === 'team', room: !!roomUrl && shut('room'), captable: !!pp.captable_id && on.has('equity') && shut('captable') } : null
-  return { invite, sectors, financials, forecast, forecast_group, captable, og_image, room_url: roomUrl, board, logo: mediaUrl(lid), cover: mediaUrl((p as unknown as { cover_id: string | null }).cover_id), gated: false, branding, updates, company: org.name, headline: p.headline, about: p.about, website: p.website, deck_url: (chosenDeck && mainDeck ? appBase + '/deck/' + mainDeck.token : null) || p.deck_url || (mainDeck ? appBase + '/deck/' + mainDeck.token : null), contact_email: p.contact_email, period_type: p.period_type,
+  return { invite, sectors, financials, forecast, forecast_group, captable, og_image, room_url: roomUrl, board, logo: (p as unknown as { show_logo?: boolean }).show_logo !== false ? mediaUrl(lid) : null, cover: (p as unknown as { show_cover?: boolean }).show_cover !== false ? mediaUrl((p as unknown as { cover_id: string | null }).cover_id) : null, gated: false, branding, updates, company: org.name, headline: p.headline, about: p.about, website: p.website, deck_url: (chosenDeck && mainDeck ? appBase + '/deck/' + mainDeck.token : null) || p.deck_url || (mainDeck ? appBase + '/deck/' + mainDeck.token : null), contact_email: p.contact_email, period_type: p.period_type,
     currency: rows[rows.length - 1]?.currency ?? is.currency, metrics, workspace: await publicWorkspace() }
 })

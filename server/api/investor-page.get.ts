@@ -2,7 +2,7 @@
 export default defineEventHandler(async (event) => {
   await requireRole(event, 'gp', 'team')
   const org = (await currentOrg())!
-  const r = await db().query('SELECT slug, published, headline, about, website, deck_url, contact_email, metrics, period_type, views, last_viewed_at, logo_id, cover_id, board_id, deck_id, room_link_id, forecast_id, forecast_group, email_gate, invite_only, captable_id, captable_detail, show_sectors FROM financials.public_pages LIMIT 1')
+  const r = await db().query('SELECT slug, published, headline, about, website, deck_url, contact_email, metrics, period_type, views, last_viewed_at, logo_id, cover_id, board_id, deck_id, room_link_id, forecast_id, forecast_group, email_gate, invite_only, captable_id, captable_detail, show_sectors, show_logo, show_cover FROM financials.public_pages LIMIT 1')
   const slug = org.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || org.slug
   // Each part on its own, all at once rather than one after another.
   const [room, cash_sec, visitors, ents, metrics, me, invites] = await Promise.all([

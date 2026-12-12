@@ -2,7 +2,7 @@
 import { z } from 'zod'
 const url = z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Links must start with http:// or https://')
 const Body = z.object({ slug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,40}$/), published: z.boolean(), headline: z.string().trim().max(200).default(''), about: z.string().trim().max(60000).default(''),
-  website: url.default(''), deck_url: url.default(''), contact_email: z.string().trim().max(254).default(''), metrics: z.array(z.string().max(70)).max(8), show_sectors: z.boolean().optional(), period_type: z.enum(['month', 'quarter', 'year']), logo_id: z.string().uuid().nullable().optional(), cover_id: z.string().uuid().nullable().optional(), board_id: z.string().uuid().nullable().optional(), deck_id: z.string().uuid().nullable().optional(), forecast_id: z.union([z.string().uuid(), z.literal('group')]).nullable().optional(), captable_id: z.string().uuid().nullable().optional(), captable_detail: z.enum(['summary', 'holders']).optional(), room: z.boolean().optional(), room_id: z.string().uuid().optional(), email_gate: z.boolean().optional(), cash_with_securities: z.boolean().optional() })
+  website: url.default(''), deck_url: url.default(''), contact_email: z.string().trim().max(254).default(''), metrics: z.array(z.string().max(70)).max(8), show_sectors: z.boolean().optional(), show_logo: z.boolean().optional(), show_cover: z.boolean().optional(), period_type: z.enum(['month', 'quarter', 'year']), logo_id: z.string().uuid().nullable().optional(), cover_id: z.string().uuid().nullable().optional(), board_id: z.string().uuid().nullable().optional(), deck_id: z.string().uuid().nullable().optional(), forecast_id: z.union([z.string().uuid(), z.literal('group')]).nullable().optional(), captable_id: z.string().uuid().nullable().optional(), captable_detail: z.enum(['summary', 'holders']).optional(), room: z.boolean().optional(), room_id: z.string().uuid().optional(), email_gate: z.boolean().optional(), cash_with_securities: z.boolean().optional() })
 export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'gp', 'admin')
   const b = Body.safeParse(await readBody(event))
@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
     ON CONFLICT (organization_id) DO UPDATE SET slug = $1, published = $2, headline = $3, about = $4, website = $5, deck_url = $6, contact_email = $7, metrics = $8, period_type = $9, updated_at = now()`,
     [d.slug, d.published, d.headline || null, d.about || null, d.website || null, d.deck_url || null, d.contact_email || null, metrics, d.period_type])
   if (d.show_sectors !== undefined) await db().query('UPDATE financials.public_pages SET show_sectors = $1', [d.show_sectors])
+  if (d.show_logo !== undefined || d.show_cover !== undefined) await db().query('UPDATE financials.public_pages SET show_logo = coalesce($1, show_logo), show_cover = coalesce($2, show_cover)', [d.show_logo ?? null, d.show_cover ?? null])
   if (d.room !== undefined) {
     if (d.room && !(await enabledModules()).has('fundraising')) throw apiError('upgrade', 'The data room comes with the Startup plan.', 402)
     const cur = (await db().query<{ room_link_id: string | null }>('SELECT room_link_id FROM financials.public_pages LIMIT 1')).rows[0]?.room_link_id
