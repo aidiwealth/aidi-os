@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 // minutes) follows the action when the minutes are saved, and the action follows the task when it is ticked, given to
 // someone else, re-dated or renamed on Tasks. Removing an action removes its task, and the other way round.
 interface Act { id?: string; text: string; owner_id?: string | null; owner?: string | null; due?: string | null; done?: boolean }
-const bizOf = (entity: string | null) => { const e = (entity ?? '').toLowerCase(); return e.includes('haven') ? 'haven' : e.includes('technolog') ? 'technology' : e.includes('wealth') || e.includes('finance') ? 'wealth' : e.includes('ventures') ? 'ventures' : 'group' }
+const bizOf = (entity: string | null) => { const e = (entity ?? '').toLowerCase(); return e.includes('haven') ? 'haven' : e.includes('technolog') ? 'technology' : e.includes('wealth') || e.includes('finance') ? 'wealth' : e.includes('ventures') || e.includes('angel') || /\bfund\b/.test(e) ? 'ventures' : 'group' }
 const fmt = (iso: string) => { const d = new Date(iso); return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCFullYear() }
 
 // After the minutes are saved: give new actions an id, then create, update or remove their tasks. Returns the actions

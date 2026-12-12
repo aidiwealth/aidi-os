@@ -15,9 +15,9 @@ export const TASK_SEE = `($2::boolean OR t.assignee_id = $1 OR t.created_by = $1
 // The people tasks can go to: active members who are admins, GPs or team.
 export async function taskPeople(): Promise<{ id: string; name: string; email: string; gp: boolean }[]> {
   return (await db().query<{ id: string; name: string; email: string; gp: boolean }>(
-    `SELECT u.id, coalesce(nullif(p.full_name, ''), u.email) AS name, u.email, bool_or(ur.role_code IN ('admin', 'gp', 'family')) AS gp
+    `SELECT u.id, coalesce(nullif(p.full_name, ''), u.email) AS name, u.email, bool_or(ur.role_code IN ('admin', 'gp', 'gp2', 'family')) AS gp
        FROM core.memberships m JOIN core.users u ON u.id = m.user_id LEFT JOIN core.people p ON p.id = u.person_id JOIN core.user_roles ur ON ur.user_id = u.id
-      WHERE m.status = 'active' AND ur.role_code IN ('admin', 'gp', 'family', 'team') GROUP BY u.id, p.full_name, u.email ORDER BY 2`)).rows
+      WHERE m.status = 'active' AND ur.role_code IN ('admin', 'gp', 'gp2', 'family', 'team') GROUP BY u.id, p.full_name, u.email ORDER BY 2`)).rows
 }
 
 export async function taskFor(id: string, me: { userId: string; roles: string[] }): Promise<TaskRow> {
