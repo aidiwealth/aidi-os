@@ -7,7 +7,7 @@ const emit = defineEmits<{ add: []; rename: [] }>()
 const { co, pages, options, s, current, subj, currencyOf, groupName } = await useFinScope()
 const { rename } = useRename()
 const { data: me } = useNuxtData<{ roles: string[] }>('me')
-const edit = computed(() => !!props.manage && (me.value?.roles ?? []).some((r) => ['gp', 'admin'].includes(r)))
+const edit = computed(() => !!props.manage && (me.value?.roles ?? []).some((r) => ['gp', 'gp2', 'admin'].includes(r)))
 const mainName = computed(() => pages.value.find((p) => p.main)?.name ?? '')
 // "Termii Inc group" for a company with subsidiaries; "Group" on Aidi OS; else the company or entity name.
 const title = (v: string, label: string) => (v === 'group' ? (co.value && mainName.value ? groupName.value : 'Group') : label)

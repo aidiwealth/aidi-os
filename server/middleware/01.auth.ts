@@ -10,6 +10,9 @@ const GP2_VC = /^\/api\/(deals|pipeline|portfolio|funds|vc|analytics|treasury|ba
 // Aidi AI runs on GP2's own access: it is offered only the tools for the areas GP2 can use.
 const GP2_OPEN = /^\/api\/(auth|account|modules|notifications|overview|ai|ai-jobs)(\/|$)/
 const GP2_NARROW = /^\/api\/entities$/
+// Deleting venture records (pitches, deals, portfolio companies, LPs, commitments, calls, NAVs, LP reports, report
+// recipients, contacts and lists): GP2 acts as GP. Other record types stay closed.
+const GP2_REC = /^\/api\/records\/(pitch|deal|company|lp|commitment|fund_call|nav|update|investor|crm_contact|crm_list|crm_note)\/[0-9a-f-]+$/
 const SUPPORT_OK = /^\/api\/(auth\/(logout|return)|notifications\/seen)$/
 const SUPPORT_NEVER = /^\/api\/(wallet|billing|company\/plan|company\/partner|api-keys|account|admin|integrations|plaid|auth|team|modules|settings\/(security|mfa))(\/|$)|\/(e?sign|signature)(\/|$)/
 export default defineEventHandler(async (event) => {
@@ -26,7 +29,7 @@ export default defineEventHandler(async (event) => {
   if (s.roles.includes('services') && /^\/api\/(services|cs-analytics)(\/|$)/.test(path)) s.roles = [...s.roles, 'team']
   if (s.roles.includes('gp2') && !s.roles.some((r) => ['admin', 'gp', 'team', 'family', 'services'].includes(r))) {
     event.context.gp2Only = true
-    if (GP2_VC.test(path)) s.roles = [...s.roles, 'gp']
+    if (GP2_VC.test(path) || GP2_REC.test(path)) s.roles = [...s.roles, 'gp']
     else if (GP2_NARROW.test(path) && event.method === 'GET') { s.roles = [...s.roles, 'gp']; event.context.gp2 = true }
     else if (!GP2_OPEN.test(path)) throw apiError('forbidden', 'Your access covers Aidi Ventures venture capital only.', 403)
   }

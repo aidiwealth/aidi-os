@@ -13,10 +13,11 @@ const [__p546_0, __p546_1, __p546_2] = await Promise.all([
 const { data, error, refresh } = __p546_0
 const { data: entities } = __p546_1
 const { data: meBk } = __p546_2
-const canManage = computed(() => (meBk.value?.roles ?? []).some((r) => r === 'admin' || r === 'gp'))
+const canManage = computed(() => (meBk.value?.roles ?? []).some((r) => r === 'admin' || r === 'gp' || r === 'gp2'))
 // Live (connected) accounts are listed by BankFeeds, not in this table. When a company has only those, the page does not
 // say "No bank accounts yet": the live accounts come first and adding a statement account is offered in one line.
-const { data: live } = await useFetch<{ accounts?: unknown[] }>('/api/plaid/accounts', { query: computed(() => ({ refresh: '0', ...(props.entity ? { entity: props.entity } : {}) })), key: 'aidi-live' + (props.entity ? ':' + props.entity : ''), server: false })
+const liveA = useFetch<{ accounts?: unknown[] }>('/api/plaid/accounts', { query: computed(() => ({ refresh: '0', ...(props.entity ? { entity: props.entity } : {}) })), key: 'aidi-live' + (props.entity ? ':' + props.entity : ''), server: false })
+const { data: live } = liveA
 const hasLive = computed(() => !!live.value?.accounts?.length)
 const entity = computed(() => props.entity)
 const rows = computed(() => (data.value ?? []).filter((a) => a.active && (!entity.value || a.entity_id === entity.value)))
@@ -41,7 +42,9 @@ async function add() {
   catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not add the account.' }
 }
 const KIND: Record<string, string> = { current: 'Current', savings: 'Savings', money_market: 'Money market', brokerage: 'Brokerage', other: 'Other' }
-const { data: fxr } = await useFetch<{ rates: Record<string, number> }>('/api/fx', { key: 'fx' })
+const fxA = useFetch<{ rates: Record<string, number> }>('/api/fx', { key: 'fx' })
+const { data: fxr } = fxA
+await Promise.all([liveA, fxA])
 const fxUsd = computed(() => { const r = fxr.value?.rates; if (!r) return null; let s = 0; for (const [c, v] of totals.value) { if (!r[c]) return null; s += v / r[c] } return s })
 // In US dollars at today's rate (for the total, where the cash sits and the order of the cards).
 const usd = (v: number | string | null, c: string) => { const r = fxr.value?.rates; if (v === null) return 0; if (c === 'USD') return Number(v); return r?.[c] ? Number(v) / r[c] : 0 }

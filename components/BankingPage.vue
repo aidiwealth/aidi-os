@@ -18,7 +18,8 @@ const tab = computed(() => (String(route.query.t) === 'reconcile' ? 'txns' : ['s
 const go = (t: string) => router.replace({ query: { ...route.query, t: t === 'overview' ? undefined : t } })
 const tabsShown = computed(() => ([['overview', 'Overview'], ['spend', 'Spend'], ['txns', 'Transactions'], ['cut', 'Cut list'], ['perks', 'Perks']] as const).filter(([k]) => k !== 'perks' || perksOn.value))
 const co = await useCoScope()
-const { data: ents } = await useFetch<{ id: string; name: string }[]>('/api/entities', { key: 'aidi-entities-mine', query: { mine: '1' }, immediate: !!props.aidi, default: () => [] })
+const entsQ = useFetch<{ id: string; name: string }[]>('/api/entities', { key: 'aidi-entities-mine', query: { mine: '1' }, immediate: !!props.aidi, default: () => [] })
+const { data: ents } = entsQ
 // Aidi OS: the same company choice as Financials (?s=group / ?s=entity:<id>, remembered between pages), so moving
 // between Financials and Bank & cash stays on one company. An old ?c= link still opens on its company.
 const aidiPick = computed({ get: () => { if (!props.aidi) return 'group'; const c = route.query.c ? String(route.query.c) : ''; if (c) return c; return co.s.value.startsWith('entity:') ? co.s.value.slice(7) : 'group' }, set: (v: string) => { co.s.value = v === 'group' ? 'group' : 'entity:' + v; if (route.query.c) void router.replace({ query: { ...route.query, c: undefined, s: co.s.value } }) } })
@@ -31,7 +32,9 @@ const { data: meB } = useNuxtData<{ org: { name?: string } | null }>('me')
 // GP2 only: the group choice covers just the companies it represents.
 const gp2Only = computed(() => { const r = meUp.value?.roles ?? []; return r.includes('gp2') && !r.some((x) => ['admin', 'gp', 'team', 'family', 'services'].includes(x)) })
 const picks = computed(() => [gp2Only.value ? { value: 'group', label: 'My companies', sub: 'All companies you represent' } : { value: 'group', label: meB.value?.org?.name ?? 'All companies', sub: 'All companies' }, ...(ents.value ?? []).map((e) => ({ value: e.id, label: e.name, sub: 'Company' }))])
-const { data, refresh, pending } = await useFetch<D>('/api/treasury', { query: computed(() => ({ cust: cust.value })) })
+// The page's reads start together (not one after another) and the page waits for all of them once, below.
+const trQ = useFetch<D>('/api/treasury', { query: computed(() => ({ cust: cust.value })) })
+const { data, refresh, pending } = trQ
 const d = computed(() => data.value)
 const m = (v: number | null | undefined) => (v === null || v === undefined ? '—' : briefMoney(v, d.value?.currency ?? 'USD'))
 const mon = (ym: string | null | undefined) => (ym ? new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—')
@@ -42,10 +45,13 @@ async function sync() { busy.value = true; msg.value = ''; try { const r = await
 const lk = ref(false)
 const up = reactive({ open: false, account: '', currency: 'NGN', entity: '', file: null as File | null, existing: '', mode: 'statement' as 'statement' | 'valuation' })
 // Accounts that come in by statement: shown as cards; a newer statement goes to the same account.
-const { data: ua, refresh: refreshUa } = await useFetch<{ currency: string; total: number; holdings_total?: number; live_total: number; all_total: number; statement_accounts?: number; as_of: string | null; accounts: UpAcc[]; parts?: { label: string; value: number }[] }>('/api/treasury/accounts', { query: computed(() => ({ cust: cust.value })) })
+const uaQ = useFetch<{ currency: string; total: number; holdings_total?: number; live_total: number; all_total: number; statement_accounts?: number; as_of: string | null; accounts: UpAcc[]; parts?: { label: string; value: number }[] }>('/api/treasury/accounts', { query: computed(() => ({ cust: cust.value })) })
+const { data: ua, refresh: refreshUa } = uaQ
 // Live accounts (US banks): loaded in the browser so the page never waits for a bank.
 const liveQ = computed(() => (isGroup.value || !entityId.value ? {} : { entity: entityId.value }))
-const { data: live, refresh: refreshLiveData } = await useFetch<LiveData & { total: number; currency: string }>('/api/plaid/accounts', { query: liveQ, server: false, key: 'treasury-live' })
+const liveQF = useFetch<LiveData & { total: number; currency: string }>('/api/plaid/accounts', { query: liveQ, server: false, key: 'treasury-live' })
+const { data: live, refresh: refreshLiveData } = liveQF
+await Promise.all([entsQ, trQ, uaQ, liveQF])
 async function refreshLive() { try { live.value = await $fetch('/api/plaid/accounts', { query: { ...liveQ.value, refresh: '1' } }); await refreshUa() } catch { /* shown as is */ } }
 const upAcc = computed(() => ua.value?.accounts.find((a) => a.key === up.existing) ?? null)
 function openUpload(a: UpAcc | null, mode: 'statement' | 'valuation' = 'statement') { up.existing = a?.key ?? ''; up.file = null; up.mode = mode; up.open = true }
@@ -169,7 +175,7 @@ interface PerkLite { id: string; partner: string }
 const { canPath } = useModuleAccess()
 // Uploading statements and linking sheets (admins and GPs), on Aidi OS as on Finvry.
 const { data: meUp } = useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me', server: false })
-const canUp = computed(() => (meUp.value?.roles ?? []).some((r) => r === 'admin' || r === 'gp'))
+const canUp = computed(() => (meUp.value?.roles ?? []).some((r) => r === 'admin' || r === 'gp' || r === 'gp2'))
 // The investment accounts card (Plaid brokerages: Schwab, Fidelity…), so "+ Add → Connect a brokerage" can start it.
 const inv = ref<{ connect: () => Promise<void>; on: boolean } | null>(null)
 const perksOn = computed(() => !props.aidi && canPath('/perks'))

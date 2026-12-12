@@ -12,7 +12,7 @@ const subj = fs.subj as unknown as Ref<Subjects | null>
 const { data: me } = await useFetch<{ roles: string[]; entity_scoped?: boolean }>('/api/auth/me', { key: 'me' })
 // Someone limited to some companies sees those companies, not the group consolidation.
 const scoped = computed(() => !!me.value?.entity_scoped)
-const canEdit = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'admin'].includes(r)))
+const canEdit = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'gp2', 'admin'].includes(r)))
 const baseCo = computed(() => subj.value?.company ?? null)
 // One company or a group: asked once; a group is offered to add its first subsidiary.
 const structDone = ref(false)
