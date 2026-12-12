@@ -44,7 +44,7 @@ export function calc(expr: string, vars: Record<string, number>): number {
 // What the analyst may propose. Each is checked again, with the person's own access, when they click it.
 export const ACTION_KINDS = {
   secondary_status: { module: 'secondaries', roles: ['admin', 'gp', 'team'] },
-  add_contact: { module: 'contacts', roles: ['gp', 'team'] },
+  add_contact: { module: 'contacts', roles: ['gp', 'gp2', 'team'] },
   add_pipeline_investor: { module: 'fundraising', roles: ['gp', 'team'] }
 } as const
 export type ActionKind = keyof typeof ACTION_KINDS

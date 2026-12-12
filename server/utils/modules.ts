@@ -11,7 +11,7 @@ export const MODULES: ModuleDef[] = [
   { code: 'directory', group: 'vc', label: 'Fund services', to: '/directory', roles: ['gp', 'team', 'family', 'adviser'], api: ['/api/directory'], pages: ['/directory'], switchable: true },
   { code: 'credit', group: 'vc', label: 'Credit', to: '/credit', roles: ['gp', 'gp2', 'team'], api: ['/api/credit', '/api/public/cron/credit'], pages: ['/credit'], switchable: true },
   { code: 'analytics', group: 'vc', label: 'Analytics', to: '/analytics', roles: ['gp', 'gp2', 'team', 'family'], api: ['/api/analytics'], pages: ['/analytics'], switchable: true },
-  { code: 'financials', group: 'fin', label: 'Financials', to: '/financials', roles: ['gp', 'team', 'family'], api: ['/api/financials'], pages: ['/financials'], switchable: true },
+  { code: 'financials', group: 'fin', label: 'Financials', to: '/financials', roles: ['gp', 'gp2', 'team', 'family'], api: ['/api/financials'], pages: ['/financials'], switchable: true },
   { code: 'contacts', group: 'fin', label: 'Contacts', to: '/contacts', roles: ['gp', 'gp2', 'team'], api: ['/api/crm/contacts', '/api/crm/lists', '/api/crm/fields', '/api/crm/notes'], pages: ['/contacts'], switchable: true },
   { code: 'fundraising', group: 'fin', label: 'Fundraising', to: '/fundraising', roles: ['gp', 'team'], api: ['/api/fundraising', '/api/crm/pipelines', '/api/crm/deals', '/api/crm/stages', '/api/crm/meetings', '/api/crm/calendar', '/api/crm/investors'], pages: ['/fundraising'], switchable: true },
   { code: 'updates', group: 'fin', label: 'Investor updates', to: '/updates', roles: ['gp', 'gp2', 'team'], api: ['/api/updates', '/api/investors'], pages: ['/updates'], switchable: true },
