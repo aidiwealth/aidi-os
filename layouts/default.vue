@@ -64,7 +64,7 @@ const AIDI_MENU: { label: string | null; items: WsDef[] }[] = [
   { label: 'Money', items: [{ label: 'Financials', codes: ['financials', 'boards', 'equity', 'forecast'] }, { label: 'Payments', codes: ['expenses'] }, { label: 'Accounting', codes: ['banking', 'books', 'deployments'] },
     { label: 'Wealth', codes: ['wealth_mgmt', 'public_markets', 'wealth', 'secondaries', 'rentals'] }, { label: 'Tax documents', codes: ['tax_docs'] }] },
   { label: 'Company', items: [{ label: 'Governance', codes: ['entities', 'governance', 'compliance'] }, { label: 'Meeting minutes', codes: ['meetings'] }, { label: 'Documents', codes: ['documents'] }, { label: 'Notices', codes: ['notices'] }] },
-  { label: 'Administration', items: [{ label: 'Team', codes: ['team'] }, { label: 'Blog', codes: ['blog'] }, { label: 'Settings', codes: ['settings', 'modules'] }] }]
+  { label: 'Administration', items: [{ label: 'Team', codes: ['team'] }, { label: 'Campaigns', codes: ['campaigns'] }, { label: 'Blog', codes: ['blog'] }, { label: 'Settings', codes: ['settings', 'modules'] }] }]
 // On Finvry every workspace is a company one: never fall back to the Aidi OS menu there.
 const isCompany = computed(() => me.value?.org?.kind === 'company' || brand.key === 'finvry')
 // The disclaimer at the bottom of every page: Finvry's on Finvry; on Aidi OS the one for the section you are in

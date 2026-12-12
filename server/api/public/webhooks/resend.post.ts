@@ -17,6 +17,9 @@ export default defineEventHandler(async (event) => {
   if (state && eid && /^[A-Za-z0-9-]{8,80}$/.test(eid)) {
     // Delivered never overwrites a bounce or complaint that came first; those always win.
     await asPlatform(() => db().query("UPDATE financials.update_sends SET delivery = $2, delivery_at = now() WHERE email_id = $1 AND (delivery IS NULL OR delivery IN ('sent', 'delayed') OR $2 IN ('bounced', 'complained', 'failed'))", [eid, state]))
+    // A bounce or spam complaint puts the address on the workspace's do-not-email list: campaigns skip it from now on,
+    // which keeps the sending domain's reputation.
+    if (state === 'bounced' || state === 'complained') await asPlatform(() => db().query("INSERT INTO financials.email_suppressions (organization_id, email, reason, update_id) SELECT s.organization_id, lower(coalesce(s.email, i.email)), $2, s.update_id FROM financials.update_sends s LEFT JOIN financials.investors i ON i.id = s.investor_id WHERE s.email_id = $1 AND coalesce(s.email, i.email) IS NOT NULL ON CONFLICT (organization_id, email) DO NOTHING", [eid, state]))
   }
   return { ok: true }
 })

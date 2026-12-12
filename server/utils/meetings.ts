@@ -30,5 +30,5 @@ export function meetingScope(event: import('h3').H3Event, userId: string, n: num
 export function scopeOf(event: import('h3').H3Event): string[] { return String(event.context.entityScope ?? '').split(',').filter(Boolean) }
 // People in this workspace who can attend (for the attendee picker and action owners).
 export async function orgPeople(): Promise<{ id: string; name: string; email: string }[]> {
-  return (await db().query<{ id: string; name: string; email: string }>("SELECT u.id, coalesce(p.full_name, u.email) AS name, u.email FROM core.memberships m JOIN core.users u ON u.id = m.user_id LEFT JOIN core.people p ON p.id = u.person_id WHERE m.organization_id = core.current_org() AND m.status = 'active' ORDER BY 2")).rows
+  return (await db().query<{ id: string; name: string; email: string }>("SELECT u.id, coalesce(p.full_name, u.email) AS name, u.email FROM core.memberships m JOIN core.users u ON u.id = m.user_id LEFT JOIN core.people p ON p.id = u.person_id WHERE m.organization_id = core.current_org() AND m.status = 'active' AND EXISTS (SELECT 1 FROM core.user_roles r WHERE r.user_id = u.id AND r.organization_id = m.organization_id AND r.role_code IN ('admin', 'gp', 'gp2', 'family', 'team', 'services')) ORDER BY 2")).rows
 }

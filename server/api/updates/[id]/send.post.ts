@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   const id = z.string().uuid().safeParse(getRouterParam(event, 'id'))
   const b = z.object({ mode: z.enum(['test', 'email', 'email_publish', 'publish']), again: z.boolean().optional() }).safeParse(await readBody(event))
   if (!id.success || !b.success) throw apiError('invalid', 'Invalid request.')
-  const u = (await db().query<{ title: string; blocks: Block[]; cover_id: string | null; from_name: string | null; recipients: Recipients; subject: string | null; greeting: string | null }>('SELECT title, blocks, cover_id, from_name, recipients, subject, greeting FROM financials.updates WHERE id = $1', [id.data])).rows[0]
+  const u = (await db().query<{ title: string; blocks: Block[]; cover_id: string | null; from_name: string | null; recipients: Recipients; subject: string | null; greeting: string | null; kind: string; eyebrow: string | null; lead: string | null; sent_at: string | null }>('SELECT title, blocks, cover_id, from_name, recipients, subject, greeting, kind, eyebrow, lead, sent_at FROM financials.updates WHERE id = $1', [id.data])).rows[0]
   if (!u) throw apiError('not_found', 'Not found', 404)
   if (!u.blocks?.length) throw apiError('invalid', 'Add some content before sending.')
   // Charts placed in the text keep the figures they showed when the update went out.
@@ -19,6 +19,12 @@ export default defineEventHandler(async (event) => {
     // Test and live sends go out the same way: the workspace's own address once verified, its sender name and reply-to.
     await sendEmail({ to: user.email, subject: '[Test] ' + u.title, text, html, fromName: u.from_name || org.name, ...(await updateSendAs(org.id, user.email)) })
     return { ok: true, sent: 1 }
+  }
+  // Campaigns: sent to their audiences in the background, never published on the investor page.
+  if (u.kind === 'campaign') {
+    if (b.data.mode !== 'email') throw apiError('invalid', 'Campaigns are sent by email only.')
+    const r = await startCampaign(event, id.data, u, user, !!b.data.again)
+    return { ok: true, sent: r.queued, skipped: r.skipped, background: true }
   }
   if (b.data.mode === 'publish' || b.data.mode === 'email_publish') await db().query("UPDATE financials.updates SET status = 'published', published_at = coalesce(published_at, now()) WHERE id = $1", [id.data])
   if (b.data.mode === 'publish') { if (org.kind === 'company') await notifyPortfolioOfUpdate(org.id, id.data, u.title, org.name).catch((e) => console.error('[updates] portfolio notice', e)); return { ok: true, sent: 0 } }

@@ -4,18 +4,25 @@
 definePageMeta({ fullBleed: true, discInset: '240px' })
 const id = useRoute().params.id as string
 interface Bl { type: string; full?: boolean; link?: string; thumb?: string; thumb_url?: string; thumb_id?: string; md?: string; title?: string; metrics?: string[]; period?: string; count?: number; left?: Bl; right?: Bl; media_id?: string; caption?: string; url?: string; name?: string }
-interface R { lists: string[]; stages: string[]; contacts: string[]; emails: string[] }
-interface D { kind?: string; sender?: string | null; update: { subject?: string | null; title: string; period_type: string; period_end: string; highlights: string | null; challenges: string | null; asks: string | null; blocks: Bl[]; cover_id: string | null; from_name: string | null; recipients: R; status: string; sent_at: string | null; sent_count: number; is_template: boolean }
+interface R { lists: string[]; stages: string[]; contacts: string[]; emails: string[]; audiences?: string[] }
+interface D { kind?: string; update_kind?: string; sender?: string | null; update: { subject?: string | null; title: string; period_type: string; period_end: string; highlights: string | null; challenges: string | null; asks: string | null; blocks: Bl[]; cover_id: string | null; from_name: string | null; recipients: R; status: string; sent_at: string | null; sent_count: number; is_template: boolean }
   label: string; metrics: { key: string; label: string; group?: string }[]; lists: { id: string; name: string; n: number }[]; stages: { id: string; name: string; n: number }[]; contacts: { id: string; name: string; email: string }[]
   sends: { investor_id: string; name: string; email: string; sent_at: string; opened_at: string | null; opens: number }[]; page: { slug: string; published: boolean } | null; from: string[]; me: string; company: string }
 const { data, refresh } = await useFetch<D>('/api/updates/' + id)
 useHead({ title: () => data.value?.update.title ?? 'Update' })
 const step = ref(1)
 const isVc = computed(() => !!data.value && data.value.kind !== 'company')
+// A campaign (marketing email) uses this same editor; it goes to audiences and is never an LP report.
+const isCampaign = computed(() => data.value?.update_kind === 'campaign')
+const { data: aud, execute: loadAud } = useLazyFetch<{ audiences: { key: string; label: string; group: string; n: number }[] }>('/api/campaigns/audiences', { server: false, immediate: false, key: 'camp-aud-' + id })
+const audGroups = computed(() => { const m = new Map<string, { key: string; label: string; n: number }[]>(); for (const a of aud.value?.audiences ?? []) { if (!m.has(a.group)) m.set(a.group, []); m.get(a.group)!.push(a) } return [...m.entries()] })
+watch(isCampaign, (v) => { if (v && !aud.value) void loadAud() }, { immediate: true })
+const audPick = ref('')
+watch(audPick, (v) => { if (!v) return; const a = (f.recipients.audiences ??= []); if (!a.includes(v)) a.push(v); nextTick(() => (audPick.value = '')) })
 const { data: subs } = await useFetch<{ entities: { id: string; name: string; kind: string }[]; companies: { id: string; name: string }[] }>('/api/financials/subjects', { key: 'fin-subjects', immediate: true })
-const f = reactive({ subject: null as string | null, title: '', blocks: [] as Bl[], cover_id: null as string | null, from_name: '', recipients: { lists: [], stages: [], contacts: [], emails: [] } as R, highlights: '', challenges: '', asks: '' })
+const f = reactive({ eyebrow: '' as string, lead: '' as string, subject: null as string | null, title: '', blocks: [] as Bl[], cover_id: null as string | null, from_name: '', recipients: { lists: [], stages: [], contacts: [], emails: [], audiences: [] } as R, highlights: '', challenges: '', asks: '' })
 const loaded = ref(false)
-watch(data, (d) => { if (d && !loaded.value) { const u = d.update; Object.assign(f, { subject: u.subject ?? null, title: u.title, blocks: JSON.parse(JSON.stringify(u.blocks ?? [])), cover_id: u.cover_id, from_name: u.from_name || d.from[0] || '', recipients: Object.assign({ lists: [], stages: [], contacts: [], emails: [] }, u.recipients ?? {}) as R, highlights: u.highlights ?? '', challenges: u.challenges ?? '', asks: u.asks ?? '' }); loaded.value = true } }, { immediate: true })
+watch(data, (d) => { if (d && !loaded.value) { const u = d.update; Object.assign(f, { eyebrow: (u as { eyebrow?: string | null }).eyebrow ?? '', lead: (u as { lead?: string | null }).lead ?? '', subject: u.subject ?? null, title: u.title, blocks: JSON.parse(JSON.stringify(u.blocks ?? [])), cover_id: u.cover_id, from_name: u.from_name || d.from[0] || '', recipients: Object.assign({ lists: [], stages: [], contacts: [], emails: [], audiences: [] }, u.recipients ?? {}) as R, highlights: u.highlights ?? '', challenges: u.challenges ?? '', asks: u.asks ?? '' }); loaded.value = true } }, { immediate: true })
 const saveState = ref<'saved' | 'saving' | 'dirty'>('saved'); let timer: ReturnType<typeof setTimeout> | undefined
 watch(() => JSON.stringify(f), () => { if (!loaded.value) return; saveState.value = 'dirty'; clearTimeout(timer); timer = setTimeout(save, 1200) })
 const msg = ref(''); const ok = ref('')
@@ -56,38 +63,41 @@ const pick = ref(''); const typed = ref('')
 const options = computed(() => [...(data.value?.lists ?? []).map((l) => ({ v: 'l:' + l.id, t: 'List · ' + l.name + ' (' + l.n + ')' })), ...(data.value?.stages ?? []).map((s) => ({ v: 's:' + s.id, t: 'Stage · ' + s.name + ' (' + s.n + ')' })), ...(data.value?.contacts ?? []).map((c) => ({ v: 'c:' + c.id, t: c.name + ' · ' + c.email }))])
 watch(pick, (v) => { if (!v) return; const [k, x] = [v.slice(0, 1), v.slice(2)]; const r = f.recipients; const arr = k === 'l' ? r.lists : k === 's' ? r.stages : r.contacts; if (!arr.includes(x)) arr.push(x); nextTick(() => (pick.value = '')) })
 function addTyped() { for (const e of typed.value.split(/[\s,;]+/)) { const x = e.trim().toLowerCase(); if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) && !f.recipients.emails.includes(x)) f.recipients.emails.push(x) } typed.value = '' }
-const chips = computed(() => [...f.recipients.lists.map((x) => ({ k: 'lists' as const, x, t: 'List · ' + (data.value?.lists.find((l) => l.id === x)?.name ?? '?') })), ...f.recipients.stages.map((x) => ({ k: 'stages' as const, x, t: 'Stage · ' + (data.value?.stages.find((s) => s.id === x)?.name ?? '?') })),
+const chips = computed(() => [...(f.recipients.audiences ?? []).map((x) => ({ k: 'audiences' as const, x, t: (aud.value?.audiences.find((a) => a.key === x)?.label ?? x) })), ...f.recipients.lists.map((x) => ({ k: 'lists' as const, x, t: 'List · ' + (data.value?.lists.find((l) => l.id === x)?.name ?? '?') })), ...f.recipients.stages.map((x) => ({ k: 'stages' as const, x, t: 'Stage · ' + (data.value?.stages.find((s) => s.id === x)?.name ?? '?') })),
   ...f.recipients.contacts.map((x) => ({ k: 'contacts' as const, x, t: data.value?.contacts.find((c) => c.id === x)?.name ?? '?' })), ...f.recipients.emails.map((x) => ({ k: 'emails' as const, x, t: x }))])
-function unchip(k: keyof R, x: string) { const a = f.recipients[k]; a.splice(a.indexOf(x), 1) }
+function unchip(k: keyof R, x: string) { const a = f.recipients[k] ?? []; a.splice(a.indexOf(x), 1) }
 const count = ref<{ count: number; sample: { email: string; name: string }[] } | null>(null)
 watch(() => JSON.stringify(f.recipients), async () => { try { count.value = await $fetch('/api/updates/' + id + '/recipients', { method: 'POST', body: f.recipients }) } catch { count.value = null } }, { immediate: true })
 // preview & send
 const asName = ref(''); const emailHtml = ref(''); const pmode = ref(true)
 const frame = ref<HTMLIFrameElement | null>(null); const frameH = ref(600)
 function fit() { const d = frame.value?.contentDocument; if (d) { frameH.value = Math.max(400, d.documentElement.scrollHeight + 8); setTimeout(() => { const d2 = frame.value?.contentDocument; if (d2) frameH.value = Math.max(400, d2.documentElement.scrollHeight + 8) }, 400) } }
-async function preview() { try { emailHtml.value = (await $fetch<{ html: string }>('/api/updates/' + id + '/render', { method: 'POST', body: { blocks: f.blocks, title: f.title, cover_id: f.cover_id, from_name: f.from_name, full: true, as_name: asName.value } })).html } catch (e) { msg.value = err(e) } }
+async function preview() { try { emailHtml.value = (await $fetch<{ html: string }>('/api/updates/' + id + '/render', { method: 'POST', body: { blocks: f.blocks, title: f.title, cover_id: f.cover_id, from_name: f.from_name, full: true, as_name: asName.value, eyebrow: f.eyebrow || null, lead: f.lead || null } })).html } catch (e) { msg.value = err(e) } }
 watch([step, asName], () => { if (step.value === 3) preview() })
 const sending = ref(''); const pubMenu = ref(false)
 async function send(mode: string, again = false) { pubMenu.value = false; if (mode !== 'test' && mode !== 'publish' && !await askConfirm(again ? 'Send "' + f.title + '" again to all ' + (count.value?.count ?? 0) + ' people, including those who already received it?' : 'Send "' + f.title + '" to ' + (count.value?.count ?? 0) + ' people now?' + (data.value?.update.sent_at ? ' People who already received it are skipped.' : ''))) return; sending.value = mode; msg.value = ''; ok.value = ''
-  try { await save(); const r = await $fetch<{ sent: number; skipped?: number }>('/api/updates/' + id + '/send', { method: 'POST', body: { mode, again } }); ok.value = mode === 'test' ? 'Test sent to ' + data.value?.me + '.' : mode === 'publish' ? 'Published on your investor page.' : 'Sent to ' + r.sent + (r.sent === 1 ? ' person' : ' people') + (r.skipped ? '. ' + r.skipped + (r.skipped === 1 ? ' person already had' : ' people already had') + ' this update, so they were not emailed again.' : '.'); await refresh() } catch (e) { msg.value = err(e) } finally { sending.value = '' } }
+  try { await save(); const r = await $fetch<{ sent: number; skipped?: number }>('/api/updates/' + id + '/send', { method: 'POST', body: { mode, again } }); ok.value = mode === 'test' ? 'Test sent to ' + data.value?.me + '.' : (r as { background?: boolean }).background ? 'Sending to ' + r.sent + (r.sent === 1 ? ' person' : ' people') + ' now (a few a second). Delivery, opens, bounces and unsubscribes show on Campaigns.' + (r.skipped ? ' ' + r.skipped + ' already had it.' : '') : mode === 'publish' ? 'Published on your investor page.' : 'Sent to ' + r.sent + (r.sent === 1 ? ' person' : ' people') + (r.skipped ? '. ' + r.skipped + (r.skipped === 1 ? ' person already had' : ' people already had') + ' this update, so they were not emailed again.' : '.'); await refresh() } catch (e) { msg.value = err(e) } finally { sending.value = '' } }
 const coverUrl = computed(() => (f.cover_id ? '/api/public/media/' + f.cover_id : ''))
 const mlabel = (k: string) => data.value?.metrics.find((m) => m.key === k)?.label ?? k
 const when = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 </script>
 <template>
   <section v-if="data" class="ed">
-    <aside class="steps"><NuxtLink to="/updates" class="back">← {{ isVc ? 'LP reports' : 'Updates' }}</NuxtLink><b class="h">{{ isVc ? 'LP report' : 'Investor update' }}</b>
-      <button v-for="(s, i) in ['Update content', 'Recipients', 'Preview & send']" :key="s" :class="{ on: step === i + 1 }" @click="step = i + 1"><span>{{ i + 1 }}</span>{{ s }}</button>
-      <div v-if="data.update.sent_at" class="sent"><b>Sent to {{ data.update.sent_count }}</b><span>{{ data.sends.filter((s) => s.opened_at).length }} opened</span><NuxtLink :to="'/updates/analytics/' + id" class="anl">See analytics →</NuxtLink></div></aside>
+    <aside class="steps"><NuxtLink :to="isCampaign ? '/campaigns' : '/updates'" class="back">← {{ isCampaign ? 'Campaigns' : isVc ? 'LP reports' : 'Updates' }}</NuxtLink><b class="h">{{ isCampaign ? 'Campaign' : isVc ? 'LP report' : 'Investor update' }}</b>
+      <button v-for="(s, i) in [isCampaign ? 'Campaign content' : 'Update content', isCampaign ? 'Audience' : 'Recipients', 'Preview & send']" :key="s" :class="{ on: step === i + 1 }" @click="step = i + 1"><span>{{ i + 1 }}</span>{{ s }}</button>
+      <div v-if="data.update.sent_at" class="sent"><b>Sent to {{ data.update.sent_count }}</b><span>{{ data.sends.filter((s) => s.opened_at).length }} opened</span><NuxtLink :to="isCampaign ? '/campaigns?open=' + id : '/updates/analytics/' + id" class="anl">See analytics →</NuxtLink></div></aside>
     <div class="main">
       <div class="top"><span class="crumb">{{ data.update.is_template ? 'Template' : data.label }} · {{ data.update.sent_at ? 'Sent' : data.update.status === 'published' ? 'Published' : 'Draft' }}</span><span class="sv">{{ saveState === 'saved' ? 'Saved' : saveState === 'saving' ? 'Saving…' : 'Unsaved changes' }}</span>
         <button v-if="step < 3" class="btn secondary" @click="step++">Next →</button><template v-else><button class="btn secondary" :disabled="!!sending" @click="send('test')">{{ sending === 'test' ? 'Sending…' : 'Send a test' }}</button>
-          <AddToRoom kind="update" :id="id" />
-          <span class="pw"><button class="btn" :disabled="!!sending" @click="pubMenu = !pubMenu">{{ sending ? 'Working…' : 'Publish ▾' }}</button><span v-if="pubMenu" class="pm"><button @click="send('email')"><b>Send by email</b><em>To {{ count?.count ?? 0 }} recipients{{ data.update.sent_at ? ', skipping anyone who already has it' : '' }}</em></button><button @click="send('email_publish')"><b>Send and publish</b><em>Email, and show on your investor page</em></button><button @click="send('publish')"><b>Publish only</b><em>Investor page, no email</em></button><button v-if="data.update.sent_at" @click="send('email', true)"><b>Send again to everyone</b><em>Including people who already received it</em></button></span></span></template></div>
+          <AddToRoom v-if="!isCampaign" kind="update" :id="id" />
+          <button v-if="isCampaign" class="btn" :disabled="!!sending" @click="send('email', false)">{{ sending ? 'Sending…' : data.update.sent_at ? 'Send to new people' : 'Send campaign' }}</button>
+          <span v-else class="pw"><button class="btn" :disabled="!!sending" @click="pubMenu = !pubMenu">{{ sending ? 'Working…' : 'Publish ▾' }}</button><span v-if="pubMenu" class="pm"><button @click="send('email')"><b>Send by email</b><em>To {{ count?.count ?? 0 }} recipients{{ data.update.sent_at ? ', skipping anyone who already has it' : '' }}</em></button><button @click="send('email_publish')"><b>Send and publish</b><em>Email, and show on your investor page</em></button><button @click="send('publish')"><b>Publish only</b><em>Investor page, no email</em></button><button v-if="data.update.sent_at" @click="send('email', true)"><b>Send again to everyone</b><em>Including people who already received it</em></button></span></span></template></div>
       <p v-if="msg" class="error">{{ msg }}</p><p v-if="ok" class="ok">{{ ok }}</p>
 
       <div v-if="step === 1" class="doc">
+        <input v-if="isCampaign" v-model="f.eyebrow" class="eyb" maxlength="60" placeholder="TOPIC, E.G. INSIGHTS" aria-label="Topic line">
         <input v-model="f.title" class="title" maxlength="200" aria-label="Title">
+        <textarea v-if="isCampaign" v-model="f.lead" class="lead" maxlength="400" rows="2" placeholder="Standfirst: one or two sentences under the title" aria-label="Standfirst" />
         <label v-if="isVc" class="srcsel">Figures and charts from<select v-model="f.subject" @change="renderCharts"><option :value="null">Group (consolidated)</option><optgroup label="Funds and entities"><option v-for="e in subs?.entities ?? []" :key="e.id" :value="'entity:' + e.id">{{ e.name }}</option></optgroup><optgroup v-if="subs?.companies.length" label="Portfolio companies"><option v-for="c in subs.companies" :key="c.id" :value="'company:' + c.id">{{ c.name }}</option></optgroup></select></label>
         <div class="cover"><img v-if="coverUrl" :src="coverUrl" alt=""><DropZone compact accept=".png,.jpg,.jpeg,.gif,.webp" :label="uploading ? 'Uploading…' : coverUrl ? 'Drop a new cover image' : 'Add a cover image: drop it here'" hint="or click to choose" @change="upload($event, (r) => (f.cover_id = r.id))" /><button v-if="coverUrl" class="lk" @click="f.cover_id = null">Remove</button></div>
         <!-- The email's opening line, before the content: edit it, or remove it ("Good day, Investor," in the text instead). -->
@@ -112,11 +122,12 @@ const when = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'numeric'
       </div>
 
       <div v-else-if="step === 2" class="card rec">
-        <h2>Add recipients to your update</h2><p class="mut">Pick a list, stage or contact, or type emails. Unsubscribed contacts are left out.</p>
+        <h2>{{ isCampaign ? 'Who gets this campaign' : 'Add recipients to your update' }}</h2><p class="mut">{{ isCampaign ? 'Pick audiences by company, CRM lists or contacts, or type emails. Unsubscribed, bounced and spam-reported addresses are always left out.' : 'Pick a list, stage or contact, or type emails. Unsubscribed contacts are left out.' }}</p>
+        <select v-if="isCampaign" v-model="audPick" aria-label="Audience"><option value="">Select an audience…</option><optgroup v-for="[g, list] in audGroups" :key="g" :label="g"><option v-for="a in list" :key="a.key" :value="a.key" :disabled="!a.n">{{ a.label }} ({{ a.n }})</option></optgroup></select>
         <select v-model="pick"><option value="">Select a list, stage or contact…</option><option v-for="o in options" :key="o.v" :value="o.v">{{ o.t }}</option></select>
         <div class="ty"><input v-model="typed" placeholder="Type emails, separated by commas" @keydown.enter.prevent="addTyped"><button class="btn secondary" @click="addTyped">Add</button></div>
         <div class="chips"><span v-for="c in chips" :key="c.k + c.x" class="chip" :class="c.k">{{ c.t }}<button aria-label="Remove" @click="unchip(c.k, c.x)">×</button></span></div>
-        <p class="cnt"><b>{{ count?.count ?? 0 }}</b> people will receive this update<span v-if="count?.sample.length" class="mut"> · {{ count.sample.map((s) => s.email).join(', ') }}{{ count.count > count.sample.length ? '…' : '' }}</span></p>
+        <p class="cnt"><b>{{ count?.count ?? 0 }}</b> people will receive this {{ isCampaign ? 'campaign' : 'update' }}<span v-if="count?.sample.length" class="mut"> · {{ count.sample.map((s) => s.email).join(', ') }}{{ count.count > count.sample.length ? '…' : '' }}</span></p>
         <NuxtLink to="/contacts" class="lk">Manage contacts and lists →</NuxtLink>
       </div>
 
@@ -175,4 +186,6 @@ label.label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; 
 .mg { display: block; width: 100%; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--c-muted); margin: 8px 0 2px; }
 .sti { font: inherit; font-size: 14px; font-weight: 600; border: 0; border-bottom: 1px solid var(--c-rule); padding: 4px 0; margin: 0 0 8px; width: 100%; background: transparent; }
 .secf { border: 1px solid var(--c-rule-strong); padding: 10px 14px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; } .secf legend { font-size: 12.5px; font-weight: 500; padding: 0 4px; } .secf label { display: flex; gap: 8px; align-items: center; }
+.eyb { border: 0; background: none; font: inherit; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--c-muted); padding: 0; margin: 0 0 6px; width: 100%; outline: none; }
+.lead { border: 0; background: none; font: inherit; font-size: 16px; color: var(--c-ink-soft); width: 100%; resize: vertical; padding: 0; margin: 4px 0 8px; outline: none; }
 </style>

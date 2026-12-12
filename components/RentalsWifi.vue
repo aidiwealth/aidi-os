@@ -2,7 +2,7 @@
 // Guests who signed in for Wi-Fi on aidihaven.com: name, email, phone, when and which page. Search, download, and (for
 // admins) how long sign-ins are kept, deleting one on request, and adding past guests by hand or from an Excel/CSV
 // sheet (reviewed before anything is saved). Kept indefinitely unless an admin sets a period.
-interface Row { id: string; created_at: string; name: string; email: string; phone: string; page: string }
+interface Row { id: string; created_at: string; name: string; email: string; phone: string; page: string; marketing_ok?: boolean }
 interface D { rows: Row[]; total: number; per: number; page: number; week: number; keep_days: number | null; choices: number[]; admin: boolean }
 const q = ref(''), page = ref(1)
 const qd = ref('')
@@ -82,8 +82,8 @@ async function del(r: Row) {
     <div class="card ls">
       <div class="sr"><input v-model="q" type="search" placeholder="Search by name, email or phone" aria-label="Search Wi-Fi guests"></div>
       <div v-if="data?.rows.length" class="scroll"><table class="t" data-nosearch>
-        <thead><tr><th>Signed in (PT)</th><th>Name</th><th>Email</th><th>Phone</th><th>Page</th><th v-if="data.admin" class="n"><span class="vh">Actions</span></th></tr></thead>
-        <tbody><tr v-for="r in data.rows" :key="r.id"><td class="nw">{{ when(r.created_at) }}</td><td class="nm">{{ r.name }}</td><td><a :href="'mailto:' + r.email">{{ r.email }}</a></td><td class="nw"><a :href="'tel:' + r.phone.replace(/[^\d+]/g, '')">{{ r.phone }}</a></td><td class="pgc">{{ PAGE[r.page] ?? '/' + r.page }}</td>
+        <thead><tr><th>Signed in (PT)</th><th>Name</th><th>Email</th><th>Phone</th><th>Page</th><th title="Agreed to news and offers by email">Emails OK</th><th v-if="data.admin" class="n"><span class="vh">Actions</span></th></tr></thead>
+        <tbody><tr v-for="r in data.rows" :key="r.id"><td class="nw">{{ when(r.created_at) }}</td><td class="nm">{{ r.name }}</td><td><a :href="'mailto:' + r.email">{{ r.email }}</a></td><td class="nw"><a :href="'tel:' + r.phone.replace(/[^\d+]/g, '')">{{ r.phone }}</a></td><td class="pgc">{{ PAGE[r.page] ?? '/' + r.page }}</td><td class="nw">{{ r.marketing_ok ? 'Yes' : '—' }}</td>
           <td v-if="data.admin" class="n nw"><button class="link" type="button" @click="openEdit(r)">Edit</button><button class="link red" type="button" :disabled="busy === r.id" @click="del(r)">Delete</button></td></tr></tbody>
       </table></div>
       <EmptyState v-else icon="users" :title="qd ? 'No guests match' : 'No Wi-Fi sign-ins yet'" :text="qd ? 'Try another name, email or phone.' : 'Guests appear here when they sign in on aidihaven.com/freewifi for the Wi-Fi details.'" />

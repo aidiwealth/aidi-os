@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   }
   const per = 50
   const total = Number((await db().query<{ n: string }>(`SELECT count(*) AS n FROM rentals.wifi_signins ${where}`, [like])).rows[0]?.n ?? 0)
-  const rows = (await db().query(`SELECT id, created_at, name, email, phone, page FROM rentals.wifi_signins ${where} ORDER BY created_at DESC LIMIT ${per} OFFSET $2`, [like, (d.page - 1) * per])).rows
+  const rows = (await db().query(`SELECT id, created_at, name, email, phone, page, marketing_ok FROM rentals.wifi_signins ${where} ORDER BY created_at DESC LIMIT ${per} OFFSET $2`, [like, (d.page - 1) * per])).rows
   const week = Number((await db().query<{ n: string }>("SELECT count(*) AS n FROM rentals.wifi_signins WHERE created_at > now() - interval '7 days'")).rows[0]?.n ?? 0)
   return { rows, total, per, page: d.page, week, keep_days: keep, choices: WIFI_KEEP_CHOICES, admin: isRentalAdmin(user.roles) }
 })

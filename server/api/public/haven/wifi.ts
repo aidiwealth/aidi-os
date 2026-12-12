@@ -8,7 +8,9 @@ import { z } from 'zod'
 const ORIGINS = ['https://aidihaven.com', 'https://www.aidihaven.com', 'http://localhost:3000']
 const Body = z.object({
   name: z.string().trim().min(1).max(120), email: z.string().trim().email().max(200),
-  phone: z.string().trim().max(40).refine((v) => v.replace(/\D/g, '').length >= 7), page: z.enum(['freewifi', 'freewifi2', 'wifi2']).default('freewifi')
+  phone: z.string().trim().max(40).refine((v) => v.replace(/\D/g, '').length >= 7), page: z.enum(['freewifi', 'freewifi2', 'wifi2']).default('freewifi'),
+  // The form's optional tickbox: the guest agrees to news and offers from Aidi Haven by email.
+  consent: z.boolean().default(false)
 })
 // Plain text only: no Slack markup, links, mentions or line breaks.
 const plain = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[<>&*_~`|]/g, '').replace(/@(channel|here|everyone)\b/gi, '$1').replace(/\s+/g, ' ').trim().slice(0, 120)
@@ -23,12 +25,12 @@ export default defineEventHandler(async (event) => {
   if (!name || !password) throw apiError('unavailable', 'Wi-Fi details are not available right now. Please message your host.', 503)
   const d = b.data
   const ts = new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short' })
-  const fields: [string, string][] = [['Name', plain(d.name)], ['Email', plain(d.email)], ['Phone', plain(d.phone)], ['Time (PT)', ts], ['Page', 'aidihaven.com/' + d.page]]
+  const fields: [string, string][] = [['Name', plain(d.name)], ['Email', plain(d.email)], ['Phone', plain(d.phone)], ['Time (PT)', ts], ['Page', 'aidihaven.com/' + d.page], ['Emails OK', d.consent ? 'Yes' : 'No']]
   // Kept for the team (indefinitely unless the workspace sets a retention period); a failure here never blocks Wi-Fi.
   try {
     const org = await rentalsOrgId()
     if (org) {
-      await asPlatform(() => db().query('INSERT INTO rentals.wifi_signins (organization_id, name, email, phone, page) VALUES ($1,$2,$3,$4,$5)', [org, plain(d.name), plain(d.email).toLowerCase(), plain(d.phone), d.page]))
+      await asPlatform(() => db().query('INSERT INTO rentals.wifi_signins (organization_id, name, email, phone, page, marketing_ok) VALUES ($1,$2,$3,$4,$5,$6)', [org, plain(d.name), plain(d.email).toLowerCase(), plain(d.phone), d.page, d.consent]))
       const s = (await asPlatform(() => db().query<{ settings: Record<string, unknown> }>('SELECT settings FROM core.organizations WHERE id = $1', [org]))).rows[0]?.settings
       if (Math.random() < 0.1) await pruneWifiSignins(org, wifiRetentionDays(s))
     }

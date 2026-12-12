@@ -130,7 +130,7 @@ export async function renderBlocks(blocks: Block[], base: string, subject?: stri
 }
 // The full email (or web) document for one reader.
 export const REACTIONS: [string, string][] = [['up', '👍'], ['love', '❤️'], ['party', '🎉'], ['rocket', '🚀'], ['clap', '👏'], ['think', '🤔']]
-export async function renderUpdateDoc(u: { title: string; blocks: Block[]; cover_id: string | null; from_name: string | null; subject?: string | null; greeting?: string | null }, o: { company: string; base: string; email: boolean; greeting?: string; viewUrl?: string; unsubUrl?: string; pixelUrl?: string; logoUrl?: string | null; hideFinvry?: boolean }): Promise<string> {
+export async function renderUpdateDoc(u: { title: string; blocks: Block[]; cover_id: string | null; from_name: string | null; subject?: string | null; greeting?: string | null; kind?: string; eyebrow?: string | null; lead?: string | null; sent_at?: string | null }, o: { company: string; base: string; email: boolean; greeting?: string; viewUrl?: string; unsubUrl?: string; pixelUrl?: string; logoUrl?: string | null; hideFinvry?: boolean }): Promise<string> {
   const body = await renderBlocks(u.blocks, o.base, u.subject)
   // No sender line in the report itself (the email's From already says who it is from) and no greeting.
   const head = (o.logoUrl ? '<img src="' + o.logoUrl + '" alt="" style="max-height:44px;max-width:180px;display:block;margin:0 0 14px">' : '') + '<h1 class="uh" style="font-family:Georgia,serif;font-weight:500;font-size:30px;line-height:1.2;color:#0c1a2e;margin:0 0 18px">' + esc(u.title) + '</h1>'
@@ -140,7 +140,34 @@ export async function renderUpdateDoc(u: { title: string; blocks: Block[]; cover
     (so.photo_id ? '<td width="64" valign="middle" style="padding:18px 16px 0 0"><img src="' + o.base + '/api/public/media/' + so.photo_id + '" width="60" height="60" alt="" style="display:block;width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #ffffff;box-shadow:0 0 0 1px #e1ded6"></td>' : '') +
     '<td valign="middle" style="padding:18px 0 0">' + (so.closing ? '<div style="font-family:Georgia,serif;font-style:italic;font-size:15px;color:#4a4a4a;margin:0 0 4px">' + esc(so.closing) + '</div>' : '') +
     '<div style="font-weight:600;font-size:15.5px;color:#0c1a2e">' + esc(so.name) + '</div>' + (so.title ? '<div style="font-size:13px;color:#6b6b6b">' + esc(so.title) + '</div>' : '') + '</td></tr></table>' : ''
-  const inner = head + cover + body + sign
+  // A campaign (marketing email) reads like an article: a navy band with the topic, title, standfirst and byline, the
+  // cover under it, and a centred footer with small website, X and LinkedIn icons and the unsubscribe link.
+  const camp = u.kind === 'campaign'
+  const st = ((await currentOrg())?.settings ?? {}) as Record<string, unknown>
+  const pub = String(st.public_name || o.company)
+  const band = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="band" bgcolor="#111b2e" style="background:#111b2e;padding:40px 36px ' + (u.cover_id ? '28px' : '36px') + '">' +
+    (o.logoUrl ? '<img src="' + o.logoUrl + '" alt="" style="max-height:36px;max-width:160px;display:block;margin:0 0 22px">' : '') +
+    (u.eyebrow ? '<div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#9aa6b8;margin:0 0 14px">' + esc(u.eyebrow) + '</div>' : '') +
+    '<h1 class="uh" style="font-family:\'Cormorant Garamond\',Garamond,Georgia,serif;font-weight:500;font-size:38px;line-height:1.12;color:#ffffff;margin:0 0 16px">' + esc(u.title) + '</h1>' +
+    (u.lead ? '<div style="font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#c9d1dd;margin:0">' + esc(u.lead) + '</div>' : '') + '</td></tr>' +
+    // The cover sits half on the navy band and half on the white card (the band's colour stops halfway down the
+    // picture). Mail apps without gradients (older Outlook) show it on navy.
+    (u.cover_id ? '<tr><td class="bcov" bgcolor="#111b2e" style="padding:0 20px;background-color:#111b2e;background-image:linear-gradient(to bottom,#111b2e 0%,#111b2e 50%,#ffffff 50%,#ffffff 100%)"><img src="' + o.base + '/api/public/media/' + u.cover_id + '" alt="" style="width:100%;display:block;border:0"></td></tr>' : '') + '</table>'
+  const soc = (st.campaign_social ?? {}) as { website?: string; x?: string; linkedin?: string }
+  const icon = (href: string | undefined, img: string, alt: string) => (href && /^https?:\/\//i.test(href) ? '<a href="' + esc(href) + '" style="display:inline-block;margin:0 7px;text-decoration:none"><img src="' + o.base + '/brand/social/' + img + '.png" width="18" height="18" alt="' + alt + '" style="display:block;width:18px;height:18px;border:0"></a>' : '')
+  const icons = icon(soc.website, 'web', 'Website') + icon(soc.x, 'x', 'X') + icon(soc.linkedin, 'linkedin', 'LinkedIn')
+  const campFoot = '<div style="max-width:640px;margin:22px 0 0;text-align:center;font-family:Helvetica,Arial,sans-serif">' + (icons ? '<div style="margin:0 0 12px">' + icons + '</div>' : '') +
+    '<div style="font-size:11.5px;line-height:1.6;color:#8a8a8a">' + esc(so.footer || 'You are receiving this because you are connected with ' + pub + '.') + '</div>' +
+    (o.unsubUrl ? '<div style="margin:10px 0 0"><a href="' + o.unsubUrl + '" style="display:inline-block;font-size:12px;color:#555555;border:1px solid #d6d3cb;padding:6px 14px;text-decoration:none">Unsubscribe</a></div>' : '') + '</div>'
+  const inner = camp ? body + sign : head + cover + body + sign
+  if (!o.email && camp) return '<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15.5px;line-height:1.65;color:#1d1d1f">' + band + '<div style="padding:28px 0 0">' + inner + '</div></div>'
+  if (camp) {
+    const mobileC = '<style>img{max-width:100%!important;height:auto}table{max-width:100%}@media only screen and (max-width:600px){.vid{height:190px!important}.wrap{padding:12px 10px!important}.card{padding:22px 18px!important}.band{padding:28px 20px 24px!important}.bcov{padding:0 10px!important}.uh{font-size:28px!important}.two td{display:block!important;width:100%!important;padding:0!important}.tw{overflow-x:auto!important}}</style>'
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&amp;display=swap" rel="stylesheet">' + mobileC + '</head><body style="margin:0;background:#f4f3ef;-webkit-text-size-adjust:100%"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="wrap" align="center" style="padding:24px 12px">' +
+      (o.viewUrl ? '<div style="max-width:640px;font-size:12px;color:#8a8a8a;text-align:right;margin:0 0 8px;font-family:Helvetica,Arial,sans-serif"><a href="' + o.viewUrl + '" style="color:#8a8a8a">View in browser</a></div>' : '') +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff"><tr><td>' + band + '</td></tr><tr><td class="card" style="padding:32px 36px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15.5px;line-height:1.7;color:#1d1d1f">' + inner + '</td></tr></table>' +
+      campFoot + (o.pixelUrl ? '<img src="' + o.pixelUrl + '" width="1" height="1" alt="" style="display:block">' : '') + '</td></tr></table></body></html>'
+  }
   if (!o.email) return '<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15.5px;line-height:1.65;color:#1d1d1f">' + inner + '</div>'
   // Phones: the card fills the width with smaller padding, headings shrink, side-by-side charts stack, wide tables
   // scroll, and pictures never overflow (clients that ignore <style> still get the inline layout).
@@ -153,7 +180,7 @@ export async function renderUpdateDoc(u: { title: string; blocks: Block[]; cover
     (o.pixelUrl ? '<img src="' + o.pixelUrl + '" width="1" height="1" alt="" style="display:block">' : '') + '</td></tr></table></body></html>'
 }
 export function blocksText(blocks: Block[]): string { return blocks.filter((b) => b.type === 'text').map((b) => mdPlain(b.md ?? '').replace(/^#+\s|^>\s?/gm, '')).join('\n\n').slice(0, 4000) }
-export interface Recipients { lists: string[]; stages: string[]; contacts: string[]; emails: string[] }
+export interface Recipients { lists: string[]; stages: string[]; contacts: string[]; emails: string[]; audiences?: string[] }
 // Everyone an update goes to (unique emails), leaving out unsubscribed contacts.
 // Links in a reader's email go through the click counter (by their number in the update's list of links); the
 // update's own links (web version, reactions, unsubscribe, the open pixel) are left as they are.
