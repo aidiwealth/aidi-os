@@ -1,3 +1,4 @@
+import type { H3Event } from 'h3'
 // AI allowances: a 5-hour session (starting with the first AI action after the last session ended) and a
 // calendar week (Monday 00:00 UTC). Beyond either, usage is paid from AI credits; with no credits, AI pauses until reset.
 export const PACKS: Record<string, { tokens: number; usd: number; ngn: number; label: string }> = {
@@ -19,10 +20,44 @@ export async function aiAllowance(orgId: string): Promise<Allowance> {
   })
 }
 const fmtLeft = (iso: string | null) => { if (!iso) return 'soon'; const m = Math.max(1, Math.round((new Date(iso).getTime() - Date.now()) / 60000)); return m >= 60 ? Math.floor(m / 60) + ' hr ' + (m % 60) + ' min' : m + ' min' }
+// Aidi OS: per-person AI limits by role (Team → Access → AI limits; settings.ai_caps = { role: { tokens, period } }).
+// A person is limited only when every role they hold has a limit (admins never); the most generous of those applies.
+// Daily limits reset at midnight UTC, weekly ones on Monday 00:00 UTC.
+export type AiCaps = Record<string, { tokens: number; period: 'day' | 'week' }>
+export interface UserCap { limit: number; period: 'day' | 'week'; used: number; resets_at: string }
+export function capFor(caps: AiCaps, roles: string[]): { tokens: number; period: 'day' | 'week' } | null {
+  if (!roles.length || roles.includes('admin')) return null
+  let best: { tokens: number; period: 'day' | 'week' } | null = null
+  for (const r of roles) { const c = caps[r]; if (!c || !(c.tokens > 0)) return null; if (!best || c.tokens > best.tokens) best = c }
+  return best
+}
+export async function aiUserCap(orgId: string, userId: string, roles: string[]): Promise<UserCap | null> {
+  return asPlatform(async () => {
+    const o = (await db().query<{ kind: string; caps: AiCaps | null }>("SELECT kind, settings->'ai_caps' AS caps FROM core.organizations WHERE id = $1", [orgId])).rows[0]
+    if (!o || o.kind === 'company' || !o.caps) return null
+    const c = capFor(o.caps, roles)
+    if (!c) return null
+    const now = new Date(), day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+    const start = c.period === 'day' ? day : new Date(day.getTime() - ((now.getUTCDay() + 6) % 7) * 86400000)
+    const used = Number((await db().query<{ t: string }>('SELECT coalesce(sum(coalesce(input_tokens, 0) + coalesce(output_tokens, 0)), 0)::text AS t FROM core.ai_runs WHERE organization_id = $1 AND user_id = $2 AND created_at >= $3', [orgId, userId, start.toISOString()])).rows[0]?.t ?? 0)
+    return { limit: c.tokens, period: c.period, used, resets_at: new Date(start.getTime() + (c.period === 'day' ? 1 : 7) * 86400000).toISOString() }
+  })
+}
+// The roles that count for limits: the person's own (not roles a page lends them for one request).
+export function capRoles(e: H3Event | undefined): string[] {
+  const u = e?.context.user as { roles?: string[] } | undefined
+  const r = ((e?.context.realRoles as string[] | undefined) ?? u?.roles ?? []).slice()
+  return e?.context.gp2Only ? r.filter((x) => x !== 'gp') : r
+}
 // Called before every AI action. Returns how the action is billed; throws when AI is paused for this workspace.
 export async function aiGate(): Promise<{ orgId: string | null; billed: 'plan' | 'credits' }> {
   const orgId = currentOrgId()
   if (!orgId) return { orgId: null, billed: 'plan' }
+  const ev = currentRequest(), uid = (ev?.context.user as { userId?: string } | undefined)?.userId
+  if (uid) {
+    const cap = await aiUserCap(orgId, uid, capRoles(ev))
+    if (cap && cap.used >= cap.limit) throw apiError('ai_limit', 'You have used your ' + (cap.period === 'day' ? 'daily' : 'weekly') + ' AI allowance. It resets in ' + fmtLeft(cap.resets_at) + (cap.period === 'day' ? ' (midnight UTC)' : ' (Monday, midnight UTC)') + '. Ask an admin if you need more.', 429)
+  }
   const a = await aiAllowance(orgId)
   if (!a.limited || !a.over) return { orgId, billed: 'plan' }
   if (a.credits > 0) return { orgId, billed: 'credits' }

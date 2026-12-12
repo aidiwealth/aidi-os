@@ -7,7 +7,15 @@ const open = ref(false), hint = ref(false), input = ref(''), busy = ref(false), 
 interface Act { type: string; path?: string; label: string; kind?: string; args?: Record<string, unknown>; summary?: string; done?: boolean }
 const msgs = ref<{ role: 'user' | 'assistant'; content: string; actions?: Act[] }[]>([])
 const box = ref<HTMLElement | null>(null), ta = ref<HTMLTextAreaElement | null>(null)
-const SUGG = computed(() => (brand.key === 'finvry' ? ['How is our runway looking, and what should we do about it?', 'Where do we stand on the raise, and who should we chase?', 'Model a $3M round at $12M pre: how much do we keep?', 'What filings are due soon?'] : ['What needs my attention this week?', 'Which open secondaries fit our thesis best, and why?', 'Which wealth clients hold more risk than their level?', 'Summarise last month across the group']))
+// Aidi OS suggestions follow the person's role: group-wide questions only for admins, GPs and family; GP2 gets Aidi
+// Ventures questions; everyone else questions about their own work.
+const { data: meA } = useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me', server: false })
+const aidiKind = computed(() => { const r = meA.value?.roles ?? []; return r.some((x) => ['admin', 'gp', 'family'].includes(x)) ? 'group' : r.includes('gp2') ? 'vc' : 'own' })
+const SUGG = computed(() => (brand.key === 'finvry' ? ['How is our runway looking, and what should we do about it?', 'Where do we stand on the raise, and who should we chase?', 'Model a $3M round at $12M pre: how much do we keep?', 'What filings are due soon?']
+  : aidiKind.value === 'group' ? ['What needs my attention this week?', 'Which open secondaries fit our thesis best, and why?', 'Which wealth clients hold more risk than their level?', 'Summarise last month across the group']
+  : aidiKind.value === 'vc' ? ['What needs my attention this week?', 'Which pipeline deals should we move forward, and why?', 'Where does Fund I stand with LPs?', 'How is the portfolio doing?']
+  : ['What needs my attention this week?', 'Which of my tasks are overdue?', 'Summarise my recent meetings and open actions']))
+const greetWhat = computed(() => (brand.key === 'finvry' ? 'your company: numbers, investors, filings or what to do next' : aidiKind.value === 'group' ? 'your group: numbers, investors, filings or what to do next' : aidiKind.value === 'vc' ? 'Aidi Ventures: deals, the portfolio, Fund I or what to do next' : 'your work: tasks, meetings or what to do next'))
 const chatId = ref<string | null>(null), view = ref<'home' | 'chat' | 'list'>('home')
 interface Chat { id: string; title: string; messages: number; updated_at: string }
 const chats = ref<Chat[]>([]), listBusy = ref(false)
@@ -89,7 +97,7 @@ function md(s: string) { return renderMarkdown(s) }
       <template v-else>
         <header class="ch"><button type="button" class="ib" aria-label="Back" @click="showHome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" /></svg></button><span class="av"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor"/></svg></span><span class="tt"><b>{{ aiName }}</b><em>Uses your access · changes only what you click</em></span><button type="button" class="ib" title="Start a new chat" aria-label="Start a new chat" @click="newChat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" /></svg></button><button type="button" class="ib" aria-label="Close (the chat is kept)" title="Close (the chat is kept)" @click="toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" /></svg></button></header>
         <div ref="box" class="body">
-          <div class="m assistant greet"><div class="md"><p>Hi. Ask me about your {{ brand.key === 'finvry' ? 'company' : 'group' }}: numbers, investors, filings or what to do next.</p></div><em class="who">{{ aiName }}</em></div>
+          <div class="m assistant greet"><div class="md"><p>Hi. Ask me about {{ greetWhat }}.</p></div><em class="who">{{ aiName }}</em></div>
           <div v-if="!msgs.length" class="intro"><button v-for="q in SUGG" :key="q" type="button" class="sg" @click="send(q)">{{ q }}</button></div>
         <div v-for="(m, i) in msgs" :key="i" class="m" :class="m.role"><div v-if="m.role === 'assistant'" class="md" v-html="md(m.content)" /><template v-else>{{ m.content }}</template>
           <div v-if="m.actions?.length" class="acts"><template v-for="(a, j) in m.actions" :key="j"><NuxtLink v-if="a.type === 'open' && inApp(a.path)" :to="a.path!" class="act">{{ a.label }} →</NuxtLink>

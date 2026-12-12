@@ -8,7 +8,7 @@ const [__p540_0, __p540_1] = await Promise.all([
   useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me' })])
 const { data, refresh } = __p540_0
 const { data: me } = __p540_1
-const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'admin'].includes(r)))
+const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'gp2', 'admin'].includes(r)))
 const { money, x, pct } = useMoney()
 const setup = reactive({ structure: 'closed_end', entity_id: '', name: '', currency: 'USD', target_size: '', vintage: String(new Date().getFullYear()), status: 'raising', administrator: 'self' })
 const msg = ref('')

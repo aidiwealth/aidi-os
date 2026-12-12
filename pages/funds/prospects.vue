@@ -12,7 +12,7 @@ const [__p1100_0, __p1100_1] = await Promise.all([
   useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me' })])
 const { data, refresh } = __p1100_0
 const { data: me } = __p1100_1
-const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'admin'].includes(r)))
+const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'gp2', 'admin'].includes(r)))
 const q = ref(''), kind = ref(''), cap = ref(''), pri = ref(''), sel = ref<string[]>([]), okMsg = ref(''), msg = ref('')
 const shown = computed(() => (data.value?.items ?? []).filter((p) => (!kind.value || p.kind === kind.value) && (!pri.value || p.priority === pri.value) && (!cap.value || (cap.value === 'debt' ? p.capital !== 'equity' : p.capital !== 'debt')) && (!q.value || [p.name, p.country, p.mandate, p.contact_name, p.regions.join(' '), p.sectors.join(' ')].join(' ').toLowerCase().includes(q.value.toLowerCase()))))
 const priorities = computed(() => [...new Set((data.value?.items ?? []).map((p) => p.priority).filter((x): x is string => !!x))].sort())

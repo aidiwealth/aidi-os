@@ -7,7 +7,7 @@ const [__p243_0, __p243_1] = await Promise.all([
   useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me' })])
 const { data, refresh } = __p243_0
 const { data: me } = __p243_1
-const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'admin'].includes(r)))
+const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'gp2', 'admin'].includes(r)))
 const { money } = useMoney()
 const adding = ref(false)
 const f = reactive({ name: '', kind: 'individual', contact_name: '', email: '', country: '', kyc_status: 'pending' })

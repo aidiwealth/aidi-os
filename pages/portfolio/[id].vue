@@ -22,7 +22,7 @@ const [__p1660_0, __p1660_1] = await Promise.all([
   useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me' })])
 const { data, error, refresh } = __p1660_0
 const { data: meP } = __p1660_1
-const canUpload = computed(() => (meP.value?.roles ?? []).some((r) => ['admin', 'gp'].includes(r)))
+const canUpload = computed(() => (meP.value?.roles ?? []).some((r) => ['admin', 'gp', 'gp2'].includes(r)))
 useHead({ title: () => (data.value?.company.name ?? 'Company') })
 
 const TABS = [['overview', 'Overview'], ['figures', 'Figures'], ['notes', 'Notes'], ['reports', 'Reports'], ['requests', 'Requests']] as const

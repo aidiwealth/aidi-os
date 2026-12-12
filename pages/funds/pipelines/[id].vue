@@ -11,7 +11,7 @@ interface D { pipeline: { id: string; name: string; kind: string; currency: stri
 const { data, refresh } = await useFetch<D>('/api/funds/pipelines/' + id)
 useHead({ title: () => data.value?.pipeline.name ?? 'LP pipeline' })
 const { data: me } = await useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me' })
-const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'admin'].includes(r)))
+const isGp = computed(() => (me.value?.roles ?? []).some((r) => ['gp', 'gp2', 'admin'].includes(r)))
 const KIND: Record<string, string> = { family_office: 'Family office', fund_of_funds: 'Fund of funds', endowment: 'Endowment', foundation: 'Foundation', pension: 'Pension fund', sovereign: 'Sovereign wealth fund', insurance: 'Insurer', corporate: 'Corporate', bank: 'Bank', dfi: 'DFI', private_credit: 'Private credit', asset_manager: 'Asset manager', hnwi: 'HNWI', angel: 'Angel', other: 'Other' }
 const PK: Record<string, string> = { fund: 'Fund raise', debt: 'Debt facility', co_invest: 'Co-investment / SPV' }
 const cur = computed(() => data.value?.pipeline.currency ?? 'USD')

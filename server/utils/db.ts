@@ -29,6 +29,7 @@ function getPool(): pg.Pool {
 }
 
 function requestEvent(): H3Event | undefined { try { return useEvent() } catch { return undefined } }
+export function currentRequest(): H3Event | undefined { return requestEvent() }
 export function currentOrgId(): string | null { return (requestEvent()?.context.orgId as string | undefined) ?? null }
 
 const applied = new WeakMap<pg.PoolClient, string>()
@@ -45,16 +46,18 @@ async function checkout(): Promise<pg.PoolClient> {
   const cust = (e?.context.custEntity as string | undefined) ?? ''
   // Hidden subsidiaries (197_entity_hidden_cost_centre.sql): only admins read their figures.
   const hid = ((e?.context.user as { roles?: string[] } | undefined)?.roles ?? []).includes('admin') ? 'on' : 'off'
+  // Who is acting (AI runs record it, for per-person AI limits; 225_ai_caps.sql).
+  const uid = (e?.context.user as { userId?: string } | undefined)?.userId ?? ''
   const client = await getPool().connect()
   if (held.has(client)) {
     held.delete(client); applied.delete(client)
     try { await client.query('ROLLBACK') } catch (err) { client.release(err as Error); throw err }
   }
   // Pooled connections keep their settings; only send them again when this request needs different ones.
-  const key = org + '|' + bypass + '|' + scope + '|' + cust + '|' + hid
+  const key = org + '|' + bypass + '|' + scope + '|' + cust + '|' + hid + '|' + uid
   if (applied.get(client) === key) return client
   try {
-    await client.query("SELECT set_config('app.org_id', $1, false), set_config('app.bypass', $2, false), set_config('app.entity_scope', $3, false), set_config('app.cust_entity', $4, false), set_config('app.see_hidden', $5, false)", [org, bypass, scope, cust, hid])
+    await client.query("SELECT set_config('app.org_id', $1, false), set_config('app.bypass', $2, false), set_config('app.entity_scope', $3, false), set_config('app.cust_entity', $4, false), set_config('app.see_hidden', $5, false), set_config('app.user_id', $6, false)", [org, bypass, scope, cust, hid, uid])
     applied.set(client, key)
   } catch (err) { applied.delete(client); client.release(err as Error); throw err }
   return client
