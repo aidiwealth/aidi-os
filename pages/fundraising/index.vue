@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { DrFolder, DrCtx } from '~/components/DrNode.vue'
 // Fundraising: your data room and tracked links, the round and its investors, AI deal memos and SAFEs.
-useHead({ title: 'Fundraising' })
+// Aidi OS: this page is only the data rooms (and their NDAs), under Funds & LPs.
+const { data: meF } = useFetch<{ org: { kind: string } | null }>('/api/auth/me', { key: 'me', server: false })
+const aidi = computed(() => !!meF.value && meF.value.org?.kind !== 'company')
+useHead({ title: computed(() => (aidi.value ? 'Data rooms' : 'Fundraising')) })
 interface F { id: string; title: string; folder: string; folder_id: string | null; sort: number; is_deck: boolean; room_id: string | null; written?: boolean; size_bytes: number; mime_type: string }
 interface L { id: string; room_id: string | null; slug: string | null; name: string; file_ids: string[]; require_email: boolean; allow_download: boolean; expires: string | null; revoked: boolean; views: number; last_viewed_at: string | null; seconds: number; viewers: number }
 interface R { id: string; name: string; instrument: string; currency: string; target: number | null; valuation_cap: number | null; discount: number | null; pre_money: number | null; status: string; target_close: string | null }
@@ -12,11 +15,13 @@ interface Room { id: string; name: string; description: string | null; files: nu
 interface D { rooms: Room[]; folders: DrFolder[]; handle: string | null; ndas: ND[]; company: string; currency: string; state: string; files: F[]; links: L[]; activity: { viewer_email: string | null; seconds: number; started_at: string; link: string; file: string | null }[]; pipelines: PL[]; memos: { id: string; title: string; updated_at: string }[]; safes: { id: string; investor_name: string; amount: number; currency: string; valuation_cap: number | null; discount: number | null; safe_date: string }[]; base: string }
 const { data, refresh } = await useFetch<D>('/api/fundraising')
 const route = useRoute(); const router = useRouter()
-const TABS = [['overview', 'Overview'], ['round', 'Pipelines'], ['find', 'Find investors & grants'], ['room', 'Data room'], ['memo', 'Deal memo'], ['safe', 'SAFEs'], ['nda', 'NDAs']] as const
+const ALL_TABS = [['overview', 'Overview'], ['round', 'Pipelines'], ['find', 'Find investors & grants'], ['room', 'Data room'], ['memo', 'Deal memo'], ['safe', 'SAFEs'], ['nda', 'NDAs']] as const
+const TABS = computed(() => (aidi.value ? ALL_TABS.filter(([k]) => k === 'room' || k === 'nda') : ALL_TABS))
 const ndaView = ref<ND | null>(null)
-const shortUrl = (l: { slug: string | null }) => (l.slug && data.value?.handle ? 'app.finvry.com/' + data.value.handle + '/' + l.slug : '')
+const host = computed(() => (data.value?.base ?? 'https://app.finvry.com/d/').replace(/^https?:\/\//, '').replace(/\/d\/$/, ''))
+const shortUrl = (l: { slug: string | null }) => (l.slug && data.value?.handle ? host.value + '/' + data.value.handle + '/' + l.slug : '')
 const main = computed(() => data.value?.pipelines.find((p) => p.status === 'open') ?? data.value?.pipelines[0] ?? null)
-const tab = computed(() => (TABS.find(([k]) => k === route.query.t)?.[0] ?? 'overview'))
+const tab = computed(() => (TABS.value.find(([k]) => k === route.query.t)?.[0] ?? (aidi.value ? 'room' : 'overview')))
 // Data rooms: several per company, each with its own files, written documents and tracked links.
 const room = ref(String(route.query.room ?? ''))
 const curRoom = computed(() => data.value?.rooms.find((r) => r.id === room.value) ?? data.value?.rooms[0] ?? null)
@@ -204,8 +209,8 @@ async function saveSafe() { busy.value = true; msg.value = ''; try { const r = a
 
 <template>
   <section v-if="data">
-    <p class="label">Investors</p>
-    <div class="hd"><h1>Fundraising</h1><div class="row"><button class="btn secondary" @click="go('room'); newLink()">Share data room</button><button class="btn" @click="newSafe()">Create a SAFE</button></div></div>
+    <p class="label">{{ aidi ? 'Funds & LPs' : 'Investors' }}</p>
+    <div class="hd"><h1>{{ aidi ? 'Data rooms' : 'Fundraising' }}</h1><div class="row"><button class="btn" :class="{ secondary: !aidi }" @click="go('room'); newLink()">Share data room</button><button v-if="!aidi" class="btn" @click="newSafe()">Create a SAFE</button></div></div>
     <nav class="tabs"><button v-for="[k, l] in TABS" :key="k" :class="{ on: tab === k }" @click="go(k)">{{ l }}</button></nav>
     <p v-if="msg" class="error">{{ msg }}</p><p v-if="ok" class="ok">{{ ok }}</p>
 
@@ -298,7 +303,7 @@ async function saveSafe() { busy.value = true; msg.value = ''; try { const r = a
     <AppModal :open="lk.open" :title="lk.url ? 'Your link is ready' : 'Create a tracked link'" @close="lk.open = false">
       <div v-if="lk.url" class="frm"><p>Send this to {{ lk.name }}. You'll see what they open.</p><div class="cp"><input :value="lk.url" readonly><button class="btn" @click="copy(lk.url)">{{ copied === lk.url ? 'Copied' : 'Copy' }}</button></div></div>
       <form v-else id="lkf" class="frm" @submit.prevent="saveLink"><label class="label">Who is it for?<input v-model="lk.name" required maxlength="200" placeholder="e.g. Amara at Ventures Africa"></label>
-        <label class="label">Short address (optional)<span class="sa"><span>{{ data.handle ? 'app.finvry.com/' + data.handle + '/' : 'Set your address in Settings → Sharing & branding' }}</span><input v-model="lk.slug" :disabled="!data.handle" maxlength="41" placeholder="bridge-deck"></span></label>
+        <label class="label">Short address (optional)<span class="sa"><span>{{ data.handle ? host + '/' + data.handle + '/' : aidi ? 'Set your page address on the Investor page' : 'Set your address in Settings → Sharing & branding' }}</span><input v-model="lk.slug" :disabled="!data.handle" maxlength="41" placeholder="bridge-deck"></span></label>
         <label class="label">What it shares<select v-model="lk.all"><option :value="true">The whole data room ({{ curRoom?.name }})</option><option :value="false">Chosen files only</option></select></label>
         <div v-if="!lk.all" class="pick"><label v-for="f in roomFiles" :key="f.id" class="chk"><input v-model="lk.file_ids" type="checkbox" :value="f.id"> {{ f.title }}</label></div>
         <label class="label">Link expires<select v-model.number="lk.days"><option :value="7">In 7 days</option><option :value="30">In 30 days</option><option :value="90">In 90 days</option><option :value="0">Never</option></select></label>

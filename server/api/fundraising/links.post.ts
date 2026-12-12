@@ -16,5 +16,7 @@ export default defineEventHandler(async (event) => {
   if (d.file_ids.length && Number((await db().query<{ n: string }>('SELECT count(*) AS n FROM fundraise.files WHERE id = ANY($1::uuid[]) AND room_id = $2', [d.file_ids, room])).rows[0]?.n) !== d.file_ids.length) throw apiError('invalid', 'Choose files from this data room.')
   const token = randomToken()
   await db().query("INSERT INTO fundraise.links (name, file_ids, token_hash, require_email, allow_download, expires_at, created_by, slug, room_id) VALUES ($1,$2,$3,$4,$5, CASE WHEN $6 = 0 THEN NULL ELSE now() + make_interval(days => $6) END, $7, nullif($8, ''), $9)", [d.name, d.file_ids, sha256(token), d.require_email, d.allow_download, d.days, user.userId, d.slug, room])
-  return { ok: true, url: brands().finvry.url + '/d/' + token, short: d.slug && handle ? brands().finvry.url + '/' + handle + '/' + d.slug : null }
+  // Links open on the workspace's own app (Aidi OS rooms on app.theaidigroup.com, Finvry rooms on app.finvry.com).
+  const base = (await currentOrg())?.kind === 'company' ? brands().finvry.url : brands().aidi.url
+  return { ok: true, url: base + '/d/' + token, short: d.slug && handle ? base + '/' + handle + '/' + d.slug : null }
 })

@@ -6,7 +6,7 @@ const PUBLIC = ['/api/ping', '/api/health', '/api/auth/request', '/api/auth/veri
 // cash of the companies it represents; not Credit, which is not a fund company's). Inside
 // those areas it works as a GP; sign-in, its own account, the menu, notifications and Overview stay open; everything
 // else answers "no access". Deal and loan files, and the fund vehicles to pick from, are opened narrowly (see the routes).
-const GP2_VC = /^\/api\/(deals|pipeline|portfolio|funds|vc|analytics|treasury|banking|plaid|fx|perks|tasks|meetings|crm|updates|investors|investor-page|sharing|documents|governance|media|charts|company\/logo|financials)(\/|$)/
+const GP2_VC = /^\/api\/(deals|pipeline|portfolio|funds|vc|analytics|treasury|banking|plaid|fx|perks|tasks|meetings|crm|updates|investors|investor-page|sharing|documents|governance|media|charts|company\/logo|financials|fundraising)(\/|$)/
 // Aidi AI runs on GP2's own access: it is offered only the tools for the areas GP2 can use.
 const GP2_OPEN = /^\/api\/(auth|account|modules|notifications|overview|ai|ai-jobs)(\/|$)/
 const GP2_NARROW = /^\/api\/entities$/

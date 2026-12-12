@@ -60,7 +60,7 @@ const COMPANY_MENU: { label: string | null; items: WsDef[] }[] = [
 // (Pitches, Payments, Tax documents, Meeting minutes, Team, Blog).
 const AIDI_MENU: { label: string | null; items: WsDef[] }[] = [
   { label: null, items: [{ label: 'Tasks', codes: ['tasks'] }, { label: 'Live board', codes: ['live_board'] }] },
-  { label: 'Venture capital', items: [{ label: 'Pitches', codes: ['pitches'] }, { label: 'Investments', codes: ['pipeline', 'portfolio', 'credit'] }, { label: 'Funds & LPs', codes: ['funds', 'contacts', 'updates', 'decks', 'investor_page', 'directory'] }] },
+  { label: 'Venture capital', items: [{ label: 'Pitches', codes: ['pitches'] }, { label: 'Investments', codes: ['pipeline', 'portfolio', 'credit'] }, { label: 'Funds & LPs', codes: ['funds', 'contacts', 'updates', 'decks', 'fundraising', 'investor_page', 'directory'] }] },
   { label: 'Money', items: [{ label: 'Financials', codes: ['financials', 'boards', 'equity', 'forecast'] }, { label: 'Payments', codes: ['expenses'] }, { label: 'Accounting', codes: ['banking', 'books', 'deployments'] },
     { label: 'Wealth', codes: ['wealth_mgmt', 'public_markets', 'wealth', 'secondaries', 'rentals'] }, { label: 'Tax documents', codes: ['tax_docs'] }] },
   { label: 'Company', items: [{ label: 'Governance', codes: ['entities', 'governance', 'compliance'] }, { label: 'Meeting minutes', codes: ['meetings'] }, { label: 'Documents', codes: ['documents'] }, { label: 'Notices', codes: ['notices'] }] },

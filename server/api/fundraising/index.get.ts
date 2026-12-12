@@ -20,5 +20,5 @@ export default defineEventHandler(async (event) => {
   const safes = await db().query("SELECT id, investor_name, amount::float, currency, valuation_cap::float, discount::float, to_char(safe_date, 'YYYY-MM-DD') AS safe_date FROM fundraise.safes ORDER BY created_at DESC")
   const handle = (await db().query<{ slug: string }>('SELECT slug FROM financials.public_pages LIMIT 1')).rows[0]?.slug ?? null
   const ndas = await db().query('SELECT id, scope, name, email, company, signature, nda_text, signed_at FROM fundraise.nda_signatures ORDER BY signed_at DESC LIMIT 500')
-  return { rooms: rooms.rows, folders: folders.rows, handle, ndas: ndas.rows, company: org.name, currency: (org.settings.currency as string) || 'USD', state: (org.settings.state as string) || '', files: files.rows, links: links.rows, activity: activity.rows, pipelines: pipelines.rows, memos: memos.rows, safes: safes.rows, base: brands().finvry.url + '/d/' }
+  return { rooms: rooms.rows, folders: folders.rows, handle, ndas: ndas.rows, company: org.name, currency: (org.settings.currency as string) || 'USD', state: (org.settings.state as string) || '', files: files.rows, links: links.rows, activity: activity.rows, pipelines: pipelines.rows, memos: memos.rows, safes: safes.rows, base: (org.kind === 'company' ? brands().finvry.url : brands().aidi.url) + '/d/' }
 })
