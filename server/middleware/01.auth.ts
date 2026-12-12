@@ -5,10 +5,10 @@ const PUBLIC = ['/api/ping', '/api/health', '/api/auth/request', '/api/auth/veri
 // tasks, meeting minutes, LP and partner contacts, LP reports, decks and the investor page). Inside
 // those areas it works as a GP; sign-in, its own account, the menu, notifications and Overview stay open; everything
 // else answers "no access". Deal and loan files, and the fund vehicles to pick from, are opened narrowly (see the routes).
-const GP2_VC = /^\/api\/(deals|pipeline|portfolio|funds|vc|credit|analytics|tasks|meetings|crm|updates|investors|investor-page|sharing|documents\/decks|media|charts|company\/logo|financials)(\/|$)/
+const GP2_VC = /^\/api\/(deals|pipeline|portfolio|funds|vc|credit|analytics|tasks|meetings|crm|updates|investors|investor-page|sharing|documents|governance|media|charts|company\/logo|financials)(\/|$)/
 // Aidi AI runs on GP2's own access: it is offered only the tools for the areas GP2 can use.
 const GP2_OPEN = /^\/api\/(auth|account|modules|notifications|overview|ai)(\/|$)/
-const GP2_NARROW = /^\/api\/(documents\/[0-9a-f-]{36}\/download|entities)$/
+const GP2_NARROW = /^\/api\/entities$/
 const SUPPORT_OK = /^\/api\/(auth\/(logout|return)|notifications\/seen)$/
 const SUPPORT_NEVER = /^\/api\/(wallet|billing|company\/plan|company\/partner|api-keys|account|admin|integrations|plaid|auth|team|modules|settings\/(security|mfa))(\/|$)|\/(e?sign|signature)(\/|$)/
 export default defineEventHandler(async (event) => {
@@ -54,16 +54,10 @@ export default defineEventHandler(async (event) => {
       event.context.entityScope = [...new Set([...all, ...(sc.only ?? [])])].join(',') || '00000000-0000-0000-0000-000000000000'
     }
   }
-  // GP2 sees the meeting minutes of the venture side only (Aidi Ventures and the companies under it, funds and SPVs),
-  // plus meetings it created or attended — unless an admin already limited the role to particular companies.
-  if (event.context.gp2Only && !event.context.entityScope && /^\/api\/meetings(\/|$)/.test(path)) {
-    const v = (await asPlatform(() => db().query<{ id: string }>(`WITH RECURSIVE t AS (SELECT id FROM core.entities WHERE organization_id = $1 AND (name ILIKE 'aidi ventures%' OR kind IN ('fund', 'spv'))
-      UNION SELECT e.id FROM core.entities e JOIN t ON e.parent_id = t.id) SELECT id FROM t`, [s.orgId]))).rows.map((r) => r.id)
-    event.context.entityScope = v.join(',') || '00000000-0000-0000-0000-000000000000'
-  }
-  // GP2 reads the books of the venture companies only (set in the workspace as gp2_financial_entities, db 221): the
-  // database then holds every financials read to those companies.
-  if (event.context.gp2Only && !event.context.entityScope && /^\/api\/financials(\/|$)/.test(path)) {
+  // GP2 reads the books, governing documents, trusts & governance records and meeting minutes of the companies it
+  // represents only (Team → Access → Companies GP2 represents; gp2_financial_entities): the database then holds every
+  // such read to those companies.
+  if (event.context.gp2Only && !event.context.entityScope && /^\/api\/(financials|documents|governance|meetings)(\/|$)/.test(path)) {
     const ids = (await asPlatform(() => db().query<{ ids: string[] | null }>("SELECT ARRAY(SELECT jsonb_array_elements_text(coalesce(settings->'gp2_financial_entities', '[]'::jsonb))) AS ids FROM core.organizations WHERE id = $1", [s.orgId]))).rows[0]?.ids ?? []
     event.context.entityScope = ids.join(',') || '00000000-0000-0000-0000-000000000000'
   }

@@ -16,6 +16,10 @@ const AIDI_ROLES = [
   { v: 'admin', label: 'Admin' }, { v: 'gp', label: 'GP' }, { v: 'gp2', label: 'GP2 · Aidi Ventures only' }, { v: 'team', label: 'Team' }, { v: 'family', label: 'Family' },
   { v: 'adviser', label: 'Adviser' }, { v: 'founder', label: 'Founder' }, { v: 'investor', label: 'Investor' }, { v: 'client', label: 'Client' }, { v: 'wealth_client', label: 'Wealth client' }
 ]
+// Admins: the companies GP2 represents (its Financials, governing documents and Trusts & governance records).
+const gp2 = reactive({ open: false, all: [] as { id: string; name: string; kind: string }[], sel: [] as string[], busy: false, msg: '' })
+async function openGp2() { gp2.open = !gp2.open; if (!gp2.open || gp2.all.length) return; try { const r = await $fetch<{ entities: { id: string; name: string; kind: string }[]; selected: string[] }>('/api/admin/gp2-entities'); gp2.all = r.entities; gp2.sel = r.selected } catch { gp2.msg = 'Could not load.' } }
+async function saveGp2() { gp2.busy = true; gp2.msg = ''; try { gp2.sel = (await $fetch<{ selected: string[] }>('/api/admin/gp2-entities', { method: 'POST', body: { ids: gp2.sel } })).selected; gp2.msg = 'Saved.' } catch { gp2.msg = 'Could not save.' } finally { gp2.busy = false } }
 const CO_ROLES = [{ v: 'admin', label: 'Admin · billing, plan and team' }, { v: 'gp', label: 'Founder · every company feature' }, { v: 'team', label: 'Team member · day-to-day work' }]
 const CO_LABEL: Record<string, string> = { admin: 'Admin', gp: 'Founder', team: 'Team member' }
 const ROLES = computed(() => (isCo.value ? CO_ROLES : AIDI_ROLES).filter((r) => isAdmin.value || r.v !== 'admin'))
@@ -74,6 +78,13 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleDateString('en-GB', 
       <label class="check"><input v-model="form.send_email" type="checkbox"> Email them an invitation</label>
       <button class="btn" type="submit" :disabled="busy">Invite</button>
     </form>
+    <section v-if="isAdmin && !isCo" class="card gp2">
+      <button type="button" class="gp2h" :aria-expanded="gp2.open" @click="openGp2"><b>Companies GP2 represents</b><span class="muted">GP2 sees these companies' Financials, governing documents and Trusts &amp; governance, nothing else.</span><i aria-hidden="true">{{ gp2.open ? '−' : '+' }}</i></button>
+      <div v-if="gp2.open" class="gp2b">
+        <label v-for="e in gp2.all" :key="e.id" class="chk"><input v-model="gp2.sel" type="checkbox" :value="e.id"> {{ e.name }}</label>
+        <p class="gp2f"><button class="btn sm" :disabled="gp2.busy" @click="saveGp2">{{ gp2.busy ? 'Saving…' : 'Save' }}</button><span class="muted sm">{{ gp2.sel.length }} selected</span><span v-if="gp2.msg" :class="gp2.msg === 'Saved.' ? 'ok' : 'error'">{{ gp2.msg }}</span></p>
+      </div>
+    </section>
     <p v-if="msg" class="error" role="alert">{{ msg }}</p><p v-if="ok" class="ok" role="status">{{ ok }}</p>
 
     <p v-if="error" class="error" role="alert">{{ error.statusCode === 403 ? 'Only admins can manage the team.' : 'Could not load the team.' }}</p>
@@ -140,4 +151,7 @@ b { color: var(--c-navy); font-weight: 500; }
 .nmf { display: flex; gap: 6px; align-items: center; margin-bottom: 2px; } .nmf input { font: inherit; font-size: 13.5px; padding: 5px 8px; border: 1px solid var(--c-rule-strong); min-width: 0; width: 180px; } .nme { font-size: 12px; font-weight: 400; margin-left: 4px; opacity: .7; } .nme:hover { opacity: 1; }
 .lk { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--c-blue-deep); cursor: pointer; } .lk:hover { text-decoration: underline; }
 .ttabs { display: flex; gap: 24px; border-bottom: 1px solid var(--c-rule); margin: 4px 0 18px; } .ttabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 0; font: inherit; font-size: 14px; color: var(--c-muted); cursor: pointer; margin-bottom: -1px; } .ttabs button.on { color: var(--c-ink); border-bottom-color: var(--c-navy); font-weight: 500; }
+.gp2 { margin-top: 16px; padding: 0; } .gp2h { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: baseline; background: none; border: 0; padding: 14px 18px; font: inherit; text-align: left; cursor: pointer; } .gp2h span { font-size: 13px; } .gp2h i { font-style: normal; color: var(--c-muted); }
+.gp2b { border-top: 1px solid var(--c-rule); padding: 14px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 16px; } .gp2f { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; margin: 6px 0 0; }
+@media (max-width: 600px) { .gp2h { grid-template-columns: 1fr auto; } .gp2h span { grid-column: 1 / -1; } }
 </style>
