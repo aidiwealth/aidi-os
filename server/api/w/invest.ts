@@ -84,15 +84,43 @@ export default defineEventHandler(async (event) => {
     await db().query("INSERT INTO wm.virtual_accounts (client_id, currency, fincra_id, status) VALUES ($1,'USD',$2,$3) ON CONFLICT (client_id, currency) DO UPDATE SET fincra_id = EXCLUDED.fincra_id, status = EXCLUDED.status, reason = NULL, account = '{}'::jsonb, updated_at = now()", [id, d._id ?? d.id ?? null, d.status ?? 'pending'])
     return { ok: true, status: d.status ?? 'pending' }
   }
+  // Nomba: the bank list and the account-name check for naira withdrawals.
+  if (a === 'nomba_banks') { if (r.ngnVia !== 'nomba') return { banks: [] }; return { banks: await nombaBanks() } }
+  if (a === 'nomba_lookup') {
+    if (r.ngnVia !== 'nomba') throw apiError('invalid', 'Not available.')
+    const num = s('account_number', 10), code = s('bank_code', 8)
+    if (!/^\d{10}$/.test(num) || !code) throw apiError('invalid', 'Enter the 10-digit account number and choose the bank.')
+    return { account_name: await nombaLookup(num, code) }
+  }
   if (a === 'fincra_withdraw') {
     const cur = s('currency') === 'USD' ? 'USD' : 'NGN', amt = Number(b.amount)
-    if (!(amt > 0) || !s('bank_details', 500)) throw apiError('invalid', 'Enter the amount and the bank account to pay into.')
-    const bal = Number((await db().query<{ b: string }>("SELECT coalesce(sum(CASE WHEN kind IN ('withdrawal','fee') THEN -amount ELSE amount END), 0)::text AS b FROM wm.wallet_txns WHERE client_id = $1 AND currency = $2 AND status = 'confirmed'", [id, cur])).rows[0]?.b ?? 0)
+    // Naira through Nomba: a checked bank account (code + number, name from the bank), paid out by Nomba.
+    const viaNomba = cur === 'NGN' && r.ngnVia === 'nomba'
+    let detail: Record<string, unknown>
+    if (viaNomba) {
+      const num = s('account_number', 10), code = s('bank_code', 8)
+      if (!(amt > 0) || !/^\d{10}$/.test(num) || !code) throw apiError('invalid', 'Enter the amount, choose the bank and enter the 10-digit account number.')
+      const bank = (await nombaBanks()).find((x) => x.code === code)
+      if (!bank) throw apiError('invalid', 'Choose the bank from the list.')
+      const name = await nombaLookup(num, code)
+      detail = { bank: { code, name: bank.name, number: num, account_name: name }, bank_details: name + ' · ' + bank.name + ' · ' + num }
+    } else {
+      if (!(amt > 0) || !s('bank_details', 500)) throw apiError('invalid', 'Enter the amount and the bank account to pay into.')
+      detail = { bank_details: s('bank_details', 500) }
+    }
+    // Available = confirmed money less withdrawals already asked for and not yet settled.
+    const bal = Number((await db().query<{ b: string }>("SELECT coalesce(sum(CASE WHEN status = 'confirmed' THEN (CASE WHEN kind IN ('withdrawal','fee') THEN -amount ELSE amount END) WHEN status = 'requested' AND kind = 'withdrawal' THEN -amount ELSE 0 END), 0)::text AS b FROM wm.wallet_txns WHERE client_id = $1 AND currency = $2", [id, cur])).rows[0]?.b ?? 0)
     if (amt > bal) throw apiError('invalid', 'That is more than your available balance.')
-    await db().query("INSERT INTO wm.wallet_txns (client_id, currency, kind, amount, status, source, detail, created_by) VALUES ($1,$2,'withdrawal',$3,'requested','request',$4,$5)", [id, cur, amt, JSON.stringify({ bank_details: s('bank_details', 500) }), user.userId])
-    wmAlert(id, 'asked to withdraw ' + (cur === 'NGN' ? '₦' : '$') + amt.toLocaleString('en-US'), [['Action', 'Pay out from their wallet']])
+    const tx = (await db().query<{ id: string }>("INSERT INTO wm.wallet_txns (client_id, currency, kind, amount, status, source, detail, created_by) VALUES ($1,$2,'withdrawal',$3,'requested','request',$4,$5) RETURNING id", [id, cur, amt, JSON.stringify(detail), user.userId])).rows[0]!
+    // Up to the admin's auto-pay limit (Wealth settings → Nomba), it is paid at once; above it, staff approve it.
+    const auto = Number((r.cfg as { nomba_auto?: number }).nomba_auto ?? 0)
+    if (viaNomba && auto > 0 && amt <= auto) {
+      try { const p = await payWithdrawal(tx.id, user.userId); return { ok: true, paid: p.state } } catch { /* left for staff to pay */ }
+    }
+    wmAlert(id, 'asked to withdraw ' + (cur === 'NGN' ? '₦' : '$') + amt.toLocaleString('en-US'), [['Action', viaNomba ? 'Approve and pay it from Wealth → client → Wallet (Pay via Nomba)' : 'Pay out from their wallet']])
     return { ok: true }
   }
+
   if (a === 'busha_quote' || a === 'busha_trade') {
     const asset = s('asset', 10).toUpperCase(), side = s('side') === 'sell' ? 'sell' : 'buy', amount = Number(b.amount)
     if (!/^[A-Z]{2,6}$/.test(asset) || !(amount > 0)) throw apiError('invalid', 'Choose the coin and amount.')

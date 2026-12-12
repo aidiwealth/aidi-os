@@ -59,3 +59,29 @@ export function nombaSignatureOk(body: any, timestamp: string, signature: string
   const a = Buffer.from(want.toLowerCase()), b = Buffer.from(signature.trim().toLowerCase())
   return a.length === b.length && timingSafeEqual(a, b)
 }
+// Banks (cached a day; codes rarely change), account-name lookup, transfers out, and transfer status.
+let banksCache: { at: number; list: { code: string; name: string }[] } | null = null
+export async function nombaBanks(): Promise<{ code: string; name: string }[]> {
+  if (banksCache && Date.now() - banksCache.at < 86400_000) return banksCache.list
+  const r = await nomba<{ data?: { code: string; name: string }[] }>('/v1/transfers/banks')
+  banksCache = { at: Date.now(), list: (r.data ?? []).map((b) => ({ code: b.code, name: b.name })).sort((a, b) => a.name.localeCompare(b.name)) }
+  return banksCache.list
+}
+export async function nombaLookup(accountNumber: string, bankCode: string): Promise<string> {
+  const r = await nomba<{ data?: { accountName?: string } }>('/v1/transfers/bank/lookup', 'POST', { accountNumber, bankCode })
+  if (!r.data?.accountName) throw apiError('invalid', 'That account number was not found at this bank.')
+  return r.data.accountName
+}
+export interface NombaPayout { amount: number; accountNumber: string; accountName: string; bankCode: string; ref: string; narration?: string; senderName?: string }
+// 'SUCCESS' (paid), 'PENDING' (accepted; the webhook or a requery settles it) or 'FAILED'.
+export function nombaState(s: string | undefined): 'SUCCESS' | 'PENDING' | 'FAILED' {
+  const x = String(s ?? '').toUpperCase()
+  return x === 'SUCCESS' ? 'SUCCESS' : ['REFUND', 'CANCELLED', 'PAYMENT_FAILED', 'REVERSED_BY_VENDOR', 'FAILED'].includes(x) ? 'FAILED' : 'PENDING'
+}
+export async function nombaTransfer(p: NombaPayout): Promise<{ state: 'SUCCESS' | 'PENDING' | 'FAILED'; id: string | null }> {
+  const r = await nomba<{ data?: { id?: string; status?: string } }>('/v2/transfers/bank', 'POST', { amount: Math.round(p.amount * 100) / 100, accountNumber: p.accountNumber, accountName: p.accountName.slice(0, 100), bankCode: p.bankCode, merchantTxRef: p.ref, senderName: (p.senderName ?? 'Aidi').slice(0, 60), narration: (p.narration ?? 'Aidi withdrawal').slice(0, 60) })
+  return { state: nombaState(r.data?.status), id: r.data?.id ?? null }
+}
+export async function nombaTxnByRef(ref: string): Promise<{ state: 'SUCCESS' | 'PENDING' | 'FAILED'; message: string | null } | null> {
+  try { const r = await nomba<{ data?: { status?: string; gatewayMessage?: string } }>('/v1/transactions/accounts/single?merchantTxRef=' + encodeURIComponent(ref)); return r.data ? { state: nombaState(r.data.status), message: r.data.gatewayMessage ?? null } : null } catch { return null }
+}

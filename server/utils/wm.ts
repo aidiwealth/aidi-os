@@ -2,7 +2,7 @@ import { isDebt } from '~/shared/bank'
 import { riskConfigOf, riskFit, type RiskConfig } from '~/shared/risk'
 // Aidi Wealth inside Aidi OS: settings per country, client summaries, fee schedules, KYC providers.
 import { randomBytes } from 'node:crypto'
-export interface WmCountry { advice: boolean; managed: boolean; advisor: boolean; self_directed: boolean; savings: boolean; alpaca: boolean; busha: boolean; fincra: boolean; nomba?: boolean; plaid: boolean; savings_provider: string; savings_vendor: string; savings_rate: number; subscription: number; currency: string }
+export interface WmCountry { advice: boolean; managed: boolean; advisor: boolean; self_directed: boolean; savings: boolean; alpaca: boolean; busha: boolean; fincra: boolean; nomba?: boolean; nomba_auto?: number; plaid: boolean; savings_provider: string; savings_vendor: string; savings_rate: number; subscription: number; currency: string }
 export interface WmConfig { US: WmCountry; NG: WmCountry; advisory_tiers: { upto: number | null; pct: number }[]; gold_usd_oz: number | null; silver_usd_oz: number | null; spot_as_of: string | null }
 // Asset types this client does not want (see shared/wm-assets.ts).
 export async function assetsOff(clientId: string): Promise<Set<string>> {

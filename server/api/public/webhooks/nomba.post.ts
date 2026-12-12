@@ -11,6 +11,12 @@ export default defineEventHandler(async (event) => {
   // Unsigned or wrongly signed: recorded, never acted on. Answered with 200 so Nomba's "does it answer" check when
   // saving the webhook passes; nothing is credited without a valid signature.
   if (!verified) { if (body?.event_type) slack('critical.webhook', 'Nomba event ignored: ' + ((useRuntimeConfig() as unknown as Record<string, string>).nombaWebhookKey ? 'bad signature' : 'no signature key set (NUXT_NOMBA_WEBHOOK_KEY)'), [['Event', String(body.event_type)]]); return { ok: false, ignored: 'unsigned' } }
+  // Withdrawals paid through Nomba: success confirms, failure or refund rejects (the money stays in the wallet).
+  if (['payout_success', 'payout_failed', 'payout_refund'].includes(body.event_type)) {
+    const ref = String(t.merchantTxRef ?? body?.data?.merchantTxRef ?? '')
+    if (ref.startsWith('aw')) await settlePayout(ref, body.event_type === 'payout_success' ? 'SUCCESS' : 'FAILED', t.responseMessage ?? t.gatewayMessage ?? (body.event_type === 'payout_refund' ? 'Refunded by the bank' : null))
+    return { ok: true }
+  }
   if (body.event_type !== 'payment_success') return { ok: true }
   const number = String(t.aliasAccountNumber ?? '').trim(), amount = Number(t.transactionAmount ?? t.amount ?? 0), tx = String(t.transactionId ?? '')
   if (!number || !(amount > 0) || !tx) return { ok: true }
