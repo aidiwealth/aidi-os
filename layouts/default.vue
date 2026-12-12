@@ -4,7 +4,7 @@
 // between Aidi (their workspace) and Finvry (the platform console).
 interface Mod { code: string; group: string; groupLabel: string; label: string; to: string; usable: boolean; locked?: boolean; pages?: string[]; navHidden?: boolean }
 interface Org { id: string; name: string; plan_code: string; kind: string }
-interface Me { email: string; roles: string[]; platform: boolean; customers_view?: boolean; org: Org | null; orgs: Org[] }
+interface Me { mfa_on?: boolean; email: string; roles: string[]; platform: boolean; customers_view?: boolean; org: Org | null; orgs: Org[] }
 const brand = useBrand()
 const route = useRoute()
 // Fetched together, not one after another (each wait is a round trip to the server).
@@ -254,6 +254,7 @@ watch(() => route.fullPath, () => { mobileOpen.value = false; wsOpen.value = fal
       </header>
       <div v-if="support" class="supbar" role="status"><span>Support access: you are seeing this account as <b>{{ me?.email }}</b></span><span class="sm">{{ support.can_edit ? 'Changes allowed, recorded as ' + support.by_name : 'View only' }} · ends in {{ supLeft }} min</span><button type="button" @click="endSupport">End session</button></div>
       <main id="main" class="content"><div class="inner" :class="{ bleed: !lockedHere && route.meta.fullBleed }"><nav v-if="consoleTabs" class="ctabs"><NuxtLink v-for="n in consoleTabs" :key="n.label" :to="linkOf(n)" :class="{ on: navOn(n) }">{{ n.label }}</NuxtLink></nav><nav v-else-if="wsTabs" class="ctabs" :aria-label="wsCurrent?.it.label"><NuxtLink v-for="t in wsTabs" :key="t.to" :to="t.to" :class="{ on: tabOn(t), off: t.locked }">{{ t.label }}<svg v-if="t.locked" class="tl" viewBox="0 0 24 24" aria-label="Upgrade to unlock"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></NuxtLink></nav><MarketTicker v-if="tickerOn && !lockedHere" /><Paywall v-if="lockedHere" :key="lockedHere.code" :code="lockedHere.code" :label="lockedHere.label" /><slot v-else /><footer v-if="disclaimer" class="disc" :class="{ pad: !lockedHere && route.meta.fullBleed }" :style="!lockedHere && route.meta.discInset ? { marginLeft: String(route.meta.discInset), paddingLeft: '32px' } : undefined"><p><b>Disclaimer:</b> {{ disclaimer }}</p></footer></div></main>
+      <MfaNudge v-if="me && brand.key === 'aidi' && !isCompany && me.mfa_on === false && route.path === '/'" />
       <AnalystPanel v-if="me && has('ai_analyst') && !(me.roles.length && me.roles.every((r: string) => r === 'wealth_client'))" />
     </div>
   </div>

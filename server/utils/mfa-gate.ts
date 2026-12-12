@@ -4,7 +4,7 @@
 import type { H3Event } from 'h3'
 const on = new Map<string, { v: boolean; at: number }>(), kind = new Map<string, { v: string; at: number }>()
 export const forgetMfa = (userId: string) => on.delete(userId)
-async function mfaOn(userId: string) {
+export async function mfaOn(userId: string) {
   const c = on.get(userId); if (c && Date.now() - c.at < (c.v ? 600e3 : 20e3)) return c.v
   const v = !!(await db().query('SELECT 1 FROM core.user_mfa WHERE user_id = $1 AND enabled_at IS NOT NULL', [userId])).rowCount
   on.set(userId, { v, at: Date.now() }); if (on.size > 5000) on.delete(on.keys().next().value!)

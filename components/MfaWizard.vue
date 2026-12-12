@@ -24,7 +24,7 @@ function download() {
   const t = brand.name + ' recovery codes\n' + new Date().toISOString().slice(0, 10) + '\nEach code works once. Keep them somewhere safe.\n\n' + codes.value.join('\n') + '\n'
   const u = URL.createObjectURL(new Blob([t], { type: 'text/plain' })), a = document.createElement('a'); a.href = u; a.download = brand.name.toLowerCase() + '-recovery-codes.txt'; a.click(); URL.revokeObjectURL(u)
 }
-const APPS = ['Google Authenticator', 'Microsoft Authenticator', '1Password', 'Authy']
+const APPS = ['Google Authenticator', 'Microsoft Authenticator', 'Termii Authenticator']
 </script>
 <template>
   <div class="mw" :class="{ framed: props.framed }">
