@@ -12,6 +12,6 @@ export default defineEventHandler(async (event) => {
   const notes = await db().query('SELECT n.id, n.body, n.created_at, p.full_name AS by FROM crm.notes n LEFT JOIN core.users u ON u.id = n.created_by LEFT JOIN core.people p ON p.id = u.person_id WHERE n.contact_id = $1 ORDER BY n.created_at DESC', [id.data])
   const shared = await db().query(`SELECT u.id, u.title, s.sent_at, s.opened_at, s.opens FROM financials.update_sends s JOIN financials.investors i ON i.id = s.investor_id JOIN financials.updates u ON u.id = s.update_id WHERE i.email = $1 ORDER BY s.sent_at DESC`, [c.email])
   const fields = await db().query('SELECT key, label, type, options FROM crm.fields ORDER BY sort, label')
-  const allLists = await db().query('SELECT id, name FROM crm.lists ORDER BY name')
+  const allLists = await db().query("SELECT id, name FROM crm.lists WHERE kind = 'investor' ORDER BY name")
   return { contact: c, lists: lists.rows, deals: deals.rows, activity: activity.rows, notes: notes.rows, shared: shared.rows, fields: fields.rows, allLists: allLists.rows }
 })

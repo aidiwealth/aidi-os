@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   let contact = d.contact_id ?? null
   if (!contact && d.contact_email) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.contact_email)) throw apiError('invalid', 'Check the contact email.')
-    contact = (await one<{ id: string }>('INSERT INTO crm.contacts (name, email, firm) VALUES ($1,$2,$3) ON CONFLICT (organization_id, email) DO UPDATE SET firm = coalesce(crm.contacts.firm, EXCLUDED.firm) RETURNING id', [d.contact_name || d.contact_email.split('@')[0], d.contact_email.toLowerCase(), d.investor])).id
+    contact = (await one<{ id: string }>('INSERT INTO crm.contacts (name, email, firm) VALUES ($1,$2,$3) ON CONFLICT (organization_id, email) DO UPDATE SET marketing_only = false, firm = coalesce(crm.contacts.firm, EXCLUDED.firm) RETURNING id', [d.contact_name || d.contact_email.split('@')[0], d.contact_email.toLowerCase(), d.investor])).id
   }
   // Grants and debt carry no cap or discount (not dilutive in the same way).
   const equity = !d.instrument || !['grant', 'debt'].includes(d.instrument)

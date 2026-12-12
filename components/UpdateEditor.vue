@@ -62,7 +62,7 @@ async function writeAi() { aiBusy.value = true; msg.value = ''; try { const r = 
 const ai = ref(false)
 // recipients
 const pick = ref(''); const typed = ref('')
-const options = computed(() => [...(data.value?.lists ?? []).map((l) => ({ v: 'l:' + l.id, t: 'List · ' + l.name + ' (' + l.n + ')' })), ...(data.value?.stages ?? []).map((s) => ({ v: 's:' + s.id, t: 'Stage · ' + s.name + ' (' + s.n + ')' })), ...(data.value?.contacts ?? []).map((c) => ({ v: 'c:' + c.id, t: c.name + ' · ' + c.email }))])
+const options = computed(() => [...(data.value?.lists ?? []).map((l) => ({ v: 'l:' + l.id, t: (isCampaign.value ? ((l as { kind?: string }).kind === 'marketing' ? 'Campaign list · ' : 'LP list · ') : 'List · ') + l.name + ' (' + l.n + ')' })), ...(data.value?.stages ?? []).map((s) => ({ v: 's:' + s.id, t: 'Stage · ' + s.name + ' (' + s.n + ')' })), ...(data.value?.contacts ?? []).map((c) => ({ v: 'c:' + c.id, t: c.name + ' · ' + c.email }))])
 watch(pick, (v) => { if (!v) return; const [k, x] = [v.slice(0, 1), v.slice(2)]; const r = f.recipients; const arr = k === 'l' ? r.lists : k === 's' ? r.stages : r.contacts; if (!arr.includes(x)) arr.push(x); nextTick(() => (pick.value = '')) })
 function addTyped() { for (const e of typed.value.split(/[\s,;]+/)) { const x = e.trim().toLowerCase(); if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) && !f.recipients.emails.includes(x)) f.recipients.emails.push(x) } typed.value = '' }
 const chips = computed(() => [...(f.recipients.audiences ?? []).map((x) => ({ k: 'audiences' as const, x, t: (aud.value?.audiences.find((a) => a.key === x)?.label ?? x) })), ...f.recipients.lists.map((x) => ({ k: 'lists' as const, x, t: 'List · ' + (data.value?.lists.find((l) => l.id === x)?.name ?? '?') })), ...f.recipients.stages.map((x) => ({ k: 'stages' as const, x, t: 'Stage · ' + (data.value?.stages.find((s) => s.id === x)?.name ?? '?') })),
@@ -124,13 +124,13 @@ const when = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'numeric'
       </div>
 
       <div v-else-if="step === 2" class="card rec">
-        <h2>{{ isCampaign ? 'Who gets this campaign' : 'Add recipients to your update' }}</h2><p class="mut">{{ isCampaign ? 'Pick audiences by company, CRM lists or contacts, or type emails. Unsubscribed, bounced and spam-reported addresses are always left out.' : 'Pick a list, stage or contact, or type emails. Unsubscribed contacts are left out.' }}</p>
+        <h2>{{ isCampaign ? 'Who gets this campaign' : 'Add recipients to your update' }}</h2><p class="mut">{{ isCampaign ? 'Pick ready-made audiences, campaign lists, LP lists or contacts, or type emails. Unsubscribed, bounced and spam-reported addresses are always left out.' : 'Pick a list, stage or contact, or type emails. Unsubscribed contacts are left out.' }}</p>
         <select v-if="isCampaign" v-model="audPick" aria-label="Audience"><option value="">Select an audience…</option><optgroup v-for="[g, list] in audGroups" :key="g" :label="g"><option v-for="a in list" :key="a.key" :value="a.key" :disabled="!a.n">{{ a.label }} ({{ a.n }})</option></optgroup></select>
-        <select v-model="pick"><option value="">Select a list, stage or contact…</option><option v-for="o in options" :key="o.v" :value="o.v">{{ o.t }}</option></select>
+        <select v-model="pick"><option value="">{{ isCampaign ? 'Select a campaign list, LP list or contact…' : 'Select a list, stage or contact…' }}</option><option v-for="o in options" :key="o.v" :value="o.v">{{ o.t }}</option></select>
         <div class="ty"><input v-model="typed" placeholder="Type emails, separated by commas" @keydown.enter.prevent="addTyped"><button class="btn secondary" @click="addTyped">Add</button></div>
         <div class="chips"><span v-for="c in chips" :key="c.k + c.x" class="chip" :class="c.k">{{ c.t }}<button aria-label="Remove" @click="unchip(c.k, c.x)">×</button></span></div>
         <p class="cnt"><b>{{ count?.count ?? 0 }}</b> people will receive this {{ isCampaign ? 'campaign' : 'update' }}<span v-if="count?.sample.length" class="mut"> · {{ count.sample.map((s) => s.email).join(', ') }}{{ count.count > count.sample.length ? '…' : '' }}</span></p>
-        <NuxtLink to="/contacts" class="lk">Manage contacts and lists →</NuxtLink>
+        <NuxtLink :to="isCampaign ? '/campaigns/contacts' : '/contacts'" class="lk">{{ isCampaign ? 'Manage campaign lists and audiences →' : 'Manage contacts and lists →' }}</NuxtLink>
       </div>
 
       <div v-else class="pv">

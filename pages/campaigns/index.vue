@@ -44,7 +44,7 @@ onBeforeUnmount(() => clearInterval(tm))
   <section v-if="data">
     <p class="label">Administration</p>
     <div class="hd"><div><h1>Campaigns</h1><p class="lead">Marketing emails to anyone across the group, built in the LP report editor. Separate from LP reports.</p></div>
-      <div class="row"><button class="btn secondary" @click="snd = true">Sending address</button><button class="btn secondary" @click="openFt">Footer links</button><button class="btn secondary" @click="openDn">Do-not-email list ({{ data.health.suppressed }})</button><button class="btn" @click="nu.open = true">New campaign</button></div></div>
+      <div class="row"><NuxtLink to="/campaigns/contacts" class="btn secondary">Lists &amp; audiences</NuxtLink><button class="btn secondary" @click="snd = true">Sending address</button><button class="btn secondary" @click="openFt">Footer links</button><button class="btn secondary" @click="openDn">Do-not-email list ({{ data.health.suppressed }})</button><button class="btn" @click="nu.open = true">New campaign</button></div></div>
     <p v-if="msg" class="error">{{ msg }}</p>
 
     <div class="health" :class="data.health.state">

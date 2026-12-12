@@ -9,6 +9,6 @@ export default defineEventHandler(async (event) => {
       (SELECT string_agg(DISTINCT p.name, ', ') FROM crm.deals d JOIN crm.pipelines p ON p.id = d.pipeline_id WHERE lower(d.investor) = lower(h.name)) AS in_pipelines
     FROM equity.holders h WHERE h.captable_id = $1 ORDER BY (h.kind = 'investor') DESC, h.name`, [ct])).rows
   const pipelines = (await db().query("SELECT id, name, currency FROM crm.pipelines ORDER BY status = 'open' DESC, created_at DESC")).rows
-  const lists = (await db().query('SELECT id, name FROM crm.lists ORDER BY name')).rows
+  const lists = (await db().query("SELECT id, name FROM crm.lists WHERE kind = 'investor' ORDER BY name")).rows
   return { captable_id: ct, holders, pipelines, lists }
 })

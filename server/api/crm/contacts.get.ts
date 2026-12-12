@@ -10,8 +10,8 @@ export default defineEventHandler(async (event) => {
       coalesce((SELECT json_agg(json_build_object('id', l.id, 'name', l.name) ORDER BY l.name) FROM crm.list_members m JOIN crm.lists l ON l.id = m.list_id WHERE m.contact_id = c.id), '[]') AS lists,
       (SELECT max(a.created_at) FROM crm.activity a WHERE a.contact_id = c.id) AS last_activity
     FROM crm.contacts c ${f.where} ORDER BY c.created_at DESC, c.id LIMIT ${q.size} OFFSET ${(page - 1) * q.size}`, f.args)
-  const lists = await db().query('SELECT l.id, l.name, (SELECT count(*)::int FROM crm.list_members m WHERE m.list_id = l.id) AS n FROM crm.lists l ORDER BY l.name')
-  const all = (await db().query<{ n: number }>('SELECT count(*)::int AS n FROM crm.contacts')).rows[0]?.n ?? 0
+  const lists = await db().query("SELECT l.id, l.name, (SELECT count(*)::int FROM crm.list_members m WHERE m.list_id = l.id) AS n FROM crm.lists l WHERE l.kind = 'investor' ORDER BY l.name")
+  const all = (await db().query<{ n: number }>('SELECT count(*)::int AS n FROM crm.contacts WHERE NOT marketing_only')).rows[0]?.n ?? 0
   const fields = await db().query('SELECT id, key, label, type, options FROM crm.fields ORDER BY sort, label')
   return { contacts: rows.rows, total, all, page, pages, size: q.size, lists: lists.rows, fields: fields.rows }
 })
