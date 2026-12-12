@@ -13,6 +13,24 @@ export default defineEventHandler(async (event) => {
   if (a.startsWith('alpaca') && !r.alpaca) throw apiError('off', 'Investing is not switched on for this account yet.', 400)
   if (a.startsWith('fincra') && !r.fincra) throw apiError('off', 'The wallet is not switched on for this account.', 400)
   if (a.startsWith('busha') && !r.busha) throw apiError('off', 'Crypto is not switched on for this account yet.', 400)
+  // Stablecoins (USDT/USDC): convert with naira (Busha), deposit address (BitGo), allowlisted withdrawals.
+  if (a.startsWith('stable_')) {
+    const daily = Number((r.cfg as { stable_daily?: number }).stable_daily ?? 0), hold = Number((r.cfg as { stable_hold_hours?: number }).stable_hold_hours ?? 48)
+    const asset = (STABLE as readonly string[]).includes(s('asset')) ? s('asset') as Stable : 'USDT'
+    if ((a === 'stable_quote' || a === 'stable_convert') && !r.convert) throw apiError('off', 'Conversion is not switched on for this account.', 400)
+    if (a !== 'stable_quote' && a !== 'stable_convert' && !r.stable) throw apiError('off', 'Stablecoin deposits and withdrawals are not switched on for this account.', 400)
+    if (a === 'stable_quote') return { ok: true, quote: await stableQuote(id, s('dir') === 'sell' ? 'sell' : 'buy', asset, Number(b.amount)) }
+    if (a === 'stable_convert') { const out = await stableConvert(id, s('token', 40), user.userId, daily); await audit({ event, actorUserId: user.userId, action: 'wm.stable_convert', objectType: 'wm_client', objectId: id, detail: out }); return out }
+    if (a === 'stable_address') return { ok: true, address: await clientAddress(id, s('vault_id', 40), !!b.fresh) }
+    if (a === 'stable_allow_add') {
+      // Adding a withdrawal address needs the client's authenticator code (two-step must be on).
+      if (!(await mfaRow(user.userId))?.enabled_at) throw apiError('mfa_required', 'Turn on two-step verification (an authenticator app) in your account first. It protects your withdrawal addresses.', 400)
+      if (!(await verifySecondFactor(user.userId, s('code', 20)))) throw apiError('invalid', 'That authenticator code is not right.')
+      const out = await allowAdd(id, asset, s('network', 20), s('address', 120), s('label', 80) || null, user.userId, hold); await audit({ event, actorUserId: user.userId, action: 'wm.stable_allow_add', objectType: 'wm_client', objectId: id, detail: { network: s('network', 20), address: s('address', 120) } }); return out }
+    if (a === 'stable_allow_remove') { await db().query('UPDATE wm.crypto_allowlist SET removed_at = now() WHERE id = $1 AND client_id = $2', [s('allow_id', 40), id]); return { ok: true } }
+    if (a === 'stable_withdraw') { const out = await stableWithdrawRequest(id, asset, s('allow_id', 40), Number(b.amount), user.userId, daily); await audit({ event, actorUserId: user.userId, action: 'wm.stable_withdraw', objectType: 'wm_client', objectId: id, detail: { asset, amount: Number(b.amount) } }); return out }
+    throw apiError('invalid', 'Unknown action.')
+  }
   if (a === 'alpaca_open') {
     if (await providerRow(id, 'alpaca').then((x) => x?.external_id)) throw apiError('exists', 'An investment account is already open.', 409)
     if (!b.agree) throw apiError('invalid', 'Please accept the brokerage customer agreement.')

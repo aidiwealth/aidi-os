@@ -24,6 +24,7 @@ export const SLACK_EVENTS: { key: string; channel: SlackChannel; label: string }
   { key: 'finvry.compliance', channel: 'finvry', label: 'Client filings Finvry handles that are overdue (daily)' },
   { key: 'critical.charge_failed', channel: 'critical', label: 'A charge fails or a company falls behind on payment' },
   { key: 'critical.webhook', channel: 'critical', label: 'A payment webhook fails its signature or errors' },
+  { key: 'critical.keys', channel: 'critical', label: 'Money-provider keys (Nomba, Busha, BitGo…) are due for rotation' },
   { key: 'critical.cron', channel: 'critical', label: 'A scheduled job fails' },
   { key: 'critical.security', channel: 'critical', label: 'Support access, new admins, staff and role changes' },
   { key: 'critical.capacity', channel: 'critical', label: 'Weekly sign-up cap or monthly services cap reached' }]

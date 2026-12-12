@@ -37,5 +37,16 @@ export default defineEventHandler(async (event) => {
       try { await sendTaskDue(t.email, (t.name ?? '').split(' ')[0] || 'there', t); sent++ } catch (err) { console.error('[tasks] due reminder', err) }
     }
   }
+  // Money-provider keys (Nomba, Busha, BitGo…) should be rotated every 90 days: a Slack reminder once a day (08:00 UTC)
+  // for any connected provider whose rotation date (Wealth settings → Stablecoins) is missing or older.
+  const now = new Date()
+  if (now.getUTCHours() === 8 && now.getUTCMinutes() < 15) {
+    const ready: Record<string, boolean> = { nomba: nombaReady(), busha: bushaReady(), bitgo: bitgoReady(), alpaca: alpacaReady(), fincra: fincraReady() }
+    const orgs = (await asPlatform(() => db().query<{ name: string; k: Record<string, string> | null }>("SELECT name, settings->'wm_keys_rotated' AS k FROM core.organizations WHERE kind <> 'company' AND settings ? 'wm_config'"))).rows
+    for (const o of orgs) {
+      const late = Object.keys(ready).filter((p) => ready[p] && (!o.k?.[p] || Date.now() - Date.parse(o.k[p]!) > 90 * 86400_000))
+      if (late.length) slack('critical.keys', o.name + ': rotate these provider keys (over 90 days or never recorded): ' + late.join(', '), [['Where', 'Wealth settings → Stablecoins → Keys']])
+    }
+  }
   return { due: due.length + rm.length, sent }
 })
