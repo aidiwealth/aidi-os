@@ -9,9 +9,13 @@ export const bitgoProd = () => rc().bitgoEnv === 'prod'
 const base = () => (bitgoProd() ? 'https://app.bitgo.com' : 'https://app.bitgo-test.com')
 export async function bitgo<T = any>(path: string, method = 'GET', body?: unknown): Promise<T> {
   if (!bitgoReady()) throw apiError('bitgo_off', 'BitGo is not connected (NUXT_BITGO_ACCESS_TOKEN).', 503)
+  // Every call is logged ([bitgo] method, path, status, time) so a slow or refused call shows in the runtime logs.
+  // 15 seconds, so the person sees BitGo's answer before the page itself gives up waiting.
+  const t0 = Date.now(), what = method + ' ' + path.replace(/\/wallet\/[^/]+/, '/wallet/…')
   let res: Response
-  try { res = await fetch(base() + path, { method, headers: { authorization: 'Bearer ' + rc().bitgoAccessToken, 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(25000) }) } catch (e) { throw apiError('bitgo_unreachable', 'BitGo could not be reached (' + ((e as Error).name === 'TimeoutError' ? 'timed out' : (e as Error).message) + '). Try again in a minute.', 502) }
+  try { res = await fetch(base() + path, { method, headers: { authorization: 'Bearer ' + rc().bitgoAccessToken, 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) }) } catch (e) { console.error('[bitgo]', what, (e as Error).name === 'TimeoutError' ? 'timed out' : (e as Error).message, Date.now() - t0 + 'ms', bitgoProd() ? 'prod' : 'test'); throw apiError('bitgo_unreachable', 'BitGo could not be reached (' + ((e as Error).name === 'TimeoutError' ? 'timed out' : (e as Error).message) + '). Try again in a minute.', 502) }
   const text = await res.text(); let j: any = {}; try { j = text ? JSON.parse(text) : {} } catch { j = { error: text.slice(0, 200) } }
+  console.log('[bitgo]', what, res.status, Date.now() - t0 + 'ms', bitgoProd() ? 'prod' : 'test', res.ok ? '' : text.slice(0, 200))
   if (!res.ok) throw apiError('bitgo_error', 'BitGo: ' + (j.error ?? j.message ?? 'HTTP ' + res.status), res.status === 429 ? 429 : 502)
   return j as T
 }
