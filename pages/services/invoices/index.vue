@@ -25,7 +25,7 @@ const kpis = computed(() => (data.value?.kpis ?? []).filter((k) => k.currency ==
         <td class="n"><DeleteButton type="cs_invoice" :id="i.id" :name="'invoice ' + i.number + (i.status === 'paid' ? ' (marked paid)' : '')" link @deleted="refresh()" /></td>
       </tr></tbody>
     </table>
-    <p v-if="!shown.length" class="muted">No invoices here.</p>
+    <EmptyState v-if="!shown.length" card icon="billing" title="No invoices here" text="Invoices you raise for client work show here, with what is paid and what is still due." />
   </section>
 </template>
 

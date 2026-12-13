@@ -34,7 +34,7 @@ async function send() {
         <div class="acts"><button class="btn" type="button" @click="ask(p)">Request an introduction</button><a v-if="p.website" :href="webUrl(p.website)" target="_blank" rel="noopener" class="btn secondary">Website</a></div>
       </article>
     </div>
-    <p v-if="!shown.length" class="card muted">No professionals match yet. More firms are being added.</p>
+    <EmptyState v-if="!shown.length" card icon="professionals" title="No professionals match yet" text="More firms are being added." />
     <p class="fine">Professionals listed are independent firms. Finvry does not provide legal, regulatory, tax or fund administration services, and does not endorse or supervise the professionals listed.</p>
 
     <div v-if="open" class="modal" role="dialog" aria-modal="true" @click.self="open = null">

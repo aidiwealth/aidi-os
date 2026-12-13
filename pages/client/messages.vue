@@ -18,7 +18,7 @@ const when = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'nume
     <div class="wrap">
       <aside class="hist"><button class="btn sm" @click="fresh">+ New conversation</button><p class="hl">Conversations</p>
         <button v-for="t in data.threads" :key="t.id" class="ti" :class="{ on: data.thread?.id === t.id }" @click="sel = t.id"><b>{{ plain(t.subject) }}</b><span v-if="t.category && t.category !== 'general'" class="ctag" :data-c="t.category">{{ MSG_CATEGORIES[t.category] ?? t.category }}</span><span><i :class="t.status">{{ t.status === 'open' ? 'Open' : 'Closed' }}</i> · {{ when(t.last_message_at) }}</span></button>
-        <p v-if="!data.threads.length" class="mut">No conversations yet.</p></aside>
+        <EmptyState v-if="!data.threads.length" compact icon="help" title="No conversations yet" /></aside>
       <div class="chat">
         <header><span class="av">A</span><div><b>{{ data.thread ? plain(data.thread.subject) : 'New conversation' }} <span v-if="data.thread?.category && data.thread.category !== 'general'" class="ctag" :data-c="data.thread.category">{{ MSG_CATEGORIES[data.thread.category] }}</span></b><span>{{ data.thread ? (data.thread.status === 'open' ? 'Open · reply within one business day' : 'Closed ' + (data.thread.closed_at ? when(data.thread.closed_at) : '')) : 'Ask about your company, filings, invoices or orders.' }}</span></div>
           <button v-if="data.thread?.status === 'open'" class="btn secondary sm" @click="resolve">Mark resolved</button></header>

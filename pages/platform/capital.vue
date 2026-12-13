@@ -39,7 +39,7 @@ const n = computed(() => { const l = data.value?.providers ?? []; return { all: 
       <tbody><tr v-for="p in list.slice(0, 300)" :key="p.id"><td><b>{{ p.name }}</b><span v-if="p.affiliate" class="chip">Aidi affiliate</span><small>{{ KIND[p.kind] }}{{ p.source ? ' · ' + p.source : '' }}</small></td><td>{{ p.instrument }}</td><td>{{ p.countries.join(', ') || 'Global' }}</td><td>{{ p.stages.map((s) => STAGES.find((x) => x[0] === s)?.[1] ?? s).join(', ') || 'Any' }}</td>
         <td>{{ p.ticket_min === null && p.ticket_max === null ? '—' : (p.ticket_min ?? 0).toLocaleString('en-US') + '–' + (p.ticket_max === null ? '' : p.ticket_max.toLocaleString('en-US')) + ' ' + p.currency }}</td>
         <td>{{ !p.active ? 'Hidden' : p.verified_on ? 'Verified ' + p.verified_on : 'To check' }}</td><td><button v-if="data.can_edit" class="lk" @click="edit(p)">Edit</button></td></tr></tbody></table>
-      <p v-if="!list.length" class="mut pad">No providers here yet.</p></div>
+      <EmptyState v-if="!list.length" compact icon="funds" title="No providers here yet" /></div>
 
     <div v-if="rules" class="box rl"><h2>Stage rules</h2><p class="mut">Thresholds in US dollars. Operating stage comes from the annual revenue run rate; funding stage from money raised on the cap table, unless a priced round names it.</p>
       <table data-nosearch><thead><tr><th>Region</th><th>Seed-level ARR</th><th>Series A-level ARR</th><th>Series B-level ARR</th><th>Pre-seed raised up to</th><th>Seed raised up to</th><th>Series A raised up to</th></tr></thead>

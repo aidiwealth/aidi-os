@@ -64,6 +64,9 @@ const gainAll = computed(() => { const k = items.value.filter((x) => x.gain != n
 const liquid = computed(() => total.value - items.value.filter((x) => x.r.category === 'private_equity' && x.r.currency === 'USD').reduce((a, x) => a + x.r.value, 0))
 const SHADE = ['#0c1a2e', '#1c547d', '#2675b0', '#4d93c9', '#8fbfe6', '#b9d6ee', '#d5e3ef', '#c9cdd3', '#e3e5e8']
 const mix = computed(() => { const m = new Map<string, number>(); for (const x of items.value) if (x.r.currency === 'USD' && x.r.category !== 'liability') m.set(x.r.category, (m.get(x.r.category) ?? 0) + x.r.value); return [...m.entries()].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])).map(([k, v], i) => ({ k, l: GROUP[k] ?? typeOf(k), v, p: total.value ? (v / total.value) * 100 : 0, c: SHADE[i % SHADE.length] })) })
+// The client's view starts with every group folded (a tidy summary to open as they like); staff start open. A search
+// opens everything it matches.
+const isShut = (k: string) => !q.value.trim() && (props.staff ? shut.value.has(k) : !shut.value.has(k))
 function fold(k: string) { const n = new Set(shut.value); if (n.has(k)) n.delete(k); else n.add(k); shut.value = n }
 const pc = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + '%'
 const signed = (v: number, c = 'USD') => (v >= 0 ? '+' : '−') + money(Math.abs(v), c)
@@ -111,8 +114,8 @@ const asOf = (d: string | null) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateS
     <div class="hl2">
       <div class="hr hh"><span>Holding</span><span class="n">Price · today</span><span class="n">Value</span><span class="n">Gain</span><span class="n">Weight</span></div>
       <template v-for="g in groups" :key="g.k">
-        <button type="button" class="hr gr" :aria-expanded="!shut.has(g.k)" @click="fold(g.k)"><span class="gn"><i>{{ shut.has(g.k) ? '▸' : '▾' }}</i><b>{{ g.label }}</b><em>{{ g.xs.length }} holding{{ g.xs.length === 1 ? '' : 's' }}</em></span><span class="n" /><span class="n"><b>{{ money(g.val) }}</b></span><span class="n" :class="g.gain == null ? '' : g.gain >= 0 ? 'gu' : 'gd'">{{ g.gain == null ? '' : signed(g.gain) + ' (' + pc(g.gp!) + ')' }}</span><span class="n">{{ wt(g.w) }}</span></button>
-        <template v-if="!shut.has(g.k)">
+        <button type="button" class="hr gr" :aria-expanded="!isShut(g.k)" @click="fold(g.k)"><span class="gn"><i>{{ isShut(g.k) ? '▸' : '▾' }}</i><b>{{ g.label }}</b><em>{{ g.xs.length }} holding{{ g.xs.length === 1 ? '' : 's' }}</em></span><span class="n" /><span class="n"><b>{{ money(g.val) }}</b></span><span class="n" :class="g.gain == null ? '' : g.gain >= 0 ? 'gu' : 'gd'">{{ g.gain == null ? '' : signed(g.gain) + ' (' + pc(g.gp!) + ')' }}</span><span class="n">{{ wt(g.w) }}</span></button>
+        <template v-if="!isShut(g.k)">
           <div v-for="x in g.xs" :key="x.r.id" class="hr rw">
             <span class="nm"><span class="tk">{{ x.sy || '' }}</span><span class="nt">
               <NuxtLink v-if="linkTo && x.sy" :to="linkTo(x.sy)" class="hl"><b>{{ x.name }}</b><i aria-hidden="true">›</i></NuxtLink><b v-else>{{ x.name }}</b>

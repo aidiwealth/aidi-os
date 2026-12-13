@@ -22,7 +22,7 @@ const count = (k: 'unbilled' | 'unpaid') => (data.value ?? []).filter((j) => (k 
         <td><div v-for="i in j.invoices" :key="i.id" class="iv"><NuxtLink :to="'/services/invoices/' + i.id">{{ i.number }}</NuxtLink> · {{ money(i.amount, i.currency) }} · <span :class="i.overdue ? 'overdue' : i.status">{{ i.overdue ? 'overdue' : i.status === 'sent' ? 'unpaid' : i.status === 'paid' ? 'paid' + (i.paid_via === 'wallet' ? ' from wallet' : '') : i.status }}</span></div><span v-if="!j.invoices.length" class="sub warn">Not invoiced</span></td>
         <td class="n"><NuxtLink :to="{ path: '/services/invoices/new', query: { client: j.client_id, job: j.id } }" class="lk">{{ j.invoices.length ? 'Add invoice' : 'Invoice it' }}</NuxtLink></td></tr>
     </tbody></table>
-    <p v-if="!shown.length" class="muted">Nothing here.</p>
+    <EmptyState v-if="!shown.length" card icon="services" title="Nothing here" text="Client requests waiting to be invoiced show here." />
   </section>
 </template>
 <style scoped>

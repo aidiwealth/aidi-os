@@ -89,7 +89,7 @@ const last6 = computed(() => (d.value?.months ?? []).slice(-6))
             <tbody><tr v-for="p in provs" :key="p.id"><td><b>{{ p.name }}</b><span v-if="p.affiliate" class="chip">Aidi affiliate</span><small>{{ KIND[p.kind] }}</small></td><td>{{ (p.countries.length ? p.countries.join(', ') : 'Global') }}<small>{{ p.stages.map((x) => STG[x] ?? x).join(', ') || 'Any stage' }}{{ p.sectors.length ? ' · ' + p.sectors.join(', ') : '' }}</small></td>
               <td>{{ ticket(p) || '—' }}</td><td class="cr">{{ p.criteria || '—' }}<a v-if="p.link" :href="p.link" target="_blank" rel="noopener" class="lk">Website</a></td>
               <td><button v-if="d.can_pipeline" class="btn secondary sm" :disabled="busy === p.id" @click="toPipeline(p)">{{ busy === p.id ? 'Adding…' : 'Add to pipeline' }}</button></td></tr></tbody></table>
-          <p v-else class="mut">No {{ tab === 'grant' ? 'grant providers' : tab + ' providers' }} matched yet.</p>
+          <EmptyState v-else compact icon="funds" :title="'No ' + (tab === 'grant' ? 'grant providers' : tab + ' providers') + ' matched yet'" />
         </template>
         <p v-else class="up">Matched investors, lenders and grants are on the Scale plan. <NuxtLink to="/settings?s=plan">See plans</NuxtLink></p></div>
 
