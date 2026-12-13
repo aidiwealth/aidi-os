@@ -78,7 +78,7 @@ function md(s: string) { return renderMarkdown(s) }
       <span class="hav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor"/></svg></span>
       <span class="htx"><b>Hi there 👋</b><span>You are speaking with {{ aiName }}. How can I help?</span><em>{{ aiName }} · Just now</em></span>
     </div></transition>
-    <button v-if="!open" type="button" class="fab" :aria-label="'Open ' + aiName" @click="toggle"><i v-if="hint" class="badge">1</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 10.5c1.9 1.6 5.1 1.6 7 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button v-if="!open" type="button" class="fab" data-tour="ai" :aria-label="'Open ' + aiName" @click="toggle"><i v-if="hint" class="badge">1</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 10.5c1.9 1.6 5.1 1.6 7 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <aside v-if="open" class="pnl" :aria-label="aiName">
       <!-- Home: greeting, ask, the latest chat, suggested questions -->
       <div v-if="view === 'home'" class="home">

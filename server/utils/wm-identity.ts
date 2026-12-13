@@ -54,10 +54,14 @@ export async function identityView(clientId: string, staff: boolean) {
   const done = steps.filter((s) => s.state === 'done').length
   const expected = { name: c.contact_name || c.name, address: onb?.answers?.address ? [onb.answers.address.street, onb.answers.address.city, onb.answers.address.state, onb.answers.address.postal_code].filter(Boolean).join(', ') : (onb?.answers?.household?.location ?? null), dob: onb?.answers?.identity?.date_of_birth ?? null }
   return { country: c.country, status: c.kyc_status, checked_at: c.kyc_checked_at, steps, done, total: steps.length, todo: steps.filter((s) => s.state === 'now').length,
-    items: items.map((i) => ({ id: i.id, kind: i.kind, doc_type: i.doc_type, doc_label: KYC_DOC_TYPES[i.doc_type ?? '']?.label ?? (i.kind === 'id_document' ? 'ID document' : 'Document'), document_id: i.document_id, status: i.status, note: i.note, added_by: i.added_by, created_at: i.created_at, reviewed_at: i.reviewed_at, image: i.mime.startsWith('image/'), ...(staff ? { ai: i.ai } : {}) })),
+    items: items.map((i) => ({ ext: i.mime.includes('pdf') ? 'PDF' : i.mime.startsWith('image/') ? (i.mime.split('/')[1] ?? 'IMG').toUpperCase().replace('JPEG', 'JPG') : 'FILE', id: i.id, kind: i.kind, doc_type: i.doc_type, doc_label: KYC_DOC_TYPES[i.doc_type ?? '']?.label ?? (i.kind === 'id_document' ? 'ID document' : 'Document'), document_id: i.document_id, status: i.status, note: i.note, added_by: i.added_by, created_at: i.created_at, reviewed_at: i.reviewed_at, image: i.mime.startsWith('image/'), ...(staff ? { ai: i.ai } : {}) })),
     events: events.map((e) => ({ ...e, actor: staff ? e.actor : undefined })), ...(staff ? { accredited: c.accredited, accredited_at: c.accredited_at, expected, provider: prov ? { status: prov.status, account: prov.detail?.account_number ?? null } : null, bvn_last4: c.bvn_last4, bvn_name: c.kyc_detail?.name ?? null } : {}),
-    doc_types: Object.entries(KYC_DOC_TYPES).map(([k, v]) => ({ key: k, ...v })) }
+    doc_types: Object.entries(KYC_DOC_TYPES).map(([k, v]) => ({ key: k, ...v })),
+    // What is on file, shown to the client with the phone and email partly hidden.
+    details: { name: c.contact_name || c.name, email: staff ? c.email : maskEmail(c.email), phone: staff ? c.phone : maskPhone(c.phone), country: c.country === 'US' ? 'United States' : 'Nigeria' } }
 }
+const maskEmail = (e: string | null) => { if (!e) return null; const [u, d] = e.split('@'); return (u ?? '').slice(0, 2) + '•••@' + (d ?? '') }
+const maskPhone = (p: string | null) => { if (!p) return null; const d = p.replace(/\D/g, ''); return (p.trim().startsWith('+') ? '+' : '') + '••• ••• ' + d.slice(-4) }
 
 export async function kycEvent(clientId: string, text: string, actor: 'client' | 'staff' | 'automatic') { await db().query('INSERT INTO wm.kyc_events (client_id, text, actor) VALUES ($1,$2,$3)', [clientId, text.slice(0, 500), actor]) }
 

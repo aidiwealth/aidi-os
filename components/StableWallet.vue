@@ -11,6 +11,12 @@ interface St { convert: boolean; deposits: boolean; hold_hours: number; daily: n
 const st = computed(() => (data.value?.stable ?? null) as St | null)
 const COINS = [{ c: 'USDT', name: 'Tether' }, { c: 'USDC', name: 'USD Coin' }]
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+// The network with its token standard, as exchanges name it when you withdraw.
+const NETS: Record<string, string> = { tron: 'Tron (TRC-20)', ethereum: 'Ethereum (ERC-20)', polygon: 'Polygon', solana: 'Solana', bsc: 'BNB Chain (BEP-20)', base: 'Base', arbitrum: 'Arbitrum' }
+const netName = (n: string) => NETS[n] ?? cap(n)
+// The address in groups of four, easier to check by eye against the sender's screen.
+const groups = (a: string) => a.match(/.{1,4}/g) ?? [a]
+const copied = ref(false)
 const num = (v: number, dp = 2) => Number(v).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp })
 const usd = (v: number) => '$' + num(v)
 const total = computed(() => COINS.reduce((s, x) => s + Number(st.value?.balances?.[x.c] ?? 0), 0))
@@ -40,7 +46,7 @@ watch(vault, (v) => { addr.value = v?.address ?? '' }, { immediate: true })
 const qr = ref('')
 watch(addr, async (a) => { qr.value = a ? await QRCode.toString(a, { type: 'svg', margin: 1, color: { dark: '#0c1a2e', light: '#ffffff' } }) : '' }, { immediate: true })
 async function showAddress(fresh = false) { const r = await act('stable_address', { vault_id: net.value, fresh }); if (r?.address) addr.value = r.address }
-async function copy() { try { await navigator.clipboard.writeText(addr.value); ok.value = 'Address copied.' } catch { msg.value = 'Copy did not work; select the address and copy it.' } }
+async function copy() { try { await navigator.clipboard.writeText(addr.value); copied.value = true; setTimeout(() => (copied.value = false), 2000) } catch { msg.value = 'Copy did not work; select the address and copy it.' } }
 
 // Send: saved addresses for this coin, amount, today's limit.
 const ready = (u: string) => new Date(u) <= new Date()
@@ -87,11 +93,11 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
     <template v-else>
       <section class="pn">
         <div class="hd">
-          <div><span class="lb">Stablecoin balance</span><b class="big">{{ usd(total) }}</b><span class="lb">Held for {{ staff ? 'the client' : 'you' }} in custody · 1 USDT or USDC ≈ $1</span></div>
+          <div><span class="lb">Stablecoin balance</span><b class="big">{{ usd(total) }}</b><span class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>Held for {{ staff ? 'the client' : 'you' }} with a regulated custodian<i>·</i>1 USDT or USDC ≈ $1</span></div>
           <div v-if="modes.length" class="seg" role="tablist"><button v-for="[k, ic, l] in modes" :key="k" type="button" role="tab" :class="{ on: mode === k }" :aria-selected="mode === k" @click="mode = k; msg = ''; ok = ''">{{ ic }} {{ l }}</button></div>
         </div>
         <div class="coins">
-          <button v-for="x in COINS" :key="x.c" type="button" class="cn" :class="{ on: coin === x.c }" @click="coin = x.c"><span class="ti" :class="x.c">{{ x.c === 'USDT' ? '₮' : '$' }}</span><span class="nm"><b>{{ x.c }}</b><em>{{ x.name }}{{ nets(x.c).length ? ' · ' + nets(x.c).map((n) => cap(n.network)).join(', ') : ' · not set up' }}</em></span><span class="r"><b>{{ num(Number(st.balances?.[x.c] ?? 0)) }}</b><em>≈ {{ usd(Number(st.balances?.[x.c] ?? 0)) }}</em></span></button>
+          <button v-for="x in COINS" :key="x.c" type="button" class="cn" :class="{ on: coin === x.c }" @click="coin = x.c"><span class="ti" :class="x.c">{{ x.c === 'USDT' ? '₮' : '$' }}</span><span class="nm"><b>{{ x.c }} <small>{{ x.name }}</small></b><span class="np"><i v-for="n in nets(x.c)" :key="n.id">{{ netName(n.network) }}</i><i v-if="!nets(x.c).length" class="ns">Not set up</i></span></span><span class="r"><b>{{ num(Number(st.balances?.[x.c] ?? 0)) }}</b><em>≈ {{ usd(Number(st.balances?.[x.c] ?? 0)) }}</em></span></button>
         </div>
       </section>
       <p v-if="ok" class="okm">{{ ok }}</p><p v-if="msg" class="error">{{ msg }}</p>
@@ -102,15 +108,19 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
         <div v-if="nets(coin).length > 1" class="chips"><button v-for="n in nets(coin)" :key="n.id" type="button" class="chip" :class="{ on: net === n.id }" @click="net = n.id">{{ coin }} · {{ cap(n.network) }}</button></div>
         <p v-if="!nets(coin).length" class="mut">{{ coin }} isn't set up yet{{ staff ? '. Add a vault in Wealth → Settings.' : '. Your adviser will tell you when it is.' }}</p>
         <div v-else-if="addr" class="rc">
-          <div class="qr" role="img" :aria-label="'QR code for ' + addr" v-html="qr" />
-          <div class="ad"><b>{{ staff ? 'Their address' : 'Your address' }}</b><code>{{ addr }}</code>
-            <div class="row"><button class="btn sm" type="button" @click="copy">Copy address</button><button v-if="!staff" class="btn secondary sm" type="button" :disabled="!!busy" @click="showAddress(true)">{{ busy === 'stable_address' ? 'Creating…' : 'New address' }}</button></div>
-            <p class="mut">Deposits show here after the network confirms them, usually within a few minutes.</p></div>
+          <div class="qw"><div class="qr" role="img" :aria-label="'QR code for ' + addr" v-html="qr" /><span class="ql" :class="coin">{{ coin === 'USDT' ? '₮' : '$' }}</span></div>
+          <div class="ad">
+            <div class="skv"><span>Network</span><b>{{ netName(vault?.network ?? '') }}</b></div>
+            <div class="skv"><span>{{ staff ? 'Their address' : 'Your address' }}</span></div>
+            <div class="ab"><code><i v-for="(g, k) in groups(addr)" :key="k">{{ g }}</i></code><button class="btn sm cp" type="button" @click="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M16 8V4H4v12h4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>{{ copied ? 'Copied' : 'Copy' }}</button></div>
+            <ol class="how"><li><b>1</b>Copy the address or scan the code</li><li><b>2</b>Send {{ coin }} from your exchange or wallet, choosing <strong>{{ netName(vault?.network ?? '') }}</strong></li><li><b>3</b>It shows here once the network confirms it, usually within minutes</li></ol>
+            <button v-if="!staff" class="lk" type="button" :disabled="!!busy" @click="showAddress(true)">{{ busy === 'stable_address' ? 'Creating…' : 'Use a new address' }}</button>
+          </div>
         </div>
         <div v-else class="emp box"><span class="ei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" v-html="ICON.down" /></span>
           <b>{{ staff ? 'No address yet' : 'Get your own ' + coin + ' address on ' + cap(vault?.network ?? '') }}</b><span>{{ staff ? 'The client creates one from their portal.' : 'It\'s yours to keep. Anything sent to it lands in your balance.' }}</span>
           <button v-if="!staff" class="btn sm" type="button" :disabled="!!busy" @click="showAddress(false)">{{ busy === 'stable_address' ? 'Creating…' : 'Show my address' }}</button></div>
-        <p v-if="vault" class="warn">Send only <b>{{ coin }} on {{ cap(vault.network) }}</b> to this address. Other coins or networks are lost and can't be recovered.</p>
+        <p v-if="vault" class="warn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M12 10v4M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg><span>Send only <b>{{ coin }} on {{ netName(vault.network) }}</b> to this address. Other coins or networks are lost and can't be recovered.</span></p>
       </section>
 
       <!-- Send -->
@@ -171,11 +181,20 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
 .ti { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 18px; background: var(--c-blue-deep); } .ti.USDC { background: var(--c-blue); }
 .nm { min-width: 0; } .cn b { display: block; font-size: 15px; } .cn em { display: block; font-style: normal; font-size: 12px; color: var(--c-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .r { text-align: right; } .r b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; } .chip { border: 1px solid var(--c-rule-strong); padding: 8px 12px; font: inherit; font-size: 13px; background: #fff; cursor: pointer; } .chip.on { border-color: #9dbfdc; background: #f5f8fb; }
-.rc { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 20px; align-items: center; }
-.qr { width: 172px; height: 172px; border: 1px solid var(--c-rule); } .qr :deep(svg) { width: 100%; height: 100%; display: block; }
-.ad { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .ad code { font-family: ui-monospace, Menlo, monospace; font-size: 14px; word-break: break-all; background: var(--c-paper-2); padding: 10px 12px; }
+.rc { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 24px; align-items: start; }
+.qw { position: relative; width: 188px; height: 188px; padding: 8px; border: 1px solid var(--c-rule); background: #fff; } .qr { width: 100%; height: 100%; }
+.ql { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px; background: var(--c-blue-deep); } .ql.USDC { background: var(--c-blue); } .qr :deep(svg) { width: 100%; height: 100%; display: block; }
+.ad { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.skv { display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; } .skv span { color: var(--c-muted); min-width: 0; } .skv b { font-weight: 600; font-size: 13px; }
+.ab { display: flex; align-items: stretch; border: 1px solid var(--c-rule-strong); } .ab code { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; font-family: ui-monospace, Menlo, monospace; font-size: 14.5px; padding: 11px 12px; color: var(--c-ink); }
+.ab code i { font-style: normal; } .cp { display: inline-flex; align-items: center; gap: 6px; border: 0; border-left: 1px solid var(--c-rule-strong); } .cp svg { width: 14px; height: 14px; }
+.how { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--c-ink-soft); }
+.how li { display: flex; gap: 10px; align-items: baseline; } .how li b { width: 20px; height: 20px; border-radius: 50%; background: #eef4fa; color: var(--c-blue-deep); font-size: 11px; display: inline-grid; place-items: center; flex: none; } .how strong { font-weight: 600; color: var(--c-ink); }
+.lk { align-self: flex-start; background: none; border: 0; padding: 0; margin-top: 4px; color: var(--c-blue-deep); font: inherit; font-size: 12.5px; cursor: pointer; } .lk:disabled { opacity: .5; }
+.tr { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-muted); margin-top: 2px; } .tr svg { width: 15px; height: 15px; color: #2e7d4f; flex: none; } .tr i { font-style: normal; margin: 0 2px; }
+.nm small { font-size: 12.5px; font-weight: 400; color: var(--c-muted); margin-left: 4px; } .np { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; } .np i { font-style: normal; font-size: 11.5px; color: var(--c-ink-soft); background: var(--c-paper-2); padding: 2px 7px; } .np i.ns { color: var(--c-muted); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
-.warn { background: #fff6e6; color: #7a4a06; padding: 10px 12px; font-size: 12.5px; margin: 0; }
+.warn { display: flex; gap: 8px; align-items: flex-start; color: var(--c-ink-soft); font-size: 12.5px; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--c-rule); } .warn svg { width: 16px; height: 16px; color: #b7791f; flex: none; margin-top: 1px; } .warn b { color: var(--c-ink); }
 .lbl { font-size: 12px; color: var(--c-muted); margin: 0; }
 .sa { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px; border: 1px solid transparent; border-top-color: var(--c-rule); background: #fff; font: inherit; text-align: left; cursor: pointer; } .sa.on { border-color: #9dbfdc; background: #f7fafd; } .sa:disabled { cursor: default; }
 .lo { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: #e6eef6; color: var(--c-blue-deep); font-size: 12px; font-weight: 600; }
@@ -196,5 +215,5 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
 .sx { font-style: normal; font-size: 11px; padding: 1px 6px; } .sx.wn { background: #fff6e6; color: #7a4a06; } .sx.bad { background: #fdecea; color: var(--c-danger); }
 .emp { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; text-align: center; color: var(--c-muted); font-size: 12.5px; } .emp b { color: var(--c-ink); font-size: 14px; } .emp.box { border: 1px solid var(--c-rule-strong); padding: 28px; }
 .ei { width: 46px; height: 46px; border-radius: 50%; background: var(--c-paper-2); display: flex; align-items: center; justify-content: center; color: var(--c-ink-soft); } .ei svg { width: 20px; height: 20px; }
-@media (max-width: 760px) { .coins, .rc, .addf { grid-template-columns: 1fr; } .qr { margin: 0 auto; } .seg { width: 100%; } .seg button { flex: 1; padding: 8px 6px; } .sa { grid-template-columns: 36px minmax(0, 1fr) auto; } .sa .tag { display: none; } }
+@media (max-width: 760px) { .coins, .rc, .addf { grid-template-columns: 1fr; } .qw { margin: 0 auto; } .seg { width: 100%; } .seg button { flex: 1; padding: 8px 6px; } .sa { grid-template-columns: 36px minmax(0, 1fr) auto; } .sa .tag { display: none; } }
 </style>

@@ -36,6 +36,8 @@ async function delClient() { if (!await askConfirm('Delete this wealth client? T
 const fee = reactive({ kind: 'subscription', period: '', amount: '' as string | number, note: '' })
 async function feeAct(fid: string, action: string) { msg.value = ''; try { await $fetch('/api/wm/fees/' + fid, { method: 'POST', body: { action, method: 'transfer' } }); await refresh(); ok.value = action === 'paid' ? 'Marked paid: booked and receipt emailed.' : 'Invoice emailed.' } catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.' } }
 const { data: firms } = await useFetch<{ firms: { id: string; name: string }[] }>('/api/wm/overview', { key: 'wm-firms', transform: (d: any) => ({ firms: d.firms }) })
+// What could be put towards a goal today: holdings and cash, not private stakes, secondaries or property.
+const liquidStart = computed(() => { const sm = (data.value as Record<string, any> | null)?.summary; const t = sm?.totals ?? {}; const off = ((sm?.by_class ?? []) as { label: string; value: number }[]).filter((x) => ['Private', 'Secondaries', 'Real estate'].includes(x.label)).reduce((a, x) => a + x.value, 0); return Math.max(0, (Number(t.invested) || 0) + (Number(t.cash) || 0) - off) })
 </script>
 <template>
   <section v-if="data">
@@ -49,7 +51,7 @@ const { data: firms } = await useFetch<{ firms: { id: string; name: string }[] }
       <div class="card ast"><div><h3>Asset types</h3><p class="mut">Untick anything this client doesn't want. It is hidden from them, refused if they try to buy it, and left out of their suggested mix and review.</p></div>
         <div class="astg"><label v-for="t in ASSET_TYPES" :key="t.key" class="astc"><input type="checkbox" :checked="!(data.client.assets_off ?? []).includes(t.key)" @change="toggleAsset(t.key, ($event.target as HTMLInputElement).checked)"><span><b>{{ t.label }}</b><em>{{ t.note }}</em></span></label></div></div></template>
     <FinancialPlan v-else-if="tab === 'plan'" :api="'/api/wm/clients/' + id + '/plan'" />
-    <WealthCalculator v-else-if="tab === 'calculator'" :start="data.summary.totals.invested + data.summary.totals.cash" :mine="false" :risk="data.client?.risk_profile" />
+    <WealthCalculator v-else-if="tab === 'calculator'" :start="liquidStart" :mine="false" :risk="data.client?.risk_profile" />
     <WmStatements v-else-if="tab === 'statements'" :client-id="id" />
     <WmDocs v-else-if="tab === 'docs'" :client-id="id" />
     <template v-else-if="tab === 'holdings'"><ClientHoldings :s="data.summary" staff @add="hf.open = true; hf.edit = null" @edit="(h) => { hf.open = true; hf.edit = { ...h, cost: h.cost != null ? Number(h.cost) : '', current_value: h.current_value != null ? Number(h.current_value) : '' } }" />

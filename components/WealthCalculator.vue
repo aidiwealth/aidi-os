@@ -48,8 +48,23 @@ const usd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', c
 const short = (v: number) => (Math.abs(v) >= 1e6 ? '$' + (v / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : '$' + Math.round(v / 1000) + 'k')
 const you = computed(() => (props.mine === false ? 'they' : 'you'))
 // The chart.
-const W = 640, H = 230, L = 8, R = 8, T = 12, B = 26
-const top = computed(() => Math.max(1, end(hi.value).v, hasGoal.value ? p.target * 1.1 : 0) * 1.04)
+const W = 640, H = 236, L = 8, R = 8, T = 20, B = 26
+// A round top and four round gridlines ($250k, $500k…), each labelled on the left.
+const nice = (v: number) => { const e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 3 ? 3 : f <= 4 ? 4 : f <= 5 ? 5 : 10) * e }
+const step = computed(() => nice(Math.max(1, end(hi.value).v, hasGoal.value ? p.target * 1.1 : 0) / 4))
+const top = computed(() => step.value * 4)
+const grid = computed(() => [1, 2, 3, 4].map((k) => k * step.value))
+const tick = (v: number) => (v >= 1e6 ? '$' + (v / 1e6).toString().replace(/(\.\d\d)\d+$/, '$1') + 'M' : '$' + Math.round(v / 1000) + 'k')
+// Labels at the right end (the typical value, the goal, what was put in), spaced so they never sit on each other.
+const labels = computed(() => {
+  const e = end(mid.value), a = [{ k: 'mid', y: Y(e.v) - 7, t: short(e.v), c: 'mt' }, { k: 'paid', y: Y(e.paid) + 14, t: 'What ' + you.value + ' put in', c: 'pt' }]
+  if (hasGoal.value) a.push({ k: 'goal', y: Y(p.target) - 6, t: 'Goal ' + usd(p.target), c: 'gt' })
+  a.sort((x, z) => x.y - z.y)
+  const lo = T + 10, hiY = H - B - 6, gap = 14
+  for (let i = 0; i < a.length; i++) a[i]!.y = Math.max(a[i]!.y, lo, i ? a[i - 1]!.y + gap : lo)
+  for (let i = a.length - 1; i >= 0; i--) a[i]!.y = Math.min(a[i]!.y, i === a.length - 1 ? hiY : a[i + 1]!.y - gap)
+  return a
+})
 const X = (i: number) => L + (i / years.value) * (W - L - R)
 const Y = (v: number) => H - B - (Math.max(0, v) / top.value) * (H - T - B)
 const pts = (a: { v: number; paid: number }[], k: 'v' | 'paid' = 'v') => a.map((r, i) => X(i).toFixed(1) + ',' + Y(r[k]).toFixed(1)).join(' ')
@@ -72,7 +87,7 @@ const ask = () => window.dispatchEvent(new CustomEvent('aidi-ai', { detail: 'I a
       <p class="ql">3. What can {{ you }} put in?</p>
       <label class="inp"><span>$</span><input v-model.number="p.monthly" type="number" min="0" step="50" aria-label="Each month"><em>a month</em></label>
       <label class="inp st"><span>$</span><input v-model.number="p.start" type="number" min="0" step="1000" aria-label="Starting amount"><em>to start with</em></label>
-      <p v-if="start" class="hint">{{ mine === false ? 'They hold' : 'You hold' }} {{ usd(start) }} with us today. <button v-if="Math.round(start) !== p.start" type="button" @click="p.start = Math.round(start)">Use this</button></p>
+      <p v-if="start" class="hint">{{ mine === false ? 'They have' : 'You have' }} {{ usd(start) }} in investments and cash today, not counting private stakes or property. <button v-if="Math.round(start) !== p.start" type="button" @click="p.start = Math.round(start)">Use this</button></p>
       <p class="ql">How {{ you }} invest</p>
       <div class="chips"><button v-for="k in MIXES" :key="k" type="button" :class="{ on: p.mix === k }" @click="p.mix = k">{{ MIX[k].l }}</button></div>
       <p class="hint">{{ MIX[p.mix].d }}{{ risk ? ' Set from ' + (mine === false ? 'their' : 'your') + ' risk level.' : '' }}</p>
@@ -99,13 +114,12 @@ const ask = () => window.dispatchEvent(new CustomEvent('aidi-ai', { detail: 'I a
         <div><span>Good markets</span><b>{{ short(end(hi).v) }}</b><em>1 in 10 chance of more</em></div>
       </div>
       <svg :viewBox="'0 0 ' + W + ' ' + H" class="ch" role="img" :aria-label="'Typical ' + usd(end(mid).v) + ' by ' + p.year">
-        <line v-for="f in [0.25, 0.5, 0.75, 1]" :key="f" :x1="L" :x2="W - R" :y1="Y(top * f)" :y2="Y(top * f)" class="gl" />
+        <template v-for="g in grid" :key="g"><line :x1="L" :x2="W - R" :y1="Y(g)" :y2="Y(g)" class="gl" /><text :x="L" :y="Y(g) - 4" class="yt">{{ tick(g) }}</text></template>
         <polygon :points="band" class="bd" />
         <polyline :points="pts(mid, 'paid')" class="pd" />
         <polyline :points="pts(mid)" class="md" />
-        <template v-if="hasGoal"><line :x1="L" :x2="W - R" :y1="Y(p.target)" :y2="Y(p.target)" class="gol" /><text :x="L + 4" :y="Y(p.target) - 6" class="gt">Goal {{ usd(p.target) }}</text></template>
-        <text :x="W - R - 2" :y="Y(end(mid).v) - 8" text-anchor="end" class="mt">{{ short(end(mid).v) }}</text>
-        <text :x="W - R - 2" :y="Y(end(mid).paid) + 16" text-anchor="end" class="pt">What {{ you }} put in</text>
+        <line v-if="hasGoal" :x1="L" :x2="W - R" :y1="Y(p.target)" :y2="Y(p.target)" class="gol" />
+        <text v-for="l in labels" :key="l.k" :x="W - R - 2" :y="l.y" text-anchor="end" :class="l.c" paint-order="stroke" stroke="#fff" stroke-width="3">{{ l.t }}</text>
         <text v-for="y in xt" :key="y" :x="X(y)" :y="H - 6" :text-anchor="y === 0 ? 'start' : y === years ? 'end' : 'middle'" class="xt">{{ y === 0 ? 'Today' : now + y }}</text>
       </svg>
       <div v-if="state === 'short' || state === 'ok'" class="fx">
@@ -137,7 +151,7 @@ const ask = () => window.dispatchEvent(new CustomEvent('aidi-ai', { detail: 'I a
 .three div { border: 1px solid var(--c-rule); padding: 12px 14px; } .three span, .three em { display: block; font-size: 12px; color: var(--c-muted); font-style: normal; } .three b { display: block; font-size: 20px; font-weight: 600; margin: 2px 0; } .three b.tp { color: var(--c-blue-deep); }
 .ch { width: 100%; height: auto; display: block; }
 .gl { stroke: rgba(15,17,21,.07); } .bd { fill: rgba(38,117,176,.12); } .md { fill: none; stroke: #1c547d; stroke-width: 2.5; } .pd { fill: none; stroke: #9aa1a9; stroke-width: 1.5; stroke-dasharray: 4 4; }
-.gol { stroke: #2e7d4f; stroke-dasharray: 6 4; } .gt { font-size: 11px; fill: #2e7d4f; } .mt { font-size: 11px; fill: #1c547d; font-weight: 600; } .pt { font-size: 11px; fill: #6e737b; } .xt { font-size: 11px; fill: #6e737b; }
+.gol { stroke: #2e7d4f; stroke-dasharray: 6 4; } .gt { font-size: 11px; fill: #2e7d4f; } .mt { font-size: 11px; fill: #1c547d; font-weight: 600; } .pt { font-size: 11px; fill: #6e737b; } .xt { font-size: 11px; fill: #6e737b; } .yt { font-size: 10.5px; fill: #9aa1a9; }
 .fx { border-top: 1px solid var(--c-rule); padding-top: 14px; margin-top: 10px; font-size: 13px; } .fx b { font-size: 14px; } .fx ul { margin: 6px 0 0; padding-left: 18px; } .fx li { margin: 4px 0; }
 .bt { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; } .nt { margin: 12px 0 0; }
 @media (max-width: 900px) { .gc { grid-template-columns: 1fr; } .three b { font-size: 17px; } }
