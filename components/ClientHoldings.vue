@@ -2,7 +2,9 @@
 // A wealth client's holdings, charts first: the totals, the mix by type, net worth over time, then each holding with
 // its gain or loss as a bar and whether its price is live or needs updating. Staff can add and edit; the client
 // portal shows the same view read-only.
-const props = defineProps<{ s: Record<string, any>; staff?: boolean }>()
+const props = defineProps<{ s: Record<string, any>; staff?: boolean; linkTo?: (symbol: string) => string }>()
+// Listed holdings (a ticker from the brokerage or in the name) open their own page when linkTo is given.
+const symOf = (h: Record<string, any>) => { const t = String(h.meta?.symbol ?? String(h.name ?? '').match(/^([A-Z][A-Z0-9.]{0,6}) · /)?.[1] ?? '').toUpperCase(); return /^[A-Z][A-Z0-9.]{0,6}$/.test(t) && !['cash', 'liability', 'real_estate', 'private_equity'].includes(h.category) ? t : '' }
 const emit = defineEmits<{ add: []; edit: [h: Record<string, any>] }>()
 const money = (v: number | string | null | undefined, c = 'USD') => (v == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(Number(v)))
 const TYPE: Record<string, string> = { public_securities: 'Stocks & ETFs', private_equity: 'Private companies', real_estate: 'Property', precious_metals: 'Gold & silver', crypto: 'Crypto', cash: 'Cash', bonds: 'Bonds', fund: 'Funds', retirement: 'Retirement', liability: 'Liability', other: 'Other' }
@@ -45,7 +47,7 @@ const asOf = (d: string | null) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateS
       <table v-if="rows.length" class="table" data-nosearch>
         <thead><tr><th>Holding</th><th class="gc">Gain or loss</th><th class="n">Cost</th><th class="n">Value</th><th>Priced</th><th v-if="staff" /></tr></thead>
         <tbody><tr v-for="h in rows" :key="h.id">
-          <td><b>{{ h.name }}</b><span class="s">{{ typeOf(h.category) }} · {{ h.platform ?? 'Held directly' }}{{ h.meta?.ounces ? ' · ' + h.meta.ounces + ' oz' : h.meta?.symbol ? ' · ' + h.meta.symbol : '' }}</span></td>
+          <td><NuxtLink v-if="linkTo && symOf(h)" :to="linkTo(symOf(h))" class="hl"><b>{{ h.name }}</b><i aria-hidden="true">›</i></NuxtLink><b v-else>{{ h.name }}</b><span class="s">{{ typeOf(h.category) }} · {{ h.platform ?? 'Held directly' }}{{ h.meta?.ounces ? ' · ' + h.meta.ounces + ' oz' : h.meta?.symbol ? ' · ' + h.meta.symbol : '' }}</span></td>
           <td class="gc"><div v-if="h.gain != null" class="gb"><span class="tr"><span class="ax" /><i :class="h.gain >= 0 ? 'pos' : 'neg'" :style="{ width: (Math.abs(h.gain) / maxGain) * 50 + '%' }" /></span><em :class="h.gain >= 0 ? 'up' : 'dn'">{{ h.gain >= 0 ? '+' : '−' }}{{ brief(money(Math.abs(h.gain), h.currency)) }}</em></div><span v-else class="mut">No cost recorded</span></td>
           <td class="n">{{ h.costN != null ? money(h.costN, h.currency) : '—' }}</td><td class="n"><b>{{ money(h.value, h.currency) }}</b></td>
           <td><span v-if="h.live" class="tag live">Live</span><span v-else-if="h.stale" class="tag old">As of {{ asOf(h.as_of) }}</span><span v-else class="tag">As of {{ asOf(h.as_of) }}</span></td>
@@ -67,6 +69,7 @@ const asOf = (d: string | null) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateS
 .gb em { width: 64px; text-align: right; font-style: normal; font-size: 12px; white-space: nowrap; }
 .up { color: var(--c-blue-deep); } .dn { color: var(--c-danger); } .warn { color: var(--c-warn); }
 .tag { display: inline-block; font-size: 12px; padding: 2px 8px; background: var(--c-paper-2); color: var(--c-ink-soft); white-space: nowrap; } .tag.live { background: var(--c-blue-deep); color: #fff; } .tag.old { background: #fff6e6; color: #7a4a06; }
+.hl { color: inherit; text-decoration: none; display: inline-flex; gap: 6px; align-items: baseline; } .hl:hover b { color: var(--c-blue-deep); text-decoration: underline; } .hl i { font-style: normal; color: var(--c-muted); }
 .lk { background: none; border: 0; color: var(--c-blue-deep); cursor: pointer; font: inherit; font-size: 12.5px; padding: 0; }
 @media (max-width: 900px) { .kp { grid-template-columns: 1fr 1fr; } .g2 { grid-template-columns: 1fr; } .gc { display: none; } }
 </style>

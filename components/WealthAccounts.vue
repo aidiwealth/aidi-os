@@ -305,13 +305,7 @@ const TABS: [Tab, string, string][] = [['ov', 'Overview', 'grid'], ['inv', 'Aidi
 
     <!-- Stablecoins -->
     <template v-else>
-      <section class="pn">
-        <div class="ph"><div><b>Stablecoins</b><span>Digital dollars (USDT and USDC) held for {{ staff ? 'the client' : 'you' }} in custody. Receive, send and convert.</span></div></div>
-        <div v-if="st" class="tok"><div v-for="x in (coins.length ? coins : COINS.map((c) => ({ c, nets: [] as string[], v: 0 })))" :key="x.c" class="tkn"><span class="tki" :class="x.c">{{ x.c === 'USDT' ? '₮' : '$' }}</span><span><b>{{ x.c }}</b><em>{{ x.nets.join(' · ') || 'Not set up' }}</em></span><span class="tv"><b>{{ x.v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</b><em>≈ {{ fmt(x.v, 'USD', 2) }}</em></span></div></div>
-        <p v-if="st && !coins.some((x) => x.v > 0)" class="ft2">{{ staff ? 'No stablecoins yet.' : 'No stablecoins yet. Get your own address under Receive below. Send only the coin and network shown, or it is lost.' }}</p>
-        <div v-if="!st" class="emp"><span class="ei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" v-html="ICON.coin" /></span><b>Stablecoins aren't switched on{{ staff ? '' : ' for your account yet' }}</b><span>{{ staff ? 'Turn them on in Wealth → Settings → Stablecoins.' : 'Your adviser will tell you when they are.' }}</span></div>
-      </section>
-      <InvestPanel v-if="panelApi && st" :api="panelApi" :staff="panelStaff" :client-id="clientId" only="stable" />
+      <StableWallet v-if="panelApi" :api="panelApi" :staff="panelStaff" :preview="preview" />
     </template>
   </div>
 </template>
