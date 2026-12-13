@@ -5,7 +5,7 @@ const props = defineProps<{ s: Record<string, any>; staff?: boolean; linkTo?: (s
 // With nothing held yet: a friendly start (the Accounts page tab it opens is remembered there).
 function openAccounts(tabKey: string) { try { localStorage.setItem('wm_acc_tab', tabKey) } catch { /* private mode */ } if (props.accountsTo) void navigateTo(props.accountsTo) }
 // Listed holdings (a ticker from the brokerage or in the name) open their own page when linkTo is given.
-const symOf = (h: Record<string, any>) => { const t = String(h.meta?.symbol ?? String(h.name ?? '').match(/^([A-Z][A-Z0-9.]{0,6}) · /)?.[1] ?? '').toUpperCase(); return /^[A-Z][A-Z0-9.]{0,6}$/.test(t) && !['cash', 'liability', 'real_estate', 'private_equity'].includes(h.category) ? t : '' }
+const symOf = (h: Record<string, any>) => { const t = String(h.meta?.symbol ?? String(h.name ?? '').match(/^([A-Z][A-Z0-9.]{0,6}) · /)?.[1] ?? '').toUpperCase(); return /^[A-Z][A-Z0-9.]{0,6}$/.test(t) && !['cash', 'liability', 'real_estate', 'private_equity', 'private_stake', 'venture', 'secondaries'].includes(h.category) ? t : '' }
 const emit = defineEmits<{ add: []; edit: [h: Record<string, any>] }>()
 const money2 = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)
 const money = (v: number | string | null | undefined, c = 'USD') => (v == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(Number(v)))
@@ -30,8 +30,9 @@ const lump = computed(() => { const tot = rows.value.reduce((a, r) => a + (r.cur
 // The list: grouped by type or by account, each group with its subtotal, gain and weight, and folding away. Each row:
 // ticker, short name, units and where it's held; price and today's move (listed only); value and cost; gain in $ and
 // %; weight. A date shows only when a value is out of date. Cash and private stakes have no gain to show.
-const ORDER = ['private_equity', 'retirement', 'public_securities', 'fund', 'bonds', 'crypto', 'precious_metals', 'real_estate', 'cash', 'other', 'liability']
-const GROUP: Record<string, string> = { private_equity: 'Private investments', retirement: 'Retirement', public_securities: 'Stocks & ETFs', fund: 'Funds', bonds: 'Bonds', crypto: 'Crypto', precious_metals: 'Gold & silver', real_estate: 'Property', cash: 'Cash', other: 'Other', liability: 'Owed' }
+const PRIV = ['private_equity', 'private_stake', 'venture', 'secondaries']
+const ORDER = ['private_equity', 'private_stake', 'venture', 'secondaries', 'retirement', 'public_securities', 'fund', 'bonds', 'crypto', 'precious_metals', 'real_estate', 'cash', 'other', 'liability']
+const GROUP: Record<string, string> = { private_equity: 'Private investments', private_stake: 'Private stakes', venture: 'Venture', secondaries: 'Secondaries', retirement: 'Retirement', public_securities: 'Stocks & ETFs', fund: 'Funds', bonds: 'Bonds', crypto: 'Crypto', precious_metals: 'Gold & silver', real_estate: 'Property', cash: 'Cash', other: 'Other', liability: 'Owed' }
 const by = ref<'type' | 'account'>('type'), sort = ref<'value' | 'gain' | 'today' | 'name'>('value'), q = ref(''), shut = ref(new Set<string>())
 const where = (h: Record<string, any>) => (h.platform ?? 'Held directly') + (h.meta?.account ? ' · ' + h.meta.account : '')
 const short = (h: Record<string, any>) => { let n = String(h.name ?? ''); const sy = symOf(h); if (sy && n.startsWith(sy + ' · ')) n = n.slice(sy.length + 3); if (n.includes(' - ')) n = n.split(' - ').pop()!; return n.replace(/\s+·\s+The Gbolade Family.*$/, '') }
@@ -41,7 +42,7 @@ const total = computed(() => rows.value.reduce((a, r) => a + (r.currency === 'US
 const odd = (r: Record<string, any>) => r.costN != null && r.costN > 0 && r.value / r.costN > 50
 const items = computed(() => rows.value.map((r) => {
   const sy = symOf(r), qt = sy ? quotes.value?.[sy] : undefined, qty = r.meta?.qty != null ? Number(r.meta.qty) : null
-  return { r, sy, name: short(r), qty, price: qt?.price ?? (r.live && qty ? r.value / qty : null), today: qt?.change_pct ?? null, gain: odd(r) || ['cash', 'private_equity', 'liability'].includes(r.category) ? null : r.gain, weight: total.value > 0 && r.currency === 'USD' ? (r.value / total.value) * 100 : null, odd: odd(r) }
+  return { r, sy, name: short(r), qty, price: qt?.price ?? (r.live && qty ? r.value / qty : null), today: qt?.change_pct ?? null, gain: odd(r) || (['cash', 'liability'].includes(r.category) || PRIV.includes(r.category)) ? null : r.gain, weight: total.value > 0 && r.currency === 'USD' ? (r.value / total.value) * 100 : null, odd: odd(r) }
 }))
 const groups = computed(() => {
   const term = q.value.trim().toLowerCase()
@@ -61,7 +62,7 @@ const groups = computed(() => {
 // stakes, and the mix as one bar.
 const todayMove = computed(() => { let mv = 0, base = 0; for (const x of items.value) if (x.today != null && x.r.currency === 'USD') { const prev = x.r.value / (1 + x.today / 100); mv += x.r.value - prev; base += prev } return base ? { v: mv, p: (mv / base) * 100 } : null })
 const gainAll = computed(() => { const k = items.value.filter((x) => x.gain != null && x.r.currency === 'USD'); const c = k.reduce((a, x) => a + x.r.costN, 0); return c ? { v: k.reduce((a, x) => a + x.gain, 0), p: (k.reduce((a, x) => a + x.gain, 0) / c) * 100 } : null })
-const liquid = computed(() => total.value - items.value.filter((x) => x.r.category === 'private_equity' && x.r.currency === 'USD').reduce((a, x) => a + x.r.value, 0))
+const liquid = computed(() => total.value - items.value.filter((x) => PRIV.includes(x.r.category) && x.r.currency === 'USD').reduce((a, x) => a + x.r.value, 0))
 const SHADE = ['#0c1a2e', '#1c547d', '#2675b0', '#4d93c9', '#8fbfe6', '#b9d6ee', '#d5e3ef', '#c9cdd3', '#e3e5e8']
 const mix = computed(() => { const m = new Map<string, number>(); for (const x of items.value) if (x.r.currency === 'USD' && x.r.category !== 'liability') m.set(x.r.category, (m.get(x.r.category) ?? 0) + x.r.value); return [...m.entries()].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])).map(([k, v], i) => ({ k, l: GROUP[k] ?? typeOf(k), v, p: total.value ? (v / total.value) * 100 : 0, c: SHADE[i % SHADE.length] })) })
 // The client's view starts with every group folded (a tidy summary to open as they like); staff start open. A search

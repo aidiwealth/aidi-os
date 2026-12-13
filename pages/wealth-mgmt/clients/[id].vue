@@ -49,7 +49,7 @@ const { data: firms } = await useFetch<{ firms: { id: string; name: string }[] }
       <div class="card ast"><div><h3>Asset types</h3><p class="mut">Untick anything this client doesn't want. It is hidden from them, refused if they try to buy it, and left out of their suggested mix and review.</p></div>
         <div class="astg"><label v-for="t in ASSET_TYPES" :key="t.key" class="astc"><input type="checkbox" :checked="!(data.client.assets_off ?? []).includes(t.key)" @change="toggleAsset(t.key, ($event.target as HTMLInputElement).checked)"><span><b>{{ t.label }}</b><em>{{ t.note }}</em></span></label></div></div></template>
     <FinancialPlan v-else-if="tab === 'plan'" :api="'/api/wm/clients/' + id + '/plan'" />
-    <WealthCalculator v-else-if="tab === 'calculator'" :start="data.summary.totals.invested + data.summary.totals.cash" />
+    <WealthCalculator v-else-if="tab === 'calculator'" :start="data.summary.totals.invested + data.summary.totals.cash" :mine="false" :risk="data.client?.risk_profile" />
     <WmStatements v-else-if="tab === 'statements'" :client-id="id" />
     <WmDocs v-else-if="tab === 'docs'" :client-id="id" />
     <template v-else-if="tab === 'holdings'"><ClientHoldings :s="data.summary" staff @add="hf.open = true; hf.edit = null" @edit="(h) => { hf.open = true; hf.edit = { ...h, cost: h.cost != null ? Number(h.cost) : '', current_value: h.current_value != null ? Number(h.current_value) : '' } }" />

@@ -6,6 +6,10 @@ const route = useRoute()
 const q = computed(() => (route.query.client ? '?client=' + route.query.client : ''))
 const { data, error, refresh } = await useFetch<Record<string, any>>(() => '/api/w/me' + q.value, { key: 'w-me' })
 const router = useRouter()
+// The tour: on a client's first visit (not in staff preview), and again from the Overview whenever they like.
+const tourOn = ref(false)
+const setupOpen = computed(() => ((data.value?.setup ?? []) as { done: boolean }[]).some((x) => !x.done))
+onMounted(() => { let seen = true; try { seen = !!localStorage.getItem('wm_tour_done') } catch { /* private mode */ } if (!seen && !route.query.client) setTimeout(() => { if (data.value?.client) tourOn.value = true }, 900) })
 const tab = computed({ get: () => String(route.query.t ?? 'home'), set: (v: string) => { void router.replace({ query: { ...route.query, t: v === 'home' ? undefined : v } }) } })
 // The investing account (or wallet) left for later during onboarding: carry on in the conversation.
 const opening = ref(false)
@@ -55,9 +59,9 @@ async function linkBank() { msg.value = ''; try { await loadScript(); const { li
     <template v-else-if="data">
       <p v-if="preview" class="pv">Preview of {{ data.client.name }}'s portal</p>
       <p class="label">Aidi Wealth</p><h1>{{ data.client.name }}</h1>
-      <MarketTicker client /><h2 v-if="!preview && tab !== 'deals'" class="stl">{{ tab === 'accounts' ? 'Where your money is' : TABS.find((x) => x[0] === tab)?.[1] ?? (tab === 'deals' ? 'Deal flow' : 'Overview') }}</h2><nav v-if="preview" class="sub"><button v-for="[k, l] in TABS" :key="k" :class="{ on: tab === k }" @click="tab = k">{{ l }}</button></nav>
+      <ClientTour v-if="tourOn" :ai="data?.client_ai" @close="tourOn = false" /><MarketTicker client /><h2 v-if="!preview && tab !== 'deals'" class="stl">{{ tab === 'accounts' ? 'Where your money is' : TABS.find((x) => x[0] === tab)?.[1] ?? (tab === 'deals' ? 'Deal flow' : 'Overview') }}</h2><nav v-if="preview" class="sub"><button v-for="[k, l] in TABS" :key="k" :class="{ on: tab === k }" @click="tab = k">{{ l }}</button></nav>
       <div v-if="tab === 'home' && data.account_later && !preview" class="card acl"><div><b>{{ data.client.country === 'NG' ? 'Set up your wallet and savings' : 'Open your investing account' }}</b><span class="mut">Your plan is ready. When you'd like to invest through Aidi Wealth, open your account here; it takes about five minutes.</span></div><button class="btn" :disabled="opening" @click="openAccount">{{ opening ? 'Opening…' : 'Open it now' }}</button></div>
-      <template v-if="tab === 'home'"><RiskCard v-if="!data.client.risk_profile" :fit="data.summary.risk" mode="client" :preview="preview" @saved="refresh(); refreshDeals()" /><WealthSummary :s="data.summary" /><RiskCard v-if="data.client.risk_profile" :fit="data.summary.risk" :set-by="data.client.risk_set_by" :set-at="data.client.risk_set_at" mode="client" :preview="preview" @saved="refresh(); refreshDeals()" />
+      <template v-if="tab === 'home'"><RiskCard v-if="!data.client.risk_profile" :fit="data.summary.risk" mode="client" :preview="preview" @saved="refresh(); refreshDeals()" /><WealthSummary :s="data.summary" /><ClientSetup v-if="setupOpen" :steps="data.setup" :name="data.client.contact_name || data.client.name" :preview="preview" @tour="tourOn = true" /><RiskCard v-if="data.client.risk_profile" :fit="data.summary.risk" :set-by="data.client.risk_set_by" :set-at="data.client.risk_set_at" mode="client" :preview="preview" @saved="refresh(); refreshDeals()" />
         <div v-if="deals?.deals.length" class="card dfh"><div class="ch"><h3>Deal flow</h3><button class="lk" @click="tab = 'deals'">See all {{ deals.deals.length }} →</button></div>
           <div v-for="d in deals.deals.slice(0, 3)" :key="d.id" class="dr"><span><b>{{ d.company ? d.company + ' · ' : '' }}{{ d.title }}</b><em>{{ [d.sector, d.stage].filter(Boolean).join(' · ') }}{{ d.min_investment ? ' · from ' + usd0(d.min_investment) : '' }}{{ closesTxt(d) ? ' · ' + closesTxt(d) : '' }}</em></span><span class="mut">{{ d.my_status === 'invested' ? 'Invested' : d.my_status === 'interested' ? 'You are interested' : '' }}</span></div></div>
         <MarketWidget :country="data.client.country" /></template>
@@ -89,7 +93,7 @@ async function linkBank() { msg.value = ''; try { await loadScript(); const { li
           <div class="g3"><input v-model="fm.name" placeholder="Name"><input v-model="fm.relationship" placeholder="Relationship"><input v-model="fm.email" placeholder="Email"></div><button class="btn secondary sm" :disabled="!fm.name" @click="fam('add', { ...fm }).then(() => Object.assign(fm, { name: '', relationship: '', email: '' }))">Add</button>
           <div class="lnk"><button class="btn sm" @click="fam('link')">Create family link</button><button class="lk red" @click="fam('revoke')">Turn off link</button><span v-if="link" class="mut">Copied: {{ link }}</span></div><p v-if="msg" class="mut">{{ msg }}</p></div>
         <div class="card"><h3>Who viewed</h3><div v-for="(v, i) in data.views" :key="i" class="rw"><span>{{ v.name }} · {{ v.email }}</span><em>{{ new Date(v.viewed_at).toLocaleString('en-GB') }}</em></div><p v-if="!data.views.length" class="mut">No views yet.</p></div></template>
-      <WealthCalculator v-else-if="tab === 'calculator'" :start="data.summary.totals.invested + data.summary.totals.cash" :mine="!preview" />
+      <WealthCalculator v-else-if="tab === 'calculator'" :start="data.summary.totals.invested + data.summary.totals.cash" :mine="!preview" :risk="data.client.risk_profile" :ai="data.client_ai" />
       <p class="disc">Aidi Wealth shows information you and your advisers provide. It is not investment advice. Values may be delayed.</p>
     </template>
   </section>

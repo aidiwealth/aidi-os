@@ -10,12 +10,13 @@ const box = ref<HTMLElement | null>(null), ta = ref<HTMLTextAreaElement | null>(
 // Aidi OS suggestions follow the person's role: group-wide questions only for admins, GPs and family; GP2 gets Aidi
 // Ventures questions; everyone else questions about their own work.
 const { data: meA } = useFetch<{ roles: string[] }>('/api/auth/me', { key: 'me', server: false })
-const aidiKind = computed(() => { const r = meA.value?.roles ?? []; return r.some((x) => ['admin', 'gp', 'family'].includes(x)) ? 'group' : r.includes('gp2') ? 'vc' : 'own' })
+const aidiKind = computed(() => { const r = meA.value?.roles ?? []; if (r.length && r.every((x) => x === 'wealth_client')) return 'client'; return r.some((x) => ['admin', 'gp', 'family'].includes(x)) ? 'group' : r.includes('gp2') ? 'vc' : 'own' })
 const SUGG = computed(() => (brand.key === 'finvry' ? ['How is our runway looking, and what should we do about it?', 'Where do we stand on the raise, and who should we chase?', 'Model a $3M round at $12M pre: how much do we keep?', 'What filings are due soon?']
   : aidiKind.value === 'group' ? ['What needs my attention this week?', 'Which open secondaries fit our thesis best, and why?', 'Which wealth clients hold more risk than their level?', 'Summarise last month across the group']
+  : aidiKind.value === 'client' ? ['What is left to set up on my account?', 'How are my investments doing?', 'What does my risk level mean?', 'Summarise my financial plan']
   : aidiKind.value === 'vc' ? ['What needs my attention this week?', 'Which pipeline deals should we move forward, and why?', 'Where does Fund I stand with LPs?', 'How is the portfolio doing?']
   : ['What needs my attention this week?', 'Which of my tasks are overdue?', 'Summarise my recent meetings and open actions']))
-const greetWhat = computed(() => (brand.key === 'finvry' ? 'your company: numbers, investors, filings or what to do next' : aidiKind.value === 'group' ? 'your group: numbers, investors, filings or what to do next' : aidiKind.value === 'vc' ? 'Aidi Ventures: deals, the portfolio, Fund I or what to do next' : 'your work: tasks, meetings or what to do next'))
+const greetWhat = computed(() => (brand.key === 'finvry' ? 'your company: numbers, investors, filings or what to do next' : aidiKind.value === 'group' ? 'your group: numbers, investors, filings or what to do next' : aidiKind.value === 'client' ? 'your own account: holdings, accounts, your plan or what to set up next' : aidiKind.value === 'vc' ? 'Aidi Ventures: deals, the portfolio, Fund I or what to do next' : 'your work: tasks, meetings or what to do next'))
 const chatId = ref<string | null>(null), view = ref<'home' | 'chat' | 'list'>('home')
 interface Chat { id: string; title: string; messages: number; updated_at: string }
 const chats = ref<Chat[]>([]), listBusy = ref(false)
@@ -37,7 +38,10 @@ const when = (s: string) => { const d = new Date(s), n = Date.now() - d.getTime(
 const aiName = computed(() => (brand.key === 'finvry' ? 'Finvry AI' : 'Aidi AI'))
 const HINT = 'analyst_hint_s'
 const dismissed = () => { try { return !!sessionStorage.getItem(HINT) } catch { return false } }
-onMounted(() => { if (!dismissed()) setTimeout(() => { if (!open.value) hint.value = true }, 1500) })
+onMounted(() => { if (!dismissed()) setTimeout(() => { if (!open.value) hint.value = true }, 1500); window.addEventListener('aidi-ai', onOpenEv as EventListener) })
+onBeforeUnmount(() => window.removeEventListener('aidi-ai', onOpenEv as EventListener))
+// Other parts of the page open the panel (and may ask a question): window.dispatchEvent(new CustomEvent('aidi-ai', { detail: 'question' })).
+function onOpenEv(e: CustomEvent<string | undefined>) { if (!open.value) toggle(); hint.value = false; if (e.detail) ask(e.detail) }
 function dismissHint() { hint.value = false; try { sessionStorage.setItem(HINT, '1') } catch { /* ignore */ } }
 // The card steps aside while the chat is open and comes back when it closes, chat or no chat; only its × hides it.
 function toggle() { open.value = !open.value; hint.value = !open.value && !dismissed(); if (open.value) { if (msgs.value.length) { view.value = 'chat'; nextTick(() => ta.value?.focus()) } else void showHome() } }
@@ -80,7 +84,7 @@ function md(s: string) { return renderMarkdown(s) }
       <div v-if="view === 'home'" class="home">
         <div class="hero"><div class="top"><BrandMark light /><button type="button" class="ix" aria-label="Close" @click="toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" /></svg></button></div><h2><span>Hello there.</span>What can I help with?</h2></div>
         <div class="cards">
-          <button type="button" class="card ask" @click="newChat"><span><b>Ask a question</b><em>{{ aiName }} looks up only what each question needs</em></span><i>→</i></button>
+          <button type="button" class="card ask" @click="newChat"><span><b>Ask a question</b><em>{{ aidiKind === 'client' ? aiName + ' answers only from your own account. Not financial advice.' : aiName + ' looks up only what each question needs' }}</em></span><i>→</i></button>
           <div v-if="recent" class="card col"><p class="k">Pick up where you left off</p><button type="button" class="row" @click="resume(recent.id)"><span class="av"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor"/></svg></span><span class="rt"><b>{{ recent.title }}</b><em>{{ when(recent.updated_at) }} · {{ Math.ceil(recent.messages / 2) }} question{{ Math.ceil(recent.messages / 2) === 1 ? '' : 's' }}</em></span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" /></svg></i></button></div>
           <div class="card col"><p class="k">Try asking</p><button v-for="q in SUGG" :key="q" type="button" class="li" @click="ask(q)"><span>{{ q }}</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" /></svg></i></button></div>
         </div>

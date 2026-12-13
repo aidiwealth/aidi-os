@@ -1,70 +1,144 @@
 <script setup lang="ts">
-// Growth calculator: starting amount, monthly contribution, expected yearly return, fees and years (illustration only).
-// Sliders with the value beside them, quick scenarios, a stacked chart of money put in against growth, the same plan
-// with 1% yearly fees as a dashed line, and the year each milestone is reached. start: the client's holdings, offered
-// as the starting amount.
-const props = defineProps<{ start?: number | null; mine?: boolean }>()
-const p = reactive({ start: 100000, monthly: 2000, rate: 8, years: 15, fee: 1 })
-const SCEN: [string, number][] = [['Cautious', 5], ['Base', 8], ['Strong', 10]]
-// Fees are taken from the balance each month (a yearly % of what is invested, like an advisory or fund fee).
-function sim(rate: number, fee: number) { const out: { year: number; value: number; paid: number; fees: number }[] = [{ year: 0, value: p.start, paid: p.start, fees: 0 }]; let v = Number(p.start) || 0, paid = v, fees = 0; const g = rate / 100 / 12, f = fee / 100 / 12
-  for (let y = 1; y <= Math.min(50, Number(p.years) || 0); y++) { for (let m = 0; m < 12; m++) { v = v * (1 + g); const cut = v * f; fees += cut; v = v - cut + (Number(p.monthly) || 0); paid += Number(p.monthly) || 0 } out.push({ year: y, value: v, paid, fees }) } return out }
-const rows = computed(() => sim(Number(p.rate), Number(p.fee)))
-const withFee = computed(() => sim(Number(p.rate), 0))
-const last = computed(() => rows.value[rows.value.length - 1]!)
-const lastFee = computed(() => withFee.value[withFee.value.length - 1]!)
-const usd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Math.round(v))
-const W = 1000, H = 260, P = 10
-const top = computed(() => Math.max(1, ...rows.value.map((r) => r.value), ...withFee.value.map((r) => r.value)) * 1.05)
-const X = (i: number) => (i / Math.max(1, rows.value.length - 1)) * W
-const Y = (v: number) => H - P - (v / top.value) * (H - 2 * P)
-const line = (k: 'value' | 'paid', src = rows.value) => src.map((r, i) => X(i).toFixed(1) + ',' + Y(r[k]).toFixed(1)).join(' ')
-const area = (k: 'value' | 'paid') => '0,' + (H - P) + ' ' + line(k) + ' ' + W + ',' + (H - P)
-// The milestones: round amounts above the start, and the (fractional) year each is first reached.
-const milestones = computed(() => {
-  const end = last.value.value, base = [100000, 250000, 500000, 1e6, 2.5e6, 5e6, 1e7, 2.5e7, 5e7, 1e8].filter((m) => m > p.start && m <= end).slice(-3)
-  return base.map((m) => { const i = rows.value.findIndex((r) => r.value >= m); const a = rows.value[i - 1]!, b = rows.value[i]!; return { m, year: i - 1 + (m - a.value) / (b.value - a.value || 1) } })
+// Goal calculator in plain language: what you're saving for, how much and by when, what you can put in, and how you
+// invest (from the risk level). It answers "on track or not", shows bad / typical / good markets, and what to change.
+// The return and fee behind it sit under "Show the numbers". An illustration only, not a forecast or advice.
+const props = defineProps<{ start?: number | null; mine?: boolean; risk?: string | null; ai?: boolean }>()
+type Goal = 'retire' | 'home' | 'edu' | 'safety' | 'grow'
+type Mix = 'careful' | 'balanced' | 'adventurous'
+const GOALS: [Goal, string, number, number][] = [['retire', 'Retirement', 750000, 25], ['home', 'A home', 150000, 5], ['edu', 'Children\'s education', 100000, 12], ['safety', 'Safety net', 30000, 2], ['grow', 'Just grow it', 0, 15]]
+// Typical yearly return and how much it swings, per mix (before fees).
+const MIX: Record<Mix, { l: string; r: number; v: number; d: string }> = {
+  careful: { l: 'Careful', r: 4.5, v: 6, d: 'Mostly bonds and cash. Small ups and downs, slower growth.' },
+  balanced: { l: 'Balanced', r: 6.5, v: 11, d: 'A mix of shares and bonds. Some ups and downs, steady growth over time.' },
+  adventurous: { l: 'Adventurous', r: 8, v: 16, d: 'Mostly shares. Bigger ups and downs, more growth over time.' }
+}
+const MIXES = Object.keys(MIX) as Mix[]
+const fromRisk = (r?: string | null): Mix => (!r ? 'balanced' : /conservative/.test(r) ? 'careful' : /growth|aggressive/.test(r) ? 'adventurous' : 'balanced')
+const now = new Date().getFullYear()
+const p = reactive({ goal: 'retire' as Goal, target: 750000, year: now + 25, monthly: 1000, start: Math.round(props.start ?? 0) || 0, mix: fromRisk(props.risk), fee: 0.75, rate: MIX[fromRisk(props.risk)].r, adv: false })
+watch(() => p.mix, (m) => { p.rate = MIX[m].r })
+function pick(g: Goal) { const x = GOALS.find((y) => y[0] === g)!; p.goal = g; if (x[2]) p.target = x[2]; p.year = now + x[3] }
+const years = computed(() => Math.max(1, Math.min(50, (Number(p.year) || now) - now)))
+// Grow month by month at a yearly rate after fees, adding the monthly amount.
+function path(rate: number) {
+  const mo = Number(p.monthly) || 0, g = (rate - (Number(p.fee) || 0)) / 100 / 12; let v = Number(p.start) || 0, paid = v; const out = [{ v, paid }]
+  for (let y = 1; y <= years.value; y++) { for (let m = 0; m < 12; m++) { v = v * (1 + g) + mo; paid += mo } out.push({ v, paid }) }
+  return out
+}
+// Bad and good markets: about a 1 in 10 chance of ending below or above (the swing narrows over longer periods).
+const spreadFor = (y: number) => (1.2816 * MIX[p.mix].v) / Math.sqrt(Math.max(1, y))
+const mid = computed(() => path(Number(p.rate)))
+const lo = computed(() => path(Number(p.rate) - spreadFor(years.value)))
+const hi = computed(() => path(Number(p.rate) + spreadFor(years.value)))
+const end = (a: { v: number; paid: number }[]) => a[a.length - 1]!
+const hasGoal = computed(() => p.goal !== 'grow' && Number(p.target) > 0)
+const state = computed(() => (!hasGoal.value ? 'none' : end(lo.value).v >= p.target ? 'safe' : end(mid.value).v >= p.target ? 'ok' : 'short'))
+// What it takes to reach the goal even in bad markets: the monthly amount, or the year.
+const needMonthly = computed(() => {
+  const g = (Number(p.rate) - spreadFor(years.value) - (Number(p.fee) || 0)) / 100 / 12, n = years.value * 12, k = Math.pow(1 + g, n), s0 = Number(p.start) || 0
+  const m = g ? ((p.target - s0 * k) * g) / (k - 1) : (p.target - s0) / n
+  return Math.max(0, Math.ceil(m / 50) * 50)
 })
-const short = (v: number) => (v >= 1e6 ? '$' + (v / 1e6).toString().replace(/\.0+$/, '') + 'M' : '$' + Math.round(v / 1000) + 'k')
-const ticks = computed(() => { const n = Number(p.years) || 0, step = n <= 10 ? 2 : n <= 20 ? 5 : 10; const out: number[] = []; for (let y = 0; y <= n; y += step) out.push(y); return out })
+const needYear = computed(() => {
+  for (let y = 1; y <= 50; y++) { const g = (Number(p.rate) - spreadFor(y) - (Number(p.fee) || 0)) / 100 / 12; let v = Number(p.start) || 0; for (let m = 0; m < y * 12; m++) v = v * (1 + g) + (Number(p.monthly) || 0); if (v >= p.target) return now + y }
+  return null
+})
+const goalName = computed(() => (p.goal === 'grow' ? 'your money' : (GOALS.find((x) => x[0] === p.goal)?.[1] ?? 'your goal').toLowerCase()))
+const usd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Math.round(v))
+const short = (v: number) => (Math.abs(v) >= 1e6 ? '$' + (v / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : '$' + Math.round(v / 1000) + 'k')
+const you = computed(() => (props.mine === false ? 'they' : 'you'))
+// The chart.
+const W = 640, H = 230, L = 8, R = 8, T = 12, B = 26
+const top = computed(() => Math.max(1, end(hi.value).v, hasGoal.value ? p.target * 1.1 : 0) * 1.04)
+const X = (i: number) => L + (i / years.value) * (W - L - R)
+const Y = (v: number) => H - B - (Math.max(0, v) / top.value) * (H - T - B)
+const pts = (a: { v: number; paid: number }[], k: 'v' | 'paid' = 'v') => a.map((r, i) => X(i).toFixed(1) + ',' + Y(r[k]).toFixed(1)).join(' ')
+const band = computed(() => pts(hi.value) + ' ' + lo.value.map((r, i) => [i, r] as const).reverse().map(([i, r]) => X(i).toFixed(1) + ',' + Y(r.v).toFixed(1)).join(' '))
+const xt = computed(() => { const n = years.value, st = n <= 6 ? 1 : n <= 15 ? 3 : n <= 30 ? 5 : 10; const o: number[] = []; for (let y = 0; y <= n; y += st) o.push(y); if (o[o.length - 1] !== n) o.push(n); return o.filter((y, i) => i === o.length - 1 || n - y >= st / 2) })
+const ask = () => window.dispatchEvent(new CustomEvent('aidi-ai', { detail: 'I am planning for ' + goalName.value + ': ' + (hasGoal.value ? usd(p.target) + ' by ' + p.year : 'by ' + p.year) + ', putting in ' + usd(Number(p.monthly) || 0) + ' a month with a ' + MIX[p.mix].l + ' mix. Explain what this means for me and how it fits my plan.' }))
 </script>
 <template>
-  <div class="card wc">
-    <div class="hd"><h3>Wealth calculator</h3><button v-if="start" class="btn secondary sm" @click="p.start = Math.round(start)">Start from {{ mine ? 'your' : 'this client\'s' }} holdings ({{ usd(start) }})</button></div>
-    <div class="ly">
-      <div class="ctl">
-        <label><span>Starting amount<b>{{ usd(p.start) }}</b></span><input v-model.number="p.start" type="range" min="0" :max="Math.max(1000000, p.start)" step="5000"></label>
-        <label><span>Added each month<b>{{ usd(p.monthly) }}</b></span><input v-model.number="p.monthly" type="range" min="0" max="20000" step="100"></label>
-        <label><span>Yearly return<b>{{ p.rate }}%</b></span><input v-model.number="p.rate" type="range" min="0" max="15" step="0.5"></label>
-        <label><span>Yearly fees (advice and funds)<b>{{ p.fee }}%</b></span><input v-model.number="p.fee" type="range" min="0" max="3" step="0.1"></label>
-        <label><span>Years<b>{{ p.years }}</b></span><input v-model.number="p.years" type="range" min="1" max="40" step="1"></label>
-        <div class="sc"><button v-for="[l, r] in SCEN" :key="l" :class="{ on: p.rate === r }" @click="p.rate = r">{{ l }} {{ r }}%</button></div>
+  <div class="gc">
+    <div class="card q">
+      <div class="stp"><i class="on" /><i :class="{ on: p.target > 0 || p.goal === 'grow' }" /><i :class="{ on: p.monthly > 0 || p.start > 0 }" /></div>
+      <h3>Plan a goal</h3><p class="mut sm">Three questions. Change any answer and the picture updates.</p>
+      <p class="ql">1. What are you saving for?</p>
+      <div class="chips"><button v-for="g in GOALS" :key="g[0]" type="button" :class="{ on: p.goal === g[0] }" @click="pick(g[0])">{{ g[1] }}</button></div>
+      <p class="ql">2. {{ p.goal === 'grow' ? 'Until which year?' : 'How much, and by which year?' }}</p>
+      <div class="two" :class="{ one: p.goal === 'grow' }">
+        <label v-if="p.goal !== 'grow'" class="inp"><span>$</span><input v-model.number="p.target" type="number" min="0" step="1000" aria-label="Goal amount"><em>USD</em></label>
+        <label class="inp"><input v-model.number="p.year" type="number" :min="now + 1" :max="now + 50" aria-label="Year"></label>
       </div>
-      <div class="out">
-        <div class="res"><div><span>Projected value</span><b>{{ usd(last.value) }}</b><em>after {{ p.years }} year{{ p.years === 1 ? '' : 's' }}</em></div><div><span>You put in</span><b>{{ usd(last.paid) }}</b><em>{{ usd(p.start) }} plus {{ usd(p.monthly) }} a month</em></div><div><span>Growth</span><b>{{ usd(last.value - last.paid) }}</b><em>{{ last.value > 0 ? Math.round(((last.value - last.paid) / last.value) * 100) : 0 }}% of the final value</em></div><div><span>Fees</span><b class="fe">{{ usd(last.fees) }}</b><em>{{ p.fee ? p.fee + '% a year · ' + usd(lastFee.value - last.value) + ' less in the end' : 'none' }}</em></div></div>
-        <div class="lg"><span><i class="a" />Money put in</span><span><i class="b" />Growth</span><span v-if="p.fee"><i class="c" />Without fees: {{ usd(lastFee.value) }}</span></div>
-        <svg :viewBox="'0 0 ' + W + ' ' + H" preserveAspectRatio="none" class="sv" role="img" :aria-label="'Projected value over ' + p.years + ' years'">
-          <polygon :points="area('value')" fill="#b9cfe2" /><polygon :points="area('paid')" fill="#1c547d" />
-          <polyline v-if="p.fee" :points="line('value', withFee)" fill="none" stroke="#0c1a2e" stroke-width="2" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" />
-          <line v-for="m in milestones" :key="m.m" :x1="(m.year / Math.max(1, p.years)) * W" :x2="(m.year / Math.max(1, p.years)) * W" :y1="P" :y2="H - P" stroke="#6e737b" stroke-width="1" stroke-dasharray="2 4" vector-effect="non-scaling-stroke" />
-        </svg>
-        <div class="ax"><span v-for="y in ticks" :key="y" :style="{ left: (y / Math.max(1, p.years)) * 100 + '%' }">{{ y === 0 ? 'Today' : 'Year ' + y }}</span></div>
-        <div v-if="milestones.length" class="ms"><div v-for="m in milestones" :key="m.m"><span>Reaches {{ short(m.m) }}</span><b>Year {{ m.year.toFixed(1) }}</b></div></div>
+      <p class="ql">3. What can {{ you }} put in?</p>
+      <label class="inp"><span>$</span><input v-model.number="p.monthly" type="number" min="0" step="50" aria-label="Each month"><em>a month</em></label>
+      <label class="inp st"><span>$</span><input v-model.number="p.start" type="number" min="0" step="1000" aria-label="Starting amount"><em>to start with</em></label>
+      <p v-if="start" class="hint">{{ mine === false ? 'They hold' : 'You hold' }} {{ usd(start) }} with us today. <button v-if="Math.round(start) !== p.start" type="button" @click="p.start = Math.round(start)">Use this</button></p>
+      <p class="ql">How {{ you }} invest</p>
+      <div class="chips"><button v-for="k in MIXES" :key="k" type="button" :class="{ on: p.mix === k }" @click="p.mix = k">{{ MIX[k].l }}</button></div>
+      <p class="hint">{{ MIX[p.mix].d }}{{ risk ? ' Set from ' + (mine === false ? 'their' : 'your') + ' risk level.' : '' }}</p>
+      <button type="button" class="adv" @click="p.adv = !p.adv">{{ p.adv ? 'Hide' : 'Show' }} the numbers behind this (return, fees) {{ p.adv ? '▴' : '▾' }}</button>
+      <div v-if="p.adv" class="two ad">
+        <label class="inp"><input v-model.number="p.rate" type="number" min="0" max="20" step="0.5" aria-label="Yearly return"><em>% return a year</em></label>
+        <label class="inp"><input v-model.number="p.fee" type="number" min="0" max="5" step="0.05" aria-label="Yearly fees"><em>% fees</em></label>
       </div>
     </div>
-    <p class="mut">An illustration only, with a steady return and no taxes. Real returns go up and down; this is not a forecast or advice.</p>
+    <div class="card a">
+      <div class="vd">
+        <span class="ic" :class="state"><svg v-if="state === 'safe' || state === 'ok'" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg><svg v-else-if="state === 'short'" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6M12 17h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg><svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6 4 4 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+        <div>
+          <b v-if="state === 'safe'">On track for {{ goalName }} by {{ p.year }}, even in bad markets</b>
+          <b v-else-if="state === 'ok'">On track for {{ goalName }} by {{ p.year }}</b>
+          <b v-else-if="state === 'short'">Short of the goal for {{ goalName }} by {{ p.year }}</b>
+          <b v-else>Where {{ goalName }} could be by {{ p.year }}</b>
+          <span>In a typical market {{ you }}'d have about <strong>{{ usd(end(mid).v) }}</strong><template v-if="hasGoal">, {{ end(mid).v >= p.target ? 'above' : 'below' }} the goal of {{ usd(p.target) }}</template>.</span>
+        </div>
+      </div>
+      <div class="three">
+        <div><span>Bad markets</span><b>{{ short(end(lo).v) }}</b><em>1 in 10 chance of less</em></div>
+        <div><span>Typical</span><b class="tp">{{ short(end(mid).v) }}</b><em>Most likely</em></div>
+        <div><span>Good markets</span><b>{{ short(end(hi).v) }}</b><em>1 in 10 chance of more</em></div>
+      </div>
+      <svg :viewBox="'0 0 ' + W + ' ' + H" class="ch" role="img" :aria-label="'Typical ' + usd(end(mid).v) + ' by ' + p.year">
+        <line v-for="f in [0.25, 0.5, 0.75, 1]" :key="f" :x1="L" :x2="W - R" :y1="Y(top * f)" :y2="Y(top * f)" class="gl" />
+        <polygon :points="band" class="bd" />
+        <polyline :points="pts(mid, 'paid')" class="pd" />
+        <polyline :points="pts(mid)" class="md" />
+        <template v-if="hasGoal"><line :x1="L" :x2="W - R" :y1="Y(p.target)" :y2="Y(p.target)" class="gol" /><text :x="L + 4" :y="Y(p.target) - 6" class="gt">Goal {{ usd(p.target) }}</text></template>
+        <text :x="W - R - 2" :y="Y(end(mid).v) - 8" text-anchor="end" class="mt">{{ short(end(mid).v) }}</text>
+        <text :x="W - R - 2" :y="Y(end(mid).paid) + 16" text-anchor="end" class="pt">What {{ you }} put in</text>
+        <text v-for="y in xt" :key="y" :x="X(y)" :y="H - 6" :text-anchor="y === 0 ? 'start' : y === years ? 'end' : 'middle'" class="xt">{{ y === 0 ? 'Today' : now + y }}</text>
+      </svg>
+      <div v-if="state === 'short' || state === 'ok'" class="fx">
+        <b>{{ state === 'short' ? 'To reach it, even in bad markets' : 'To stay on track even in bad markets' }}</b>
+        <ul><li>Put in <strong>{{ usd(needMonthly) }} a month</strong> instead of {{ usd(Number(p.monthly) || 0) }}<template v-if="needYear">, or</template></li><li v-if="needYear">Aim for <strong>{{ needYear }}</strong> instead of {{ p.year }}.</li></ul>
+      </div>
+      <div v-if="mine" class="bt"><NuxtLink to="/w?t=plan" class="btn secondary sm">Go to my financial plan</NuxtLink><button v-if="ai" type="button" class="btn secondary sm" @click="ask">Ask Aidi about this</button></div>
+      <p class="mut sm nt">An illustration with typical returns for a {{ MIX[p.mix].l }} mix after fees ({{ p.fee }}% a year), before tax and inflation. Real markets go up and down; this isn't a forecast or advice.</p>
+    </div>
   </div>
 </template>
 <style scoped>
-.hd { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; } .hd h3 { margin: 0; font-size: 15px; }
-.ly { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; }
-.ctl { display: flex; flex-direction: column; gap: 14px; } .ctl label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--c-muted); } .ctl label span { display: flex; justify-content: space-between; } .ctl label b { color: var(--c-ink); font-weight: 600; font-size: 14px; }
-input[type=range] { width: 100%; accent-color: #1c547d; margin: 0; }
-.sc { display: flex; gap: 6px; flex-wrap: wrap; } .sc button { background: #fff; border: 1px solid var(--c-rule-strong); padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; } .sc button.on { border-color: var(--c-navy); background: var(--c-navy); color: #fff; }
-.res { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } .res span { display: block; font-size: 12.5px; color: var(--c-muted); } .res b { display: block; font-size: 22px; font-weight: 600; } .res div:first-child b { color: var(--c-blue-deep); } .res b.fe { color: var(--c-danger); } .res em { font-style: normal; font-size: 12px; color: var(--c-muted); }
-.lg { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--c-ink-soft); margin: 14px 0 6px; } .lg i { display: inline-block; width: 12px; height: 10px; margin-right: 6px; vertical-align: -1px; } .lg .a { background: #1c547d; } .lg .b { background: #b9cfe2; } .lg .c { height: 0; border-top: 2px dashed #0c1a2e; }
-.sv { width: 100%; height: 240px; display: block; } .ax { position: relative; height: 18px; font-size: 11.5px; color: var(--c-muted); } .ax span { position: absolute; transform: translateX(-50%); white-space: nowrap; } .ax span:first-child { transform: none; } .ax span:last-child:not(:first-child) { transform: translateX(-100%); }
-.ms { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; } .ms div { border: 1px solid var(--c-rule); padding: 8px 12px; min-width: 120px; } .ms span { display: block; font-size: 12px; color: var(--c-muted); } .ms b { font-size: 15px; }
-.mut { color: var(--c-muted); font-size: 12px; margin: 14px 0 0; }
-@media (max-width: 1100px) { .res { grid-template-columns: 1fr 1fr; } } @media (max-width: 900px) { .ly { grid-template-columns: 1fr; } .res { grid-template-columns: 1fr; } }
+.gc { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; align-items: start; }
+.card h3 { margin: 0; font-size: 15px; } .sm { font-size: 12.5px; } .q > p.sm { margin: 4px 0 0; }
+.stp { display: flex; gap: 6px; margin-bottom: 10px; } .stp i { flex: 1; height: 3px; background: var(--c-rule-strong); } .stp i.on { background: var(--c-blue-deep); }
+.ql { margin: 16px 0 8px; font-size: 14px; font-weight: 600; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; } .chips button { background: #fff; border: 1px solid var(--c-rule-strong); padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--c-ink); }
+.chips button.on { background: #eef4fa; border-color: #9dbfdc; color: var(--c-blue-deep); font-weight: 600; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 8px; } .two > * { min-width: 0; } .two.one { grid-template-columns: 1fr; } .two.ad { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+.inp { display: flex; align-items: center; gap: 6px; border: 1px solid var(--c-rule-strong); padding: 0 12px; background: #fff; } .inp.st { margin-top: 8px; }
+.inp input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 10px 0; font: inherit; font-size: 15px; background: none; } .inp span, .inp em { font-style: normal; font-size: 12.5px; color: var(--c-muted); white-space: nowrap; }
+.hint { margin: 6px 0 0; font-size: 12.5px; color: var(--c-muted); } .hint button { background: none; border: 0; padding: 0; color: var(--c-blue-deep); font: inherit; cursor: pointer; }
+.adv { background: none; border: 0; padding: 0; margin-top: 16px; color: var(--c-blue-deep); font: inherit; font-size: 12.5px; cursor: pointer; }
+.vd { display: flex; gap: 14px; align-items: center; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--c-rule); }
+.vd b { display: block; font-size: 17px; } .vd span { font-size: 13px; color: var(--c-ink-soft); } .vd strong { font-weight: 600; }
+.ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; background: var(--c-blue-deep); } .ic svg { width: 18px; height: 18px; }
+.ic.safe, .ic.ok { background: #2e7d4f; } .ic.short { background: #b7791f; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+.three div { border: 1px solid var(--c-rule); padding: 12px 14px; } .three span, .three em { display: block; font-size: 12px; color: var(--c-muted); font-style: normal; } .three b { display: block; font-size: 20px; font-weight: 600; margin: 2px 0; } .three b.tp { color: var(--c-blue-deep); }
+.ch { width: 100%; height: auto; display: block; }
+.gl { stroke: rgba(15,17,21,.07); } .bd { fill: rgba(38,117,176,.12); } .md { fill: none; stroke: #1c547d; stroke-width: 2.5; } .pd { fill: none; stroke: #9aa1a9; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.gol { stroke: #2e7d4f; stroke-dasharray: 6 4; } .gt { font-size: 11px; fill: #2e7d4f; } .mt { font-size: 11px; fill: #1c547d; font-weight: 600; } .pt { font-size: 11px; fill: #6e737b; } .xt { font-size: 11px; fill: #6e737b; }
+.fx { border-top: 1px solid var(--c-rule); padding-top: 14px; margin-top: 10px; font-size: 13px; } .fx b { font-size: 14px; } .fx ul { margin: 6px 0 0; padding-left: 18px; } .fx li { margin: 4px 0; }
+.bt { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; } .nt { margin: 12px 0 0; }
+@media (max-width: 900px) { .gc { grid-template-columns: 1fr; } .three b { font-size: 17px; } }
 </style>
