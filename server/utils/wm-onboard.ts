@@ -449,8 +449,8 @@ async function sendDataRecord(o: Onb, ctx: Ctx) {
   if (!x.c.email) return
   const hi = 'Hi ' + (ctx.first || 'there') + ','
   const body = 'Attached is the record of what you shared while setting up your Aidi Wealth account: what you told us, the documents you uploaded and whether our AI read them, what we kept out of the AI and what we never collect. It also has our data protection notice. A copy is saved in Documents in your portal.'
-  await sendEmail({ to: x.c.email, subject: 'Your Aidi Wealth data record', brand: 'aidi', text: hi + '\n\n' + body + '\n\n' + brands().aidi.url + '/w',
-    html: '<p>' + hi + '</p><p>' + body + '</p><p><a href="' + brands().aidi.url + '/w" style="color:#1c4f9c">Open your portal</a></p>', attachments: [{ filename: 'Aidi Wealth data record.pdf', content: bytes }] })
+  await sendEmail({ to: x.c.email, subject: 'Your Aidi Wealth data record', brand: 'aidi', text: hi + '\n\n' + body + '\n\n' + clientUrl() + '/w',
+    html: '<p>' + hi + '</p><p>' + body + '</p><p><a href="' + clientUrl() + '/w" style="color:#1c4f9c">Open your portal</a></p>', attachments: [{ filename: 'Aidi Wealth data record.pdf', content: bytes }] })
 }
 function kickPlan(id: string) { void planGenerate(id, null).catch((e) => console.error('[onboard] plan review', e)) }
 

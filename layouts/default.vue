@@ -70,6 +70,7 @@ const isCompany = computed(() => me.value?.org?.kind === 'company' || brand.key 
 // The disclaimer at the bottom of every page: Finvry's on Finvry; on Aidi OS the one for the section you are in
 // (Aidi Ventures for Venture capital, Aidi Wealth for Wealth, The Aidi Group for the rest). Not on the Finvry console.
 const DISC = {
+  client: 'Aidi is the brand under which Aidi Wealth LLC offers its services. Advisory services are provided by Aidi Wealth LLC in the United States; in Nigeria, services are provided by Aidi Technology Limited. Aidi does not hold your investments with other firms and cannot trade them. All investments involve risk, including the loss of money you invest, and past performance does not guarantee future results.',
   finvry: 'Finvry is a software product by TAGroup that provides tools for founders and companies to manage financial reporting, investor relations, fundraising administration and compliance. Finvry is not a broker-dealer, funding portal, investment adviser, bank, law firm or accounting firm, and does not offer, sell or solicit securities. Documents, templates and drafts produced in Finvry, including those prepared with AI, are provided for convenience and are not legal, tax, accounting or investment advice. Review them with qualified advisers before you rely on, sign or send them. AI output can be incomplete or wrong.',
   office: 'The Aidi Group is a family office. It builds, owns and backs businesses for its own account and does not itself manage money for outside clients. Client wealth-management services are offered separately through Aidi Wealth LLC (US). Third-party capital is accepted only through separately structured vehicles, such as Aidi Ventures funds, and is governed by their own offering documentation. The Aidi Group is not a broker-dealer, custodian or registered investment adviser.',
   wealth: 'Aidi Wealth is part of The Aidi Group. Services are provided through Aidi Wealth LLC in the United States, and related disclosures are provided to clients in accordance with the requirements of their respective jurisdictions. All investments involve risk, including the potential loss of principal. Past performance is not indicative of future results. Availability of products and services may vary by location and applicable regulations. Certain opportunities may be available only to qualified or accredited investors.',
@@ -78,6 +79,7 @@ const DISC = {
 const tickerOn = computed(() => !isCompany.value && !!disclaimer.value && disclaimer.value === DISC.wealth)
 const disclaimer = computed(() => {
   if (isCompany.value) return DISC.finvry
+  if (wcOnly.value || useClientHost()) return DISC.client
   if (platformMode.value || !me.value?.org) return ''
   const c = wsCurrent.value
   if (c?.it.tabs.some((t) => ['wealth_mgmt', 'public_markets', 'wealth', 'secondaries', 'rentals'].includes(t.code))) return DISC.wealth
@@ -242,7 +244,7 @@ watch(() => route.fullPath, () => { mobileOpen.value = false; wsOpen.value = fal
         <button type="button" class="tb-menu" aria-label="Menu" @click="toggleSidebar"><AppIcon name="menu" /></button>
         <nav class="crumbs" aria-label="Breadcrumb"><template v-for="(c, i) in crumbs" :key="i"><span v-if="i" class="sep">/</span><span :class="{ cur: i === crumbs.length - 1 }">{{ c }}</span></template></nav>
         <span v-if="platformMode" class="env">Finvry console</span>
-        <div v-if="me?.org && !platformMode" class="ws">
+        <div v-if="me?.org && !platformMode && !wcOnly" class="ws">
           <button type="button" class="ws-btn" :class="{ multi: me.orgs.length > 1 }" :aria-expanded="wsOpen" @click="me.orgs.length > 1 && (wsOpen = !wsOpen)">
             <span class="av">{{ initials(me.org.name) }}</span><span class="ws-t"><b>{{ me.org.name }}</b><em>{{ PLAN[me.org.plan_code] ?? me.org.plan_code }}</em></span>
             <AppIcon v-if="me.orgs.length > 1" name="chevron" class="chev" :class="{ up: wsOpen }" />

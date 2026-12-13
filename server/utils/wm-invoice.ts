@@ -48,7 +48,7 @@ export async function wmInvoiceView(id: string) {
   const bank = f.method === 'transfer' ? Object.fromEntries(Object.entries({ Bank: b.bank, 'Account name': b.account_name, 'Account number': b.account_number, 'Routing (ACH)': b.routing, 'Wire / SWIFT': b.swift }).filter(([, v]) => v)) as Record<string, string> : {}
   return {
     id: f.id, kind: f.kind, client_id: f.client_id, entity_id: f.entity_id, method: f.method, invoice_doc_id: f.invoice_doc_id, receipt_doc_id: f.receipt_doc_id, raw_status: f.status,
-    pay_link: f.method === 'online' && f.status === 'due' ? brands().aidi.url + '/wpay/' + wmPayToken(f.id) : null,
+    pay_link: f.method === 'online' && f.status === 'due' ? clientUrl() + '/wpay/' + wmPayToken(f.id) : null,
     invoice: { number: f.number ?? 'Draft', currency: f.currency, amount: f.amount, issue_date: f.issue_date, due_date: f.due_date ?? f.issue_date, status: f.status === 'due' ? 'sent' : f.status === 'waived' ? 'void' : f.status, paid_at: f.paid_on,
       lines, bill_to: { name: f.bill_to?.name || f.client || '', email: f.bill_to?.email || f.email || '', address: f.bill_to?.address || undefined },
       issuer: { issuer: f.entity ?? 'Aidi Wealth', address: f.entity_address ?? '', phone: '', email: '', bank }, note: f.note, brand: 'aidi' as const }

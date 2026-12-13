@@ -73,7 +73,7 @@ export default defineEventHandler(async (event) => {
   } else if (a === 'view_link') {
     await db().query('UPDATE wm.view_links SET revoked = true WHERE client_id = $1', [id])
     const tok = newToken(); await db().query('INSERT INTO wm.view_links (client_id, token_hash) VALUES ($1,$2)', [id, sha256(tok)])
-    return { ok: true, url: brands().aidi.url + '/wv/' + tok }
+    return { ok: true, url: clientUrl() + '/wv/' + tok }
   } else if (a === 'revoke_link') { await db().query('UPDATE wm.view_links SET revoked = true WHERE client_id = $1', [id])
   } else if (a === 'invite') {
     if (!c.email) throw apiError('invalid', 'Add the client\'s email first.')

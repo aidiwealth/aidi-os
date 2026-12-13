@@ -27,6 +27,9 @@ export function brands(): Record<BrandKey, Brand> {
   }
 }
 
+// Where Aidi Wealth clients use their portal (app.joinaidi.com); staff stay on the Aidi OS address.
+export function clientUrl(): string { return String(useRuntimeConfig().public.clientBaseUrl || '') || brands().aidi.url }
+
 export function hostBrand(event?: H3Event): BrandKey {
   const force = useRuntimeConfig().public.forceBrand
   if (force === 'finvry' || force === 'aidi') return force

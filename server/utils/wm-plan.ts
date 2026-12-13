@@ -102,5 +102,5 @@ export async function planShare(clientId: string, on: boolean) {
   await db().query('UPDATE wm.report_links SET revoked = true WHERE client_id = $1', [clientId])
   if (!on) return null
   const tok = newToken(); await db().query('INSERT INTO wm.report_links (client_id, token_hash) VALUES ($1,$2)', [clientId, sha256(tok)])
-  return brands().aidi.url + '/wr/' + tok
+  return clientUrl() + '/wr/' + tok
 }

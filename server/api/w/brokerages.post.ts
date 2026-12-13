@@ -12,7 +12,10 @@ export default defineEventHandler(async (event) => {
   const own = (await db().query<{ entity_id: string | null; house: boolean }>('SELECT entity_id, house FROM wm.clients WHERE id = $1', [id])).rows[0]
   // A connection this client may use: one on their record (or, for the family's own account, its company's).
   const mine = async (link: string) => (await db().query<{ access_token_enc: string }>('SELECT access_token_enc FROM wealth.brokerage_links WHERE id = $1 AND (wm_client_id = $2 OR ($4 AND $3::uuid IS NOT NULL AND entity_id = $3))', [link, id, own?.entity_id ?? null, !!own?.house])).rows[0]
-  const redirect = String(useRuntimeConfig().plaidRedirectUri ?? '')
+  // The OAuth return comes back to the address the client is on (app.joinaidi.com or the Aidi OS address); both must
+  // be registered in the Plaid dashboard.
+  const conf = String(useRuntimeConfig().plaidRedirectUri ?? '')
+  const redirect = conf ? getRequestURL(event).origin + new URL(conf).pathname : ''
   const base = { client_name: 'Aidi', user: { client_user_id: user.userId }, country_codes: ['US'], language: 'en', webhook: getRequestURL(event).origin + '/api/public/webhooks/plaid', ...(redirect ? { redirect_uri: redirect } : {}) }
   if (b.data.action === 'token') {
     if (b.data.link) { const l = await mine(b.data.link); if (!l) throw apiError('not_found', 'Not found', 404); return { link_token: (await plaid<{ link_token: string }>('/link/token/create', { ...base, access_token: decryptText(l.access_token_enc) })).link_token, update: true } }

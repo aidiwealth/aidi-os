@@ -4,7 +4,7 @@
 // instead of two round trips to the server before every page (the server checks access on every request anyway).
 // Signing in or out, or switching workspace, starts afresh.
 const TTL = 30_000
-type Me = { platform: boolean; customers_view?: boolean; mfa_required?: boolean; org: { id: string } | null }
+type Me = { platform: boolean; customers_view?: boolean; mfa_required?: boolean; org: { id: string } | null; roles?: string[] }
 type Mods = { pages: string[]; usable: boolean; locked?: boolean }[]
 export default defineNuxtRouteMiddleware(async (to) => {
   if (String(to.name ?? '').startsWith('handle')) return
@@ -18,6 +18,15 @@ export default defineNuxtRouteMiddleware(async (to) => {
   else {
     try { me = await $fetch<Me>('/api/auth/me', { headers }) } catch { cache.value = { me: null, mods: null, at: 0 }; return navigateTo('/login') }
     cache.value = { me, mods: null, at: import.meta.client ? Date.now() : 0 }
+  }
+  // Aidi Wealth clients use their portal on app.joinaidi.com; everyone else uses the Aidi OS address. Each is sent to
+  // its own address (only between the two real addresses, so a preview or local copy is left alone).
+  if (useBrand().key === 'aidi' && me.org) {
+    const cfg = useRuntimeConfig().public, host = useRequestURL().host
+    const clientOnly = !!me.roles?.length && me.roles.every((r) => r === 'wealth_client')
+    const main = new URL(String(cfg.appBaseUrl)).host, portal = cfg.clientBaseUrl ? new URL(String(cfg.clientBaseUrl)).host : ''
+    // The hop carries the session over, so nobody signs in twice.
+    if (portal && ((clientOnly && host === main) || (!clientOnly && host === portal))) return navigateTo('/api/auth/hop?next=' + encodeURIComponent(to.fullPath), { external: true })
   }
   // Finvry: two-step verification first, and again whenever it is off.
   if (me.mfa_required && to.path !== '/security-setup') return navigateTo('/security-setup')

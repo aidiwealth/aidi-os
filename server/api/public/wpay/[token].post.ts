@@ -14,5 +14,5 @@ export default defineEventHandler(async (event) => {
   if (!(provider === 'stripe' ? stripeOn() : paystackOn())) throw apiError('unavailable', 'Online payment is not available for this invoice.')
   const reference = 'wm_' + id.replace(/-/g, '').slice(0, 12) + '_' + Date.now().toString(36)
   await db().query('UPDATE wm.fees SET pay_ref = $2 WHERE id = $1', [id, reference])
-  return { url: await providerCheckout(provider, { amount: f.amount, currency: f.currency, email: f.email ?? 'billing@theaidigroup.com', name: (f.kind === 'subscription' ? 'Aidi Wealth subscription' : 'Aidi Wealth') + (f.number ? ' · ' + f.number : ''), reference, returnUrl: brands().aidi.url + '/wpay/' + token }) }
+  return { url: await providerCheckout(provider, { amount: f.amount, currency: f.currency, email: f.email ?? 'billing@theaidigroup.com', name: (f.kind === 'subscription' ? 'Aidi Wealth subscription' : 'Aidi Wealth') + (f.number ? ' · ' + f.number : ''), reference, returnUrl: clientUrl() + '/wpay/' + token }) }
 })

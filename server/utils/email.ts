@@ -440,7 +440,7 @@ export async function sendApprovalCode(to: string, code: string, what: string): 
 // Aidi Wealth onboarding: the link to start (an adviser's invite or a website request), "we're reviewing", "your
 // dashboard is open" and a kind no. Sign-in stays passwordless: the link opens the sign-in page with their email.
 export async function sendWealthStart(to: string, name: string, invitedBy: string | null): Promise<void> {
-  const first = esc(name.split(' ')[0] ?? name), link = '{{APP_URL}}/login?email=' + encodeURIComponent(to)
+  const first = esc(name.split(' ')[0] ?? name), link = clientUrl() + '/login?email=' + encodeURIComponent(to)
   const html = shell(
     h1(invitedBy ? esc(invitedBy) + ' invited you to Aidi Wealth' : 'Welcome to Aidi Wealth, ' + first) +
     para('Hi ' + first + ', we\'ll set up your financial plan' + ' and your account together in a short conversation, about 8 minutes. No long forms: just answer as you would to your adviser, and you can stop and pick up where you left off.') +
@@ -455,7 +455,7 @@ export async function sendWealthReviewing(to: string, first: string): Promise<vo
   await sendEmail({ to, subject: 'We\'re reviewing your Aidi Wealth answers', text: 'Thanks, ' + first + '. An adviser will look over your answers, usually within one working day, and we will email you as soon as your dashboard opens.', html })
 }
 export async function sendWealthOpen(to: string, first: string): Promise<void> {
-  const link = '{{APP_URL}}/login?email=' + encodeURIComponent(to)
+  const link = clientUrl() + '/login?email=' + encodeURIComponent(to)
   const html = shell(h1('Your dashboard is open') + para('Hi ' + esc(first) + ', your Aidi Wealth account is approved. Your financial plan is ready to see, and your account details are on your dashboard.') + button('Go to my dashboard →', link), 'Your Aidi Wealth dashboard is open')
   await sendEmail({ to, subject: 'Your Aidi Wealth dashboard is open', text: 'Hi ' + first + ', your Aidi Wealth account is approved. Sign in at ' + link + ' to see your plan and dashboard.', html })
 }
@@ -464,7 +464,7 @@ export async function sendWealthDecline(to: string, first: string, note: string)
   await sendEmail({ to, subject: 'About your Aidi Wealth request', text: 'Thank you for your interest in Aidi Wealth. After looking at your answers, we don\'t think we\'re the right fit for you just now.' + (note ? ' ' + note : '') + ' We have deleted the identity details you gave us.', html })
 }
 export async function sendWealthIdentity(to: string, first: string, what: string): Promise<void> {
-  const link = '{{APP_URL}}/login?email=' + encodeURIComponent(to)
+  const link = clientUrl() + '/login?email=' + encodeURIComponent(to)
   const html = shell(h1('Your identity check') + para('Hi ' + esc(first) + ', ' + esc(what)) + button('Open my portal →', link) + divider() + `<p style="color:${BRAND.inkMute};font-size:12.5px;line-height:1.5;margin:0;">We check who you are once, as the law requires. Your documents are encrypted and seen only by our compliance team.</p>`, 'Your Aidi Wealth identity check')
   await sendEmail({ to, subject: 'Aidi Wealth: your identity check', text: 'Hi ' + first + ', ' + what + ' Sign in: ' + link, html })
 }
