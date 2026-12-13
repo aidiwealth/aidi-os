@@ -9,7 +9,8 @@ export const bitgoProd = () => rc().bitgoEnv === 'prod'
 const base = () => (bitgoProd() ? 'https://app.bitgo.com' : 'https://app.bitgo-test.com')
 export async function bitgo<T = any>(path: string, method = 'GET', body?: unknown): Promise<T> {
   if (!bitgoReady()) throw apiError('bitgo_off', 'BitGo is not connected (NUXT_BITGO_ACCESS_TOKEN).', 503)
-  const res = await fetch(base() + path, { method, headers: { authorization: 'Bearer ' + rc().bitgoAccessToken, 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(25000) })
+  let res: Response
+  try { res = await fetch(base() + path, { method, headers: { authorization: 'Bearer ' + rc().bitgoAccessToken, 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(25000) }) } catch (e) { throw apiError('bitgo_unreachable', 'BitGo could not be reached (' + ((e as Error).name === 'TimeoutError' ? 'timed out' : (e as Error).message) + '). Try again in a minute.', 502) }
   const text = await res.text(); let j: any = {}; try { j = text ? JSON.parse(text) : {} } catch { j = { error: text.slice(0, 200) } }
   if (!res.ok) throw apiError('bitgo_error', 'BitGo: ' + (j.error ?? j.message ?? 'HTTP ' + res.status), res.status === 429 ? 429 : 502)
   return j as T

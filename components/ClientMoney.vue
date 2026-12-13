@@ -3,7 +3,7 @@
 // buy and sell with us; in Nigeria the Aidi wallet), their banks (where money comes from and goes back to) and accounts
 // they hold elsewhere (tracked for the plan, not traded). Opening the investing account is a four-step window, not a
 // long form on the page. The broker is never named.
-const props = defineProps<{ s: Record<string, any>; investApi?: string | null; country: string; contactName?: string | null; canLinkBank?: boolean; preview?: boolean; off?: string[] }>()
+const props = defineProps<{ s: Record<string, any>; investApi?: string | null; country: string; contactName?: string | null; canLinkBank?: boolean; canBroker?: boolean; preview?: boolean; off?: string[]; panelApi?: string | null; clientId?: string }>()
 // Asset types switched off for this client are not offered here.
 const noCrypto = computed(() => (props.off ?? []).includes('crypto')), noStocks = computed(() => (props.off ?? []).includes('stocks')), noSavings = computed(() => (props.off ?? []).includes('savings'))
 const offers = computed(() => (ng.value ? [noSavings.value ? '' : 'Savings', noCrypto.value ? '' : 'crypto'] : [noStocks.value ? '' : 'Stocks, ETFs', noCrypto.value ? '' : 'crypto']).filter(Boolean).join(' and ').replace(/^crypto$/, 'Crypto') || 'Your accounts')
@@ -43,43 +43,15 @@ async function saveAcc(del = false) { ac.busy = true; ac.msg = ''; try { await $
 <template>
   <div class="cm">
     <p v-if="msg" class="error">{{ msg }}</p><p v-if="ok" class="okm">{{ ok }}</p>
-    <section class="card fl">
-      <div class="flow"><div class="nd"><b>{{ bankName }}</b><span>{{ banks.length ? money(banks[0].current, banks[0].currency) : 'link one below' }}</span></div><div class="ar"><span>Add money</span><i>→</i></div>
-        <div class="nd dk"><b>{{ ng ? 'Aidi wallet' : 'Aidi investing account' }}</b><span>{{ ng ? 'Naira and dollar accounts, in your name' : opened ? (ready ? 'Open' : 'Being checked') + ' · in your name' : 'Not opened yet' }}</span></div><div class="ar"><span>{{ ng ? 'Save or invest' : 'Buy' }}</span><i>→</i></div>
-        <div class="nd"><b>Your investments</b><span>{{ offers }}</span></div></div>
-      <p class="mut sm">Accounts you hold elsewhere (Robinhood, Schwab…) are tracked for your plan, separately.</p>
-    </section>
-    <!-- 1 · The Aidi investing account (US) or wallet (Nigeria) -->
-    <section class="card">
-      <div class="hd"><div><b class="t">1 · {{ ng ? 'Aidi wallet' : 'Aidi investing account' }}</b><span class="mut sm">{{ ng ? 'Where you keep naira and dollars with us, and save.' : 'Where you buy and sell with us.' }}</span></div></div>
-      <template v-if="!ng && al">
-        <div v-if="!opened" class="intro"><div class="ben"><span>✓ Buy US {{ noStocks ? '' : 'stocks and ETFs' }}{{ noStocks || noCrypto ? '' : ' and ' }}{{ noCrypto ? '' : 'crypto' }} from your dashboard</span><span>✓ Held in your name; your money stays yours</span><span>✓ Add money from your bank, withdraw any time</span></div>
+    <WealthAccounts :s="s" :inv="inv" :can-link-bank="canLinkBank" :can-broker="canBroker" :preview="preview" :panel-api="panelApi" :panel-staff="preview" :client-id="clientId" compact @link-bank="emit('linkBank')" @refresh="emit('refresh'); refreshInv()" @add="(f: string) => editAcc(undefined, f || 'Other')" @edit="(a: Record<string, any>) => editAcc(a)">
+      <template #investing>
+        <template v-if="!ng && al && !opened">
+          <div class="intro"><div class="ben"><span>✓ Buy US {{ noStocks ? '' : 'stocks and ETFs' }}{{ noStocks || noCrypto ? '' : ' and ' }}{{ noCrypto ? '' : 'crypto' }} from your dashboard</span><span>✓ Held in your name; your money stays yours</span><span>✓ Add money from your bank, withdraw any time</span></div>
           <div class="cta"><span class="tag warn">Not opened yet</span><b>About 5 minutes</b><span class="mut sm">Your details, address, where the money comes from, then sign.</span><button class="btn" @click="openForm">Open my investing account</button></div></div>
-        <template v-else>
-          <div class="k3"><div><span>Invested</span><b>{{ al.trading ? money(Number(al.trading.equity) - Number(al.trading.cash)) : '—' }}</b></div><div><span>Cash ready to invest</span><b>{{ al.trading ? money(al.trading.cash) : '—' }}</b><em>arrives 1–3 days after you add money</em></div><div><span>Account</span><b><span class="tag" :class="ready ? 'blue' : 'warn'">{{ ready ? 'Open' : status === 'ACTION_REQUIRED' ? 'Needs information' : status === 'REJECTED' ? 'Not approved' : 'Being checked' }}</span></b><em>{{ al.account?.detail?.account_number ? '••' + String(al.account.detail.account_number).slice(-4) : '' }}</em></div></div>
-          <div v-if="ready" class="row"><button class="btn" @click="go('inv-order')">Invest</button><button class="btn secondary" @click="go('inv-money')">Add money</button><button class="btn secondary" @click="go('inv-money')">Withdraw</button></div>
-          <p v-else class="mut sm">{{ status === 'ACTION_REQUIRED' || status === 'REJECTED' ? 'Your adviser will contact you about the identity check.' : 'The identity check usually takes minutes. You can invest once it is done.' }}</p>
         </template>
+        <p v-else-if="!ng && al && opened && !ready" class="mut sm">{{ status === 'ACTION_REQUIRED' || status === 'REJECTED' ? 'Your adviser will contact you about the identity check.' : 'The identity check usually takes minutes. You can invest once it is done.' }}</p>
       </template>
-      <template v-else-if="ng && fin"><div class="k3"><div v-for="c in fin.currencies" :key="c"><span>{{ c }} balance</span><b>{{ money(fin.balances[c]?.balance ?? 0, c) }}</b><em v-if="fin.balances[c]?.pending">{{ money(fin.balances[c].pending, c) }} on its way out</em></div></div><div class="row"><button class="btn secondary" @click="go('inv-wallet')">Add money or withdraw</button></div></template>
-      <p v-else class="mut">{{ ng ? 'Your wallet is not available on your account yet. Your adviser will tell you when it is.' : 'Investing is not available on your account yet. Your adviser will tell you when it is.' }}</p>
-    </section>
-    <div class="g2">
-      <!-- 2 · Banks -->
-      <section class="card">
-        <div class="hd"><div><b class="t">2 · Your banks</b><span class="mut sm">Where money comes from and goes back to.</span></div><button v-if="canLinkBank" class="btn secondary sm" @click="emit('linkBank')">{{ banks.length ? 'Link another' : 'Link a bank' }}</button></div>
-        <div v-for="b in banks" :key="b.id" class="rw"><span>{{ b.institution ?? 'Bank' }} · {{ b.name }}{{ b.mask ? ' ••' + b.mask : '' }}</span><b>{{ money(b.current, b.currency) }}</b></div>
-        <p v-if="!banks.length" class="mut sm">{{ canLinkBank ? 'No bank linked yet. Linking shows its balance here.' : 'Linking a bank is coming soon for your account.' }}</p>
-        <p class="ft">Read-only: we never move money from your bank without you.</p>
-      </section>
-      <!-- 3 · Elsewhere -->
-      <section class="card">
-        <div class="hd"><div><b class="t">3 · Accounts elsewhere</b><span class="mut sm">Investments you hold with other firms. We track them for your plan; we can't trade them.</span></div></div>
-        <div v-for="a in elsewhere" :key="a.id" class="rw"><span>{{ a.institution }}{{ a.name ? ' · ' + a.name : '' }}<em>{{ KIND[a.kind] ?? a.kind }} · as of {{ a.as_of }} · <button class="lk" @click="editAcc(a)">update</button></em></span><b>{{ money(a.balance, a.currency) }}</b></div>
-        <p class="mut sm">{{ elsewhere.length ? 'Add another' : 'Add one' }}:</p>
-        <div class="chips"><button v-for="f in FIRMS" :key="f" @click="editAcc(undefined, f)">+ {{ f }}</button></div>
-      </section>
-    </div>
+    </WealthAccounts>
     <AppModal :open="op.open" title="Open your investing account" @close="op.open = false">
       <form id="opf" class="fm" @submit.prevent="op.step < 3 ? (stepOk && op.step++) : submit()">
         <div class="stp"><div v-for="(l, i) in STEPS" :key="l" :class="{ on: i <= op.step }"><i /><span>{{ l }}</span></div></div>

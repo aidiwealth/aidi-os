@@ -3,7 +3,7 @@
 // investing account's progress in four steps, money in and out by month, then the investing and savings tools.
 // Staff see provider names and can add accounts; the client sees the same view without vendor names.
 const props = defineProps<{ s: Record<string, any>; onboarding?: { status: string; account_status: string | null } | null; markets?: { id: string; name: string; broker: string; kind: string; status: string; value: number; as_of: string | null }[]; staff?: boolean; investApi?: string | null; clientId?: string; canLinkBank?: boolean }>()
-const emit = defineEmits<{ invite: []; linkBank: []; addAccount: [institution: string]; editAccount: [a: Record<string, any>] }>()
+const emit = defineEmits<{ invite: []; linkBank: []; addAccount: [institution: string]; editAccount: [a: Record<string, any>]; refresh: [] }>()
 const { data: inv } = await useFetch<Record<string, any>>(() => props.investApi ?? '', { key: 'inv-' + (props.investApi ?? 'none'), immediate: !!props.investApi })
 const money = (v: number | string | null | undefined, c = 'USD') => (v == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(Number(v)))
 const banks = computed(() => (props.s.banks as Record<string, any>[]) ?? [])
@@ -41,44 +41,27 @@ const flows = computed(() => {
 </script>
 <template>
   <div class="ca">
-    <div class="kp">
-      <div class="k"><span>Cash in banks</span><b>{{ banks.length ? brief(money(bankTotal)) : '—' }}</b><em>{{ banks.length ? banks.length + ' linked account' + (banks.length === 1 ? '' : 's') + ', live' : 'link a bank to see it live' }}</em></div>
-      <div class="k"><span>Investment accounts</span><b>{{ accounts.length ? brief(money(acctTotal)) : '—' }}</b><em>{{ accounts.length ? accounts.length + ' held elsewhere' : 'none recorded yet' }}</em></div>
-      <div v-if="al" class="k"><span>Investing account</span><b>{{ acctLabel }}</b><em>{{ al.trading ? brief(money(al.trading.equity)) + ' invested · ' + brief(money(al.trading.cash)) + ' cash' : staff ? 'Alpaca · stocks, ETFs and crypto' : 'stocks, ETFs and crypto' }}</em></div>
-      <div v-if="wallet" class="k"><span>Wallet</span><b>{{ wallet }}</b><em>{{ inv?.fincra?.txns?.length ? inv.fincra.txns.length + ' recent transfers' : 'no transfers yet' }}</em></div>
-    </div>
-    <div v-if="steps.length" class="card">
-      <div class="h"><h3>Investing account</h3><span class="mut">{{ staff ? 'Alpaca · US stocks, ETFs and crypto' : 'US stocks, ETFs and crypto' }}</span></div>
-      <ol class="st"><li v-for="x in steps" :key="x.n" :class="x.state"><span class="nb">{{ x.state === 'done' ? '✓' : x.n }}</span><b>{{ x.t }}</b><em>{{ x.sub }}</em></li></ol>
-      <div v-if="staff && steps[0]?.state === 'now' && (onboarding?.account_status === 'failed' || onboarding?.account_status === 'held')" class="inv"><NuxtLink to="/wealth-mgmt?t=onboarding" class="btn sm">Open onboarding</NuxtLink><span class="mut">{{ onboarding.account_status === 'held' ? 'The client gave a disclosure; the brokerage needs more details before opening.' : 'The client finished onboarding but the account did not open. Retry it from Onboarding.' }}</span></div>
-      <div v-else-if="staff && steps[0]?.state === 'now' && onboarding?.status === 'in_progress'" class="inv"><span class="mut">The client is setting up their account in the onboarding conversation.</span></div>
-      <div v-else-if="staff && steps[0]?.state === 'now'" class="inv"><button class="btn sm" @click="emit('invite')">Send the client their invite</button><span class="mut">They open it themselves; you see each step here as it happens.</span></div>
-    </div>
-    <div v-if="staff && markets?.length" class="card">
-      <div class="h"><h3>Managed in Public markets</h3><span class="mut">Positions, trades and fills live there</span></div>
-      <div v-for="a in markets" :key="a.id" class="rw"><span><b>{{ a.name }}</b><em>{{ a.kind === 'retirement' ? 'Retirement' : 'Brokerage' }} · {{ a.broker.charAt(0).toUpperCase() + a.broker.slice(1) }}{{ a.status === 'closed' ? ' · closed' : '' }}</em></span><span class="rr"><b>{{ money(a.value) }}</b><NuxtLink :to="'/markets/accounts/' + a.id" class="lk">Trades →</NuxtLink></span></div>
-    </div>
-    <div class="g2">
-      <div class="card">
-        <div class="h"><h3>Bank accounts</h3><button v-if="canLinkBank" class="btn sm" @click="emit('linkBank')">Link a bank</button></div>
-        <div v-for="b in banks" :key="b.id" class="rw"><span><b>{{ b.institution ?? 'Bank' }}</b> · {{ b.name }}{{ b.mask ? ' ••' + b.mask : '' }}</span><b>{{ money(b.current, b.currency) }}</b></div>
-        <p v-if="!banks.length" class="mut">{{ staff ? 'The client links their banks from their portal. Each one then shows its live balance here.' : canLinkBank ? 'Link your bank to see live balances next to your investments.' : 'Bank linking is coming soon for your account.' }}</p>
-        <p class="ft">Read-only{{ staff ? ' through Plaid' : '' }}: we never move money from here.</p>
-      </div>
-      <div class="card">
-        <div class="h"><h3>Investment accounts</h3><span class="mut">Held elsewhere, tracked here</span></div>
-        <div v-for="a in accounts" :key="a.id" class="rw"><span><b>{{ a.institution }}</b>{{ a.name ? ' · ' + a.name : '' }}<em>{{ KIND[a.kind] ?? a.kind }}{{ a.managed_by ? ' · with ' + a.managed_by : '' }} · as of {{ a.as_of }}</em></span><span class="rr"><b>{{ money(a.balance, a.currency) }}</b><button v-if="staff" class="lk" @click="emit('editAccount', a)">Edit</button></span></div>
-        <template v-if="staff"><p class="mut">{{ accounts.length ? 'Add another' : 'Pick where it is held' }}:</p><div class="chips"><button v-for="b in BROKERS" :key="b" @click="emit('addAccount', b === 'Other' ? '' : b)">+ {{ b }}</button></div></template>
-        <p v-else-if="!accounts.length" class="mut">None recorded yet.</p>
-      </div>
-    </div>
-    <div v-if="flows.labels.length" class="card"><StackBars title="Money in and out" :sub="'Deposits, withdrawals and fees by month, in ' + flows.cur" :labels="flows.labels" :series="flows.series" unit="money" :currency="flows.cur" /></div>
+    <WealthAccounts :s="s" :inv="inv" staff :panel-api="investApi" panel-staff :client-id="clientId" @add="(f: string) => emit('addAccount', f)" @edit="(a: Record<string, any>) => emit('editAccount', a)" @refresh="emit('refresh')">
+      <template #investing>
+        <div v-if="steps.length" class="sub">
+          <ol class="st"><li v-for="x in steps" :key="x.n" :class="x.state"><span class="nb">{{ x.state === 'done' ? '✓' : x.n }}</span><b>{{ x.t }}</b><em>{{ x.sub }}</em></li></ol>
+          <div v-if="staff && steps[0]?.state === 'now' && (onboarding?.account_status === 'failed' || onboarding?.account_status === 'held')" class="inv"><NuxtLink to="/wealth-mgmt?t=onboarding" class="btn sm">Open onboarding</NuxtLink><span class="mut">{{ onboarding.account_status === 'held' ? 'The client gave a disclosure; the brokerage needs more details before opening.' : 'The client finished onboarding but the account did not open. Retry it from Onboarding.' }}</span></div>
+          <div v-else-if="staff && steps[0]?.state === 'now' && onboarding?.status === 'in_progress'" class="inv"><span class="mut">The client is setting up their account in the onboarding conversation.</span></div>
+          <div v-else-if="staff && steps[0]?.state === 'now'" class="inv"><button class="btn sm" @click="emit('invite')">Send the client their invite</button><span class="mut">They open it themselves; you see each step here as it happens.</span></div>
+        </div>
+        <div v-if="staff && markets?.length" class="sub">
+          <div class="h"><h3>Managed in Public markets</h3><span class="mut">Positions, trades and fills live there</span></div>
+          <div v-for="a in markets" :key="a.id" class="rw"><span><b>{{ a.name }}</b><em>{{ a.kind === 'retirement' ? 'Retirement' : 'Brokerage' }} · {{ a.broker.charAt(0).toUpperCase() + a.broker.slice(1) }}{{ a.status === 'closed' ? ' · closed' : '' }}</em></span><span class="rr"><b>{{ money(a.value) }}</b><NuxtLink :to="'/markets/accounts/' + a.id" class="lk">Trades →</NuxtLink></span></div>
+        </div>
+        <div v-if="flows.labels.length" class="sub"><StackBars title="Money in and out" :sub="'Deposits, withdrawals and fees by month, in ' + flows.cur" :labels="flows.labels" :series="flows.series" unit="money" :currency="flows.cur" /></div>
+      </template>
+    </WealthAccounts>
   </div>
 </template>
 <style scoped>
 .ca { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
 .kp { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; } .k { background: #fff; border: 1px solid var(--c-rule); padding: 14px 16px; } .k span { display: block; font-size: 12.5px; color: var(--c-muted); } .k b { display: block; font-size: 22px; font-weight: 600; margin: 2px 0; } .k em { display: block; font-style: normal; font-size: 12px; color: var(--c-muted); }
-.card { margin: 0; } .h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; } .h h3 { margin: 0; font-size: 15px; }
+.card { margin: 0; } .sub { padding-top: 12px; border-top: 1px solid var(--c-rule); } .h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; } .h h3 { margin: 0; font-size: 15px; }
 .st { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .st li { border-top: 3px solid var(--c-rule); padding-top: 10px; } .st li.done { border-top-color: var(--c-blue-deep); } .st li.now { border-top-color: var(--c-navy); }
 .st .nb { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border: 1px solid var(--c-rule-strong); font-size: 12px; color: var(--c-blue-deep); margin-bottom: 6px; } .st li.now .nb { background: var(--c-navy); border-color: var(--c-navy); color: #fff; } .st li.done .nb { border-color: var(--c-blue-deep); }
 .st b { display: block; font-size: 13.5px; font-weight: 600; } .st em { display: block; font-style: normal; font-size: 12px; color: var(--c-muted); margin-top: 2px; } .st li.todo b { color: var(--c-muted); }

@@ -36,6 +36,20 @@ async function connect() {
     }).open()
   } catch (e) { msg.value = err(e, 'Could not start the connection.'); busy.value = '' }
 }
+// A brokerage that needs signing in again (its login or security step changed): Plaid's update mode, then a refresh.
+async function reconnect(l: L) {
+  msg.value = ''; ok.value = ''; busy.value = l.id
+  try {
+    await loadScript()
+    const { link_token } = await $fetch<{ link_token: string }>('/api/brokerages/link-token', { method: 'POST', body: { link: l.id } })
+    ;(window as unknown as { Plaid: { create: (o: Record<string, unknown>) => { open: () => void } } }).Plaid.create({
+      token: link_token,
+      onSuccess: async () => { try { await $fetch('/api/brokerages/' + l.id, { method: 'POST', body: { action: 'sync' } }); ok.value = (l.institution ?? 'The brokerage') + ' is reconnected.'; await refresh() } catch (e) { msg.value = err(e, 'Reconnected, but the refresh did not finish. Try Refresh now.') } finally { busy.value = '' } },
+      onExit: () => { busy.value = '' }
+    }).open()
+  } catch (e) { msg.value = err(e, 'Could not start reconnecting.'); busy.value = '' }
+}
+const needsLogin = (l: L) => /login|credential|mfa|user action|update mode|ITEM_LOGIN/i.test(l.error ?? '')
 // Count a brokerage in Bank & cash's "cash and investments today" (as an uploaded brokerage can be on Finvry).
 const emit = defineEmits<{ changed: [] }>()
 async function inCash(l: L, on: boolean) { busy.value = l.id; msg.value = ''; try { await $fetch('/api/brokerages/' + l.id, { method: 'POST', body: { action: 'in_cash', on } }); await refresh(); emit('changed') } catch (e) { msg.value = err(e, 'That did not work.') } finally { busy.value = '' } }
@@ -99,7 +113,7 @@ const initials = (s: string | null) => (s ?? 'B').split(/\s+/).map((w) => w[0]).
             <button type="button" class="red" :disabled="busy === l.id" @click="menu = ''; act(l, 'remove')">Disconnect</button>
           </div></div>
       </div>
-      <p v-if="l.status === 'error'" class="error sm">{{ l.error }}</p>
+      <div v-if="l.status === 'error'" class="re"><span>{{ needsLogin(l) ? (l.institution ?? 'This brokerage') + ' needs you to sign in again before it can update.' : l.error }}</span><button class="btn sm" type="button" :disabled="busy === l.id" @click="reconnect(l)">{{ busy === l.id ? 'Opening…' : 'Reconnect' }}</button></div>
       <template v-if="opened.includes(l.id)">
       <div v-for="a in l.accounts" :key="a.account_id" class="ar" :class="{ zero: !a.balance }">
         <span class="an">{{ short(a.name) }}<em v-if="mask(a.name)">··{{ mask(a.name) }}</em></span>
@@ -115,6 +129,7 @@ const initials = (s: string | null) => (s ?? 'B').split(/\s+/).map((w) => w[0]).
   </section>
 </template>
 <style scoped>
+.re { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; margin: 0 0 6px; background: #fff6e6; color: #7a4a06; font-size: 13px; }
 .iv { display: flex; flex-direction: column; gap: 14px; }
 .ih { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; } .ih h2 { margin: 0 0 2px; font-size: 17px; }
 .mut { color: var(--c-muted); margin: 0; font-size: 13px; } .sm { font-size: 12.5px; } .pad { padding: 8px 0; }
