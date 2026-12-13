@@ -19,16 +19,21 @@ export async function bitgo<T = any>(path: string, method = 'GET', body?: unknow
   if (!res.ok) throw apiError('bitgo_error', 'BitGo: ' + (j.error ?? j.message ?? 'HTTP ' + res.status), res.status === 429 ? 429 : 502)
   return j as T
 }
+// Coin names go into the path as BitGo writes them (ttrx:usdt keeps its colon; %3A is refused as an unknown coin).
+// A token lives in a wallet of its base chain (ttrx:usdt in a ttrx wallet): addresses and balances are asked of that.
+const enc = (c: string) => c.split(':').map(encodeURIComponent).join(':')
+const baseCoin = (c: string) => c.split(':')[0]!
 export interface Vault { id: string; asset: string; network: string; coin: string; wallet_id: string; wallet_type: 'custody-multisig' | 'custody-mpc'; decimals: number; rotate_each_deposit: boolean }
 export async function bitgoNewAddress(v: Vault, label: string): Promise<string> {
-  const r = await bitgo<{ address?: string }>(`/api/v2/${encodeURIComponent(v.coin)}/wallet/${encodeURIComponent(v.wallet_id)}/address`, 'POST', { label: label.slice(0, 250) })
+  const r = await bitgo<{ address?: string }>(`/api/v2/${enc(baseCoin(v.coin))}/wallet/${encodeURIComponent(v.wallet_id)}/address`, 'POST', { label: label.slice(0, 250) })
   if (!r.address) throw apiError('bitgo_error', 'BitGo did not return an address (some networks create it a moment later; try again).', 502)
   return r.address
 }
 export async function bitgoWallet(v: Vault): Promise<{ balance: number; confirmed: number }> {
-  const r = await bitgo<{ balanceString?: string; confirmedBalanceString?: string }>(`/api/v2/${encodeURIComponent(v.coin)}/wallet/${encodeURIComponent(v.wallet_id)}`)
+  const r = await bitgo<{ balanceString?: string; confirmedBalanceString?: string; tokens?: Record<string, { balanceString?: string; confirmedBalanceString?: string }> }>(`/api/v2/${enc(baseCoin(v.coin))}/wallet/${encodeURIComponent(v.wallet_id)}`)
+  const t = v.coin.includes(':') ? r.tokens?.[v.coin] ?? r.tokens?.[v.coin.toLowerCase()] ?? { balanceString: '0', confirmedBalanceString: '0' } : r
   const u = (s?: string) => Number(s ?? 0) / 10 ** v.decimals
-  return { balance: u(r.balanceString), confirmed: u(r.confirmedBalanceString) }
+  return { balance: u(t.balanceString), confirmed: u(t.confirmedBalanceString ?? t.balanceString) }
 }
 export const toBase = (amount: number, decimals: number) => BigInt(Math.round(amount * 10 ** Math.min(decimals, 8))) * 10n ** BigInt(Math.max(0, decimals - 8))
 // Starts a withdrawal in BitGo; it then waits for BitGo's approvals. Returns BitGo's reference.
@@ -38,11 +43,11 @@ export async function bitgoInitiate(v: Vault, address: string, amount: number, k
     const r = await bitgo<{ txRequestId?: string; state?: string }>(`/api/v2/wallet/${encodeURIComponent(v.wallet_id)}/txrequests`, 'POST', { idempotencyKey: key, intent: { intentType: 'payment', comment: comment.slice(0, 200), recipients: [{ address: { address }, amount: { value, symbol: v.coin } }] }, apiVersion: 'full', preview: false })
     return { ref: r.txRequestId ?? key, state: r.state ?? 'pendingApproval' }
   }
-  const r = await bitgo<{ pendingApproval?: { id?: string; state?: string }; transfer?: { id?: string; state?: string }; txid?: string }>(`/api/v2/${encodeURIComponent(v.coin)}/wallet/${encodeURIComponent(v.wallet_id)}/tx/initiate`, 'POST', { recipients: [{ address, amount: value }], comment: comment.slice(0, 200), sequenceId: key })
+  const r = await bitgo<{ pendingApproval?: { id?: string; state?: string }; transfer?: { id?: string; state?: string }; txid?: string }>(`/api/v2/${enc(v.coin)}/wallet/${encodeURIComponent(v.wallet_id)}/tx/initiate`, 'POST', { recipients: [{ address, amount: value }], comment: comment.slice(0, 200), sequenceId: key })
   return { ref: r.pendingApproval?.id ?? r.transfer?.id ?? r.txid ?? key, state: r.pendingApproval?.state ?? r.transfer?.state ?? 'pendingApproval' }
 }
 export async function bitgoTransfer(coin: string, walletId: string, transferId: string): Promise<any> {
-  return bitgo(`/api/v2/${encodeURIComponent(coin)}/wallet/${encodeURIComponent(walletId)}/transfer/${encodeURIComponent(transferId)}`)
+  return bitgo(`/api/v2/${enc(baseCoin(coin))}/wallet/${encodeURIComponent(walletId)}/transfer/${encodeURIComponent(transferId)}`)
 }
 export function bitgoSignatureOk(raw: string, sig: string): boolean | null {
   const k = rc().bitgoWebhookSecret
