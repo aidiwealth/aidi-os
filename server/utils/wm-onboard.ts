@@ -509,6 +509,7 @@ export async function grantPortal(clientId: string, email: string, name: string,
   if (!uid) { const p = await one<{ id: string }>("INSERT INTO core.people (full_name, email, kind) VALUES ($1,$2,'client') ON CONFLICT (email) WHERE email IS NOT NULL DO UPDATE SET full_name = EXCLUDED.full_name RETURNING id", [name, email]); uid = (await one<{ id: string }>('INSERT INTO core.users (person_id, email) VALUES ($1,$2) RETURNING id', [p.id, email])).id }
   await db().query('INSERT INTO core.memberships (user_id, invited_by) VALUES ($1,$2) ON CONFLICT DO NOTHING', [uid, by])
   if (!(await db().query("SELECT 1 FROM core.user_roles WHERE user_id = $1 AND role_code = 'wealth_client'", [uid])).rowCount) await db().query("INSERT INTO core.user_roles (user_id, role_code, scope_entity_id, granted_by) VALUES ($1,'wealth_client',$2,$3)", [uid, entityId, by])
+  else if (entityId) await db().query("UPDATE core.user_roles SET scope_entity_id = $2 WHERE user_id = $1 AND role_code = 'wealth_client'", [uid, entityId]) // an existing login follows the client's company
   const had = (await db().query<{ user_id: string | null; status: string }>('SELECT user_id, status FROM wm.clients WHERE id = $1', [clientId])).rows[0]
   await db().query('UPDATE wm.clients SET user_id = $2, updated_at = now() WHERE id = $1', [clientId, uid])
   // Clients already set up before onboarding existed keep going straight to their dashboard.
