@@ -1,3 +1,4 @@
+import { STABLE, type Stable } from '~/server/utils/stable'
 // Wealth client: investing (Alpaca, US), wallet (Fincra virtual accounts), crypto (Busha, Nigeria) and savings plans.
 // Client-initiated only: Aidi does not recommend investments.
 export default defineEventHandler(async (event) => {
@@ -14,7 +15,8 @@ export default defineEventHandler(async (event) => {
   if (a.startsWith('fincra') && !r.fincra) throw apiError('off', 'The wallet is not switched on for this account.', 400)
   if (a.startsWith('busha') && !r.busha) throw apiError('off', 'Crypto is not switched on for this account yet.', 400)
   // Stablecoins (USDT/USDC): convert with naira (Busha), deposit address (BitGo), allowlisted withdrawals.
-  if (a.startsWith('stable_')) {
+  // Anything unexpected is logged and shown in plain words rather than a bare server error.
+  if (a.startsWith('stable_')) try {
     const daily = Number((r.cfg as { stable_daily?: number }).stable_daily ?? 0), hold = Number((r.cfg as { stable_hold_hours?: number }).stable_hold_hours ?? 48)
     const asset = (STABLE as readonly string[]).includes(s('asset')) ? s('asset') as Stable : 'USDT'
     if ((a === 'stable_quote' || a === 'stable_convert') && !r.convert) throw apiError('off', 'Conversion is not switched on for this account.', 400)
@@ -30,6 +32,10 @@ export default defineEventHandler(async (event) => {
     if (a === 'stable_allow_remove') { await db().query('UPDATE wm.crypto_allowlist SET removed_at = now() WHERE id = $1 AND client_id = $2', [s('allow_id', 40), id]); return { ok: true } }
     if (a === 'stable_withdraw') { const out = await stableWithdrawRequest(id, asset, s('allow_id', 40), Number(b.amount), user.userId, daily); await audit({ event, actorUserId: user.userId, action: 'wm.stable_withdraw', objectType: 'wm_client', objectId: id, detail: { asset, amount: Number(b.amount) } }); return out }
     throw apiError('invalid', 'Unknown action.')
+  } catch (e) {
+    if ((e as { statusCode?: number }).statusCode) throw e
+    console.error('[stable]', a, (e as Error).stack ?? e)
+    throw apiError('stable_error', 'Could not do that: ' + String((e as Error).message ?? e).slice(0, 160), 502)
   }
   if (a === 'alpaca_open') {
     if (await providerRow(id, 'alpaca').then((x) => x?.external_id)) throw apiError('exists', 'An investment account is already open.', 409)
