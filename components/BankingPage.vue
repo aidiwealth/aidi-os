@@ -14,9 +14,13 @@ interface D { currency: string; months: { month: string; in: number; out: number
   ledger: { count: number; since: string | null; sources: string[]; ai?: number }; rails: { key: string; label: string; note: string; on: boolean; soon?: boolean }[]; added: number; ng?: boolean }
 const route = useRoute(), router = useRouter()
 // Reconcile now lives in Transactions (pick a month); old links to ?t=reconcile open it there.
-const tab = computed(() => (String(route.query.t) === 'reconcile' ? 'txns' : ['spend', 'txns', 'cut', 'perks'].includes(String(route.query.t)) ? String(route.query.t) : 'overview'))
+const tab = computed(() => (String(route.query.t) === 'reconcile' ? 'txns' : ['spend', 'txns', 'cut', 'money', 'treasury', 'perks'].includes(String(route.query.t)) ? String(route.query.t) : 'overview'))
 const go = (t: string) => router.replace({ query: { ...route.query, t: t === 'overview' ? undefined : t } })
-const tabsShown = computed(() => ([['overview', 'Overview'], ['spend', 'Spend'], ['txns', 'Transactions'], ['cut', 'Cut list'], ['perks', 'Perks']] as const).filter(([k]) => k !== 'perks' || perksOn.value))
+// Finvry only: the money account and treasury (run by Aidi Wealth), shown once Aidi has switched it on for the country.
+const moneyOn = ref(false)
+onMounted(async () => { if (props.aidi) return; try { const m = await $fetch<{ open?: boolean; available?: { US?: boolean; NG?: boolean } }>('/api/money'); moneyOn.value = !!m.open || !!m.available?.US || !!m.available?.NG } catch { /* not available */ } })
+const canMoveMoney = computed(() => (meUp.value?.roles ?? []).some((r: string) => r === 'admin' || r === 'gp'))
+const tabsShown = computed(() => ([['overview', 'Overview'], ['spend', 'Spend'], ['txns', 'Transactions'], ['cut', 'Cut list'], ['money', 'Money'], ['treasury', 'Treasury'], ['perks', 'Perks']] as const).filter(([k]) => (k !== 'perks' || perksOn.value) && ((k !== 'money' && k !== 'treasury') || moneyOn.value)))
 const co = await useCoScope()
 const entsQ = useFetch<{ id: string; name: string }[]>('/api/entities', { key: 'aidi-entities-mine', query: { mine: '1' }, immediate: !!props.aidi, default: () => [] })
 const { data: ents } = entsQ
@@ -290,6 +294,8 @@ const today = new Date().toISOString().slice(0, 10)
       </template>
 
       <template v-if="tab === 'perks'"><PerksPanel bare /></template>
+      <template v-if="tab === 'money'"><FinvryMoney :can-move="canMoveMoney" /></template>
+      <template v-if="tab === 'treasury'"><FinvryTreasury :can-move="canMoveMoney" /></template>
 
       <template v-if="tab === 'txns'">
         <div v-if="rc?.rows.length" class="months" role="tablist" aria-label="Month">

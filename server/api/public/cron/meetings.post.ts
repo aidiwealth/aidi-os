@@ -48,5 +48,8 @@ export default defineEventHandler(async (event) => {
       if (late.length) slack('critical.keys', o.name + ': rotate these provider keys (over 90 days or never recorded): ' + late.join(', '), [['Where', 'Wealth settings → Stablecoins → Keys']])
     }
   }
-  return { due: due.length + rm.length, sent }
+  // Treasury (Finvry money accounts): pay out matured plans and warn staff a week before (in Aidi's workspace).
+  let treasury = null
+  try { setOrgContext(await aidiOrgId()); treasury = await treasuryRun() } catch (e) { console.error('[cron] treasury', (e as Error).message) }
+  return { due: due.length + rm.length, sent, treasury }
 })

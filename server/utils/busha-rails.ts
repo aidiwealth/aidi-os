@@ -102,6 +102,7 @@ export async function nairaOutSend(txnId: string, by: string) {
     if (!tr.id || !addr) throw apiError('busha_error', 'Busha did not return an address for this sale.', 502)
     await db().query("UPDATE wm.wallet_txns SET reference = $2, detail = detail || jsonb_build_object('crypto', jsonb_build_object('network', $3::text, 'address', $4::text), 'busha', jsonb_build_object('transfer', $5::text, 'state', 'awaiting_coins', 'ngn', $6::numeric, 'by', $7::text)) WHERE id = $1", [txnId, 'busha:' + tr.id, v.network, addr, tr.id, Number(tr.target_amount ?? q.target_amount ?? 0), by])
     const s = await stableSend(txnId, by)
+    await moneyFee(t.client_id, t.currency, Number(t.amount), 'Conversion fee (cash out)', txnId)
     return { state: s.state, ngn: Number(tr.target_amount ?? q.target_amount ?? 0) }
   } catch (e) {
     await db().query("UPDATE wm.wallet_txns SET detail = (detail - 'busha') || jsonb_build_object('busha_error', $2::text) WHERE id = $1 AND NOT (detail ? 'bitgo')", [txnId, String((e as Error).message ?? e).slice(0, 300)])
@@ -116,7 +117,7 @@ export async function bushaApply(transferId: string, status: string, d: Record<s
   if (!t) return false
   const done = ['completed', 'funds_delivered'].includes(st), bad = ['failed', 'cancelled', 'canceled', 'expired', 'funds_refunded', 'funds_not_delivered'].includes(st)
   if (t.kind === 'deposit' && t.status === 'pending') {
-    if (done) await db().query("UPDATE wm.wallet_txns SET status = 'confirmed', amount = coalesce($2::numeric, amount), detail = jsonb_set(detail, '{busha,state}', '\"delivered\"') WHERE id = $1", [t.id, d.target_amount != null ? String(d.target_amount) : null])
+    if (done) { const u = await db().query<{ currency: string; amount: string }>("UPDATE wm.wallet_txns SET status = 'confirmed', amount = coalesce($2::numeric, amount), detail = jsonb_set(detail, '{busha,state}', '\"delivered\"') WHERE id = $1 AND status = 'pending' RETURNING currency, amount::text", [t.id, d.target_amount != null ? String(d.target_amount) : null]); const x = u.rows[0]; if (x) await moneyFee(t.client_id, x.currency, Number(x.amount), 'Conversion fee (naira in)', t.id) }
     else if (bad) await db().query("UPDATE wm.wallet_txns SET status = 'rejected', detail = jsonb_set(detail, '{busha,state}', to_jsonb($2::text)) WHERE id = $1", [t.id, st])
     else await db().query("UPDATE wm.wallet_txns SET detail = jsonb_set(detail, '{busha,state}', to_jsonb($2::text)) WHERE id = $1", [t.id, st === 'funds_received' ? 'naira_received' : st])
   } else if (t.kind === 'withdrawal') {

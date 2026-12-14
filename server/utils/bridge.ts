@@ -32,9 +32,11 @@ export async function bridgeView(clientId: string) {
 
 // Start: a Bridge link where the client accepts Bridge's terms and verifies their identity.
 export async function bridgeStart(clientId: string) {
-  const c = (await db().query<{ name: string; contact_name: string | null; email: string | null }>('SELECT name, contact_name, email FROM wm.clients WHERE id = $1', [clientId])).rows[0]
+  const c = (await db().query<{ name: string; contact_name: string | null; email: string | null; kind: string }>('SELECT name, contact_name, email, kind FROM wm.clients WHERE id = $1', [clientId])).rows[0]
   if (!c?.email) throw apiError('invalid', 'Add your email to your account first.')
-  const k = await bridge('/kyc_links', 'POST', { full_name: c.contact_name || c.name, email: c.email, type: 'individual' }, 'kyc-' + clientId)
+  // A company (a Finvry money account) is verified as a business; a person as an individual.
+  const biz = c.kind === 'business'
+  const k = await bridge('/kyc_links', 'POST', { full_name: biz ? c.name : c.contact_name || c.name, email: c.email, type: biz ? 'business' : 'individual' }, 'kyc-' + clientId)
   await saveProvider(clientId, 'bridge', k.customer_id ?? null, 'started', { kyc_link_id: k.id, kyc_link: k.kyc_link, tos_link: k.tos_link, kyc_status: k.kyc_status, tos_status: k.tos_status })
   return bridgeRefresh(clientId)
 }
@@ -52,7 +54,8 @@ export async function bridgeRefresh(clientId: string) {
       const v = await usdcVault()
       if (v) {
         const address = await clientAddress(clientId, v.id)
-        const va = await bridge('/customers/' + k.customer_id + '/virtual_accounts', 'POST', { source: { currency: 'usd' }, destination: { currency: 'usdc', payment_rail: RAIL[v.network], address } }, 'va-' + clientId)
+        const fee = await moneyFeePct(clientId)
+        const va = await bridge('/customers/' + k.customer_id + '/virtual_accounts', 'POST', { source: { currency: 'usd' }, destination: { currency: 'usdc', payment_rail: RAIL[v.network], address }, ...(fee > 0 ? { developer_fee_percent: String(fee) } : {}) }, 'va-' + clientId)
         const i = va.source_deposit_instructions ?? {}
         await saveProvider(clientId, 'bridge', null, null, { virtual_account_id: va.id, deposit: { bank_name: i.bank_name, routing: i.bank_routing_number, account: i.bank_account_number, beneficiary: i.bank_beneficiary_name, bank_address: i.bank_address, rails: i.payment_rails ?? (i.payment_rail ? [i.payment_rail] : []), to: address, network: v.network } })
       }
