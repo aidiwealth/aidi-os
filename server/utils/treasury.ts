@@ -1,5 +1,5 @@
 // Finvry Banking (read-only foundations). One ledger of every bank transaction, whatever rail it came from
-// (the bank feed today, uploaded statements for banks the feed does not reach, Fincra later), each tied to a vendor and
+// (the bank feed, and uploaded statements for banks the feed does not reach), each tied to a vendor and
 // a category the founder can correct once for good; and from it the spend view and the cut list: recurring payments
 // ranked by the runway they would give back. Nothing here moves money.
 import { isCard, isDebt, CARD_PAY } from '~/shared/bank'
@@ -8,7 +8,7 @@ import { deriveLines, withSecurities, keyFigures, type FinRow } from '~/shared/f
 
 // The rails: one contract, an adapter per provider, so pages never depend on which one a company uses.
 export interface RailTxn { entity?: string | null; plaid?: string | null; spender?: string | null; balance?: number | null; category?: string; ref: string; date: string; description: string; vendor?: string | null; amount: number; currency: string; account: string; bank_category?: string | null }
-export interface Rail { key: 'bank_feed' | 'upload' | 'fincra'; label: string; note: string; available: () => Promise<boolean>; pull?: (from: string) => Promise<RailTxn[]> }
+export interface Rail { key: 'bank_feed' | 'upload'; label: string; note: string; available: () => Promise<boolean>; pull?: (from: string) => Promise<RailTxn[]> }
 interface PTxn { transaction_id: string; account_id: string; amount: number; date: string; pending: boolean; name: string; merchant_name?: string | null; iso_currency_code: string | null; unofficial_currency_code: string | null; personal_finance_category?: { primary?: string } | null }
 export const RAILS: Rail[] = [
   { key: 'bank_feed', label: 'Bank feed', note: 'Connected bank accounts, read-only, refreshed when you open the page.', available: async () => plaidOn() && !!(await db().query("SELECT 1 FROM banking.plaid_items WHERE wm_client_id IS NULL LIMIT 1")).rowCount,
@@ -33,8 +33,7 @@ export const RAILS: Rail[] = [
       }
       return out
     } },
-  { key: 'upload', label: 'Statement upload', note: 'Drag in CSV or PDF statements (PDFs read with AI), or link a Google Sheet of transactions, for banks the feed does not reach (most Nigerian banks today).', available: async () => true },
-  { key: 'fincra', label: 'Money Movement', note: 'Accounts, payouts and cards services are coming soon; not connected yet.', available: async () => false }]
+  { key: 'upload', label: 'Statement upload', note: 'Drag in CSV or PDF statements (PDFs read with AI), or link a Google Sheet of transactions, for banks the feed does not reach (most Nigerian banks today).', available: async () => true }]
 
 // "POS DEBIT 2093 AMAZON WEB SERVICES AWS.AMAZON.CO" → "amazon web services".
 const NOISE = /\b(pos|debit|credit|card|purchase|payment|pymt|pmt|ach|trf|transfer|nip|web|online|recurring|autopay|ref|txn|trx|visa|mastercard|mc|chk|checkout|ltd|limited|llc|inc|plc|co|com|ng|us|www|https?)\b/g

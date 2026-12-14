@@ -2,6 +2,7 @@
 import { ASSET_TYPES } from '~/shared/wm-assets'
 // One wealth client: summary, holdings, accounts, household (family view link), KYC, advisers and fees.
 const id = useRoute().params.id as string
+const { data: meRoles } = useFetch<{ roles: string[] }>('/api/auth/me', { key: 'wm-client-me', server: false })
 const { data, refresh } = await useFetch<Record<string, any>>('/api/wm/clients/' + id)
 useHead({ title: () => (data.value?.client?.name ?? 'Wealth client') })
 const tab = ref('summary'); const det = ref(false)
@@ -45,7 +46,8 @@ const liquidStart = computed(() => { const sm = (data.value as Record<string, an
     <div class="hd"><div><h1>{{ data.client.name }}</h1><div class="pills"><span class="pill">{{ KIND[data.client.kind] ?? data.client.kind }} · {{ data.client.country === 'US' ? 'United States' : 'Nigeria' }}</span><span class="pill">{{ MODEL[data.client.model] }}{{ data.client.entity ? ' · ' + data.client.entity : '' }}</span><span class="pill" :class="{ blue: data.client.status === 'active', warn: data.client.status === 'prospect' || data.client.status === 'onboarding' }">{{ data.client.status.charAt(0).toUpperCase() + data.client.status.slice(1) }}</span><span class="pill" :class="data.client.kyc_status === 'verified' ? 'blue' : 'warn'">{{ data.client.kyc_status === 'verified' ? 'Identity verified' : data.client.kyc_status === 'failed' ? 'Identity not passed' : 'Identity ' + data.client.kyc_status.replace('_', ' ') }}</span><span v-if="!data.client.risk_profile" class="pill warn">Risk level not set</span></div></div>
       <div class="acts"><button v-if="canReset" class="btn secondary" @click="resetOnb">Reset onboarding</button><NuxtLink class="btn secondary" :to="'/w?client=' + id">Preview portal</NuxtLink><button class="btn secondary" @click="det = true">Edit details</button><button class="btn" @click="act('invite').then(() => ok = 'Portal invitation sent.')">{{ data.client.user_id ? 'Resend portal invite' : 'Invite to portal' }}</button></div></div>
     <p v-if="msg" class="error">{{ msg }}</p><p v-if="ok" class="okm">{{ ok }}</p>
-    <MoneyApprove v-if="data.client.finvry_org_id" :id="id" :status="data.client.status" :country="data.client.country" @changed="refresh()" />
+    <ProviderPick :id="id" :country="data.client.country" :override="data.client.provider_override ?? null" :defaults="data.money_providers" :is-admin="!!meRoles?.roles?.includes('admin')" @changed="refresh()" />
+    <MoneyApprove v-if="data.client.finvry_org_id" :id="id" :status="data.client.status" :country="data.client.country" :is-test="data.client.is_test" :is-admin="!!meRoles?.roles?.includes('admin')" :flags="data.client.flags" :defaults="data.money_defaults" @changed="refresh()" />
     <nav class="sub"><button v-for="[k, l] in TABS" :key="k" :class="{ on: tab === k }" @click="tab = k">{{ l }}</button></nav>
     <template v-if="tab === 'summary'"><ClientSummaryStaff :d="data" :id="id" @tab="(t) => tab = t" @edit="det = true" @refresh="refresh()" />
       <label class="card hse"><input type="checkbox" :checked="!!data.client.house" @change="act('house', { on: ($event.target as HTMLInputElement).checked })"><span><b>The family's own account</b><em>Its holdings count in Investments &amp; AUM as Aidi Wealth: Main Fund and in family net worth, not as assets advised for a third-party client.</em></span></label>

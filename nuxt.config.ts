@@ -30,7 +30,7 @@ export default defineNuxtConfig({
     plaidClientId: '', plaidSecret: '', plaidEnv: 'sandbox', plaidRedirectUri: '',
     premblyApiKey: '',
     premblyAppId: '',
-    premblyBaseUrl: '', quickbooksEnv: '', quickbooksClientSecret: '', quickbooksClientId: '', bushaWebhookSecret: '', bushaBaseUrl: '', bushaApiKey: '', bushaSecretKey: '', bushaEnv: '', bitgoAccessToken: '', alpacaFirmAccountId: '', bridgeApiKey: '', bridgeEnv: '', bitgoEnv: '', bitgoWebhookSecret: '', nombaClientId: '', nombaClientSecret: '', nombaAccountId: '', nombaEnv: '', nombaWebhookKey: '', fincraWebhookSecret: '', fincraBaseUrl: '', fincraApiKey: '', alpacaBaseUrl: '', alpacaClientSecret: '', alpacaClientId: '', secUserAgent: '', aiModelMarkets: 'claude-sonnet-5-5',
+    premblyBaseUrl: '', quickbooksEnv: '', quickbooksClientSecret: '', quickbooksClientId: '', bushaWebhookSecret: '', bushaBaseUrl: '', bushaApiKey: '', bushaSecretKey: '', bushaEnv: '', bitgoAccessToken: '', alpacaFirmAccountId: '', bridgeApiKey: '', bridgeEnv: '', bitgoEnv: '', bitgoWebhookSecret: '', nombaClientId: '', nombaClientSecret: '', nombaAccountId: '', nombaEnv: '', nombaWebhookKey: '', alpacaBaseUrl: '', alpacaClientSecret: '', alpacaClientId: '', secUserAgent: '', aiModelMarkets: 'claude-sonnet-5-5',
     creditchekSecretKey: '', usBureauEnabled: '', opencorporatesToken: '', inboundEmailToken: '', supportInbox: 'support@finvry.com',
     defaultOrgSlug: 'the-aidi-group', // public pitch form without ?org= goes here
     r2AccountId: '',

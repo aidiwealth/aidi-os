@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Finvry → Banking & Treasury → Money: open a money account (company details → business check → Aidi review), then
-// hold dollars, USDC/USDT and naira, convert, send and cash out (the Stablecoins view, for the company).
+// Aidi Business → Banking & Treasury → Money (Aidi Money): open an account (company details → business check → Aidi
+// review), then hold, receive and send. US companies: dollars and USDC held by Bridge in the company's own name.
+// Nigerian companies: naira and stablecoins held by Aidi Technology Limited. Hidden entirely when switched off.
 const props = defineProps<{ canMove?: boolean }>()
 const { data, refresh, pending } = await useFetch<Record<string, any>>('/api/money', { key: 'inv-/api/money' })
 const busy = ref(''), msg = ref('')
@@ -9,14 +10,17 @@ async function act(action: string) {
   busy.value = action; msg.value = ''
   try { await $fetch('/api/money', { method: 'POST', body: { action } }); await refresh() } catch (e) { msg.value = err(e) } finally { busy.value = '' }
 }
-const country = computed(() => (data.value?.country ?? (data.value?.available?.NG && !data.value?.available?.US ? 'NG' : 'US')) as 'US' | 'NG')
-const price = computed(() => data.value?.pricing?.[country.value] ?? { addon: 0, fee: 0 })
-const cur = (v: number, c = country.value === 'NG' ? 'NGN' : 'USD') => (c === 'NGN' ? '₦' + Math.round(v).toLocaleString('en-NG') : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+const country = computed(() => (data.value?.country ?? 'US') as 'US' | 'NG')
+const us = computed(() => country.value === 'US')
+const price = computed(() => (data.value?.pricing ?? { addon: 0, fee: 0 }) as { addon: number; fee: number })
+const cur = (v: number, c = us.value ? 'USD' : 'NGN') => (c === 'NGN' ? '₦' + Math.round(v).toLocaleString('en-NG') : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const nextK = computed(() => (data.value?.steps ?? []).find((x: { done: boolean }) => !x.done)?.k)
 const done = computed(() => (data.value?.steps ?? []).filter((x: { done: boolean }) => x.done).length)
 const tre = computed(() => (data.value?.treasury?.plans ?? []).filter((p: { status: string }) => p.status === 'active'))
-const treUsd = computed(() => tre.value.filter((p: { currency: string }) => p.currency !== 'NGN').reduce((s: number, p: { principal: number; earned: number }) => s + p.principal + p.earned, 0))
-const treNgn = computed(() => tre.value.filter((p: { currency: string }) => p.currency === 'NGN').reduce((s: number, p: { principal: number; earned: number }) => s + p.principal + p.earned, 0))
+const treNgn = computed(() => tre.value.reduce((s: number, p: { principal: number; earned: number | null }) => s + p.principal + (p.earned ?? 0), 0))
+const POINTS = computed(() => us.value
+  ? [['Runway in dollars', 'Keep cash in US dollars and USDC, in your company\'s own account.'], ['Pay anyone', 'Contractors and suppliers, to a US bank or a USDC wallet.'], ['Receive from investors', 'Your own US account number; wires and ACH arrive as USDC.'], ['Held in your name', 'Bridge, a licensed partner, holds the money for your company. Aidi never holds it.']]
+  : [['Naira and stablecoins', 'Receive naira, hold USDC or USDT, and change between them.'], ['Pay anyone', 'Suppliers in Nigeria by bank transfer, or anyone by USDC wallet.'], ['Receive from investors', 'Stablecoin addresses for investors abroad.'], ['Treasury', 'Fixed-rate plans on idle cash, where switched on.']])
 </script>
 <template>
   <div class="fm">
@@ -25,17 +29,17 @@ const treNgn = computed(() => tre.value.filter((p: { currency: string }) => p.cu
 
     <!-- Not open yet -->
     <section v-else-if="data && !data.open" class="card intro">
-      <div class="ix"><h3>Open your money account</h3><p class="sub">Hold dollars, USDC and naira, pay anyone worldwide, and earn on idle cash. Run by Aidi Wealth.</p>
-        <ul class="pts"><li><b>Runway in dollars</b><span>Keep cash in US dollars and USDC, and change naira when you need to.</span></li><li><b>Pay anyone</b><span>Contractors and suppliers, to a bank or a USDC/USDT wallet.</span></li><li><b>Receive from investors</b><span>Your own US account number; wires arrive as USDC.</span></li><li><b>Treasury</b><span>Fixed-rate plans of 3, 6 or 12 months on idle cash.</span></li></ul>
-        <button v-if="canMove" class="btn" type="button" :disabled="!!busy || !(data.available?.US || data.available?.NG)" @click="act('open')">{{ busy === 'open' ? 'Opening…' : 'Open money account' }}</button>
-        <p v-if="!(data.available?.US || data.available?.NG)" class="sub">Coming soon.</p><p v-else-if="!canMove" class="sub">Ask a company admin to open it.</p></div>
-      <div class="px"><b>Pricing</b><dl><dt>Money account</dt><dd>{{ price.addon ? cur(price.addon) + ' / month' : 'Included' }}</dd><dt>Conversions</dt><dd>{{ price.fee ? price.fee + '% each' : 'No fee' }}</dd><dt>Sends</dt><dd>Network fee only</dd><dt>Treasury</dt><dd>Fixed rate, set per term</dd></dl></div>
+      <div class="ix"><h3>Open Aidi Money</h3><p class="sub">{{ us ? 'A US dollar account for your company, with USDC, payouts and your own account number.' : 'Naira and stablecoins for your company: receive, hold, convert and pay.' }}</p>
+        <ul class="pts"><li v-for="[t, d] in POINTS" :key="t"><b>{{ t }}</b><span>{{ d }}</span></li></ul>
+        <button v-if="canMove" class="btn" type="button" :disabled="!!busy" @click="act('open')">{{ busy === 'open' ? 'Opening…' : 'Open Aidi Money' }}</button>
+        <p v-else class="sub">Ask a company admin to open it.</p></div>
+      <div class="px"><b>Pricing</b><dl><dt>Aidi Money</dt><dd>{{ price.addon ? cur(price.addon) + ' / month' : 'Included' }}</dd><dt>{{ us ? 'Money in and out' : 'Conversions' }}</dt><dd>{{ price.fee ? price.fee + '% each' : 'No fee' }}</dd><dt>Sends</dt><dd>Network fee only</dd></dl></div>
     </section>
 
     <!-- Opening -->
     <section v-else-if="data && !data.live" class="g">
       <div class="card">
-        <div class="hd"><div><h3>{{ data.suspended ? 'Your money account is paused' : 'Opening your money account' }}</h3><p class="sub">{{ data.suspended ? 'The monthly fee could not be collected. Top up your wallet in Billing and it reopens.' : data.status === 'paused' ? 'Paused by Aidi. We will be in touch.' : 'A few steps, then your account details appear here.' }}</p></div><span class="pill w">{{ done }} of {{ data.steps.length }} done</span></div>
+        <div class="hd"><div><h3>{{ data.suspended ? 'Aidi Money is paused' : 'Opening Aidi Money' }}</h3><p class="sub">{{ data.suspended ? 'The monthly fee could not be collected. Top up your wallet in Billing and it reopens.' : data.status === 'paused' ? 'Paused by Aidi. We will be in touch.' : 'A few steps, then your account details appear here.' }}</p></div><span class="pill w">{{ done }} of {{ data.steps.length }} done</span></div>
         <div class="stp">
           <div v-for="s in data.steps" :key="s.k" class="st" :class="{ ok: s.done, nx: s.k === nextK }">
             <span class="cb">{{ s.done ? '✓' : '' }}</span><div class="tx"><b>{{ s.t }}</b><em>{{ s.d }}</em></div>
@@ -48,18 +52,19 @@ const treNgn = computed(() => tre.value.filter((p: { currency: string }) => p.cu
         </div>
         <p v-if="data.bridge_links" class="sub">Done it already? <button class="lk" type="button" :disabled="!!busy" @click="act('bridge_refresh')">{{ busy === 'bridge_refresh' ? 'Checking…' : 'Check again' }}</button></p>
       </div>
-      <div class="card px"><b>Pricing</b><dl><dt>Money account</dt><dd>{{ price.addon ? cur(price.addon) + ' / month' : 'Included' }}</dd><dt>Conversions</dt><dd>{{ price.fee ? price.fee + '% each' : 'No fee' }}</dd><dt>Sends</dt><dd>Network fee only</dd><dt>Treasury</dt><dd>Fixed rate, set per term</dd></dl></div>
+      <div class="card px"><b>Pricing</b><dl><dt>Aidi Money</dt><dd>{{ price.addon ? cur(price.addon) + ' / month' : 'Included' }}</dd><dt>{{ us ? 'Money in and out' : 'Conversions' }}</dt><dd>{{ price.fee ? price.fee + '% each' : 'No fee' }}</dd><dt>Sends</dt><dd>Network fee only</dd></dl></div>
     </section>
 
     <!-- Open -->
     <template v-else-if="data">
       <div class="strip">
-        <div><span>Money account</span><b>{{ cur(data.totals?.usd ?? 0, 'USD') }}</b><em>US dollars, USDC and USDT</em></div>
-        <div v-if="country === 'NG' || data.totals?.ngn"><span>Naira</span><b>{{ cur(data.totals?.ngn ?? 0, 'NGN') }}</b><em>held for you</em></div>
-        <div><span>Treasury</span><b>{{ cur(treUsd, 'USD') }}<template v-if="treNgn"> · {{ cur(treNgn, 'NGN') }}</template></b><em>{{ tre.length ? tre.length + ' plan' + (tre.length === 1 ? '' : 's') + ' earning a fixed rate' : 'No plans yet' }}</em></div>
-        <div><span>Who holds it</span><b class="sm2">{{ country === 'NG' ? 'Aidi Technology Ltd' : 'Aidi Wealth LLC' }}</b><em>with a regulated custodian</em></div>
+        <div><span>{{ us ? 'Balance' : 'Stablecoins' }}</span><b>{{ cur(data.totals?.usd ?? 0, 'USD') }}</b><em>{{ us ? 'USDC, worth US dollars one for one' : 'USDC and USDT' }}</em></div>
+        <div v-if="!us"><span>Naira</span><b>{{ cur(data.totals?.ngn ?? 0, 'NGN') }}</b><em>ready to send or convert</em></div>
+        <div v-if="!us && data.treasury?.on"><span>Treasury</span><b>{{ cur(treNgn, 'NGN') }}</b><em>{{ tre.length ? tre.length + ' plan' + (tre.length === 1 ? '' : 's') : 'No plans yet' }}</em></div>
+        <div><span>Held by</span><b class="sm2">{{ us ? 'Bridge, in your name' : 'Aidi Technology Ltd' }}</b><em>{{ us ? 'A licensed partner. Aidi never holds it.' : 'Stablecoins with a qualified custodian' }}</em></div>
       </div>
       <StableWallet api="/api/money" :preview="!canMove" />
+      <section v-if="data.invite" class="card inv"><div><b>Aidi, by invitation</b><p class="sub">Private wealth management for founders: your personal investments, plan and accounts in one place.</p></div><a class="btn secondary sm" :href="data.invite.url" target="_blank" rel="noopener">See Aidi</a></section>
     </template>
   </div>
 </template>
@@ -82,4 +87,5 @@ dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; 
 .strip > div { padding: 18px 22px; border-left: 1px solid var(--c-rule); display: flex; flex-direction: column; gap: 4px; min-width: 0; } .strip > div:first-child { border-left: 0; }
 .strip span { font-size: 12.5px; color: var(--c-muted); } .strip b { font-size: 22px; line-height: 30px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .strip b.sm2 { font-size: 16px; } .strip em { font-style: normal; font-size: 12px; color: var(--c-muted); }
 @media (max-width: 860px) { .intro, .g, .pts { grid-template-columns: 1fr; } .intro .px { border-left: 0; padding-left: 0; border-top: 1px solid var(--c-rule); padding-top: 16px; } .strip > div { border-left: 0; border-top: 1px solid var(--c-rule); } .strip > div:first-child { border-top: 0; } }
+.inv { display: flex; justify-content: space-between; align-items: center; gap: 16px; } .inv b { font-size: 14px; }
 </style>

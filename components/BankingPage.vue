@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { UpAcc, LiveData } from '~/components/BankAccounts.vue'
-// Banking: every bank transaction in one ledger (bank feed and uploaded statements; Fincra later), where the
+// Banking: every bank transaction in one ledger (bank feed and uploaded statements), where the
 // money goes by category and vendor, and the cut list — recurring payments ranked by the runway they would give back.
 // Read-only: Finvry never holds or moves money.
 // Finvry: the company (or its group) chosen with the switcher at the top. Aidi OS (aidi): any Aidi company or the whole
@@ -16,11 +16,12 @@ const route = useRoute(), router = useRouter()
 // Reconcile now lives in Transactions (pick a month); old links to ?t=reconcile open it there.
 const tab = computed(() => (String(route.query.t) === 'reconcile' ? 'txns' : ['spend', 'txns', 'cut', 'money', 'treasury', 'perks'].includes(String(route.query.t)) ? String(route.query.t) : 'overview'))
 const go = (t: string) => router.replace({ query: { ...route.query, t: t === 'overview' ? undefined : t } })
-// Finvry only: the money account and treasury (run by Aidi Wealth), shown once Aidi has switched it on for the country.
+// Aidi Business only: Aidi Money and (Nigeria) treasury, shown only where switched on; otherwise not there at all.
 const moneyOn = ref(false)
-onMounted(async () => { if (props.aidi) return; try { const m = await $fetch<{ open?: boolean; available?: { US?: boolean; NG?: boolean } }>('/api/money'); moneyOn.value = !!m.open || !!m.available?.US || !!m.available?.NG } catch { /* not available */ } })
+const treasuryOn = ref(false)
+onMounted(async () => { if (props.aidi) return; try { const m = await $fetch<{ open?: boolean; available?: boolean; treasury_available?: boolean }>('/api/money'); moneyOn.value = !!m.open || !!m.available; treasuryOn.value = !!m.treasury_available } catch { /* not available */ } })
 const canMoveMoney = computed(() => (meUp.value?.roles ?? []).some((r: string) => r === 'admin' || r === 'gp'))
-const tabsShown = computed(() => ([['overview', 'Overview'], ['spend', 'Spend'], ['txns', 'Transactions'], ['cut', 'Cut list'], ['money', 'Money'], ['treasury', 'Treasury'], ['perks', 'Perks']] as const).filter(([k]) => (k !== 'perks' || perksOn.value) && ((k !== 'money' && k !== 'treasury') || moneyOn.value)))
+const tabsShown = computed(() => ([['overview', 'Overview'], ['spend', 'Spend'], ['txns', 'Transactions'], ['cut', 'Cut list'], ['money', 'Money'], ['treasury', 'Treasury'], ['perks', 'Perks']] as const).filter(([k]) => (k !== 'perks' || perksOn.value) && (k !== 'money' || moneyOn.value) && (k !== 'treasury' || treasuryOn.value)))
 const co = await useCoScope()
 const entsQ = useFetch<{ id: string; name: string }[]>('/api/entities', { key: 'aidi-entities-mine', query: { mine: '1' }, immediate: !!props.aidi, default: () => [] })
 const { data: ents } = entsQ

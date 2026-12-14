@@ -1,6 +1,6 @@
 // Finvry money account actions. Opening, Bridge checks and treasury are handled here; balance actions (receive, send,
 // convert, naira in and out, US dollars) are the same as a wealth client's (wm-invest.ts), for the company's account.
-const MOVE = /^(stable_|bridge_)/
+const MOVE = /^(stable_|bridge_|nomba_|wallet_)/
 export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'admin', 'gp')
   const org = (await currentOrg())!

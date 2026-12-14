@@ -1,33 +1,27 @@
-// Pay for trading from money already with Aidi: stablecoins (USDT/USDC at $1), the US dollar wallet, or naira
-// (bought as USDT through Busha at a locked price first). The client's balance is taken off here and the same amount
+// Nigerian customers only (Aidi Technology Limited). US customers fund trading from their own bank, never through Aidi.
+// Pay for trading from stablecoins already held with Aidi (USDT/USDC at $1); naira is converted to a stablecoin first. The client's balance is taken off here and the same amount
 // in dollars is moved into their trading account from Aidi's own trading account (an Alpaca cash journal). Up to the
 // amount set in Wealth → Settings it goes straight through; above it, staff approve it (client → Accounts).
 // Aidi keeps the coins or dollars taken off; they are Aidi's own and refill Aidi's trading account.
 import type { Stable } from '~/server/utils/stable'
 
-export type FundSrc = Stable | 'USD' | 'NGN'
-export const FUND_SOURCES: FundSrc[] = ['USDT', 'USDC', 'USD', 'NGN']
-const quotes = new Map<string, { clientId: string; src: FundSrc; pay: number; usd: number; fee: number; busha?: string; exp: number }>()
+export type FundSrc = Stable
+export const FUND_SOURCES: FundSrc[] = ['USDT', 'USDC']
+const quotes = new Map<string, { clientId: string; src: FundSrc; pay: number; usd: number; fee: number; exp: number }>()
 export const firmAccount = () => String((useRuntimeConfig() as unknown as Record<string, string>).alpacaFirmAccountId || '')
 const round2 = (v: number) => Math.floor(v * 100) / 100
 
 export async function tradeFundQuote(clientId: string, src: FundSrc, amount: number, feePct: number) {
   if (!(amount > 0)) throw apiError('invalid', 'Enter an amount.')
   if (!firmAccount()) throw apiError('off', 'Paying from your balance is not set up yet.', 400)
-  let pay = amount, usd: number, busha: string | undefined
-  if (src === 'NGN') {
-    if (amount > await walletAvailable(clientId, 'NGN')) throw apiError('invalid', 'That is more than your available naira.')
-    const q = await stableQuote(clientId, 'buy', 'USDT', amount); busha = q.token; usd = q.get; pay = q.pay
-  } else {
-    if (amount > await walletAvailable(clientId, src)) throw apiError('invalid', 'That is more than your available ' + src + '.')
-    usd = amount
-  }
+  if (amount > await walletAvailable(clientId, src)) throw apiError('invalid', 'That is more than your available ' + src + '.')
+  const pay = amount, usd = amount
   const fee = round2(usd * (Math.max(0, feePct) / 100)), net = round2(usd - fee)
   if (!(net >= 1)) throw apiError('invalid', 'The amount is too small. The minimum is $1.')
-  const token = randomToken().slice(0, 24), life = src === 'NGN' ? 30_000 : 120_000
+  const token = randomToken().slice(0, 24), life = 120_000
   for (const [k, v] of quotes) if (v.exp < Date.now()) quotes.delete(k)
-  quotes.set(token, { clientId, src, pay, usd: net, fee, busha, exp: Date.now() + life })
-  return { token, src, pay, usd: net, fee, rate: src === 'NGN' ? pay / (net + fee) : 1, expires_at: new Date(Date.now() + life).toISOString() }
+  quotes.set(token, { clientId, src, pay, usd: net, fee, exp: Date.now() + life })
+  return { token, src, pay, usd: net, fee, rate: 1, expires_at: new Date(Date.now() + life).toISOString() }
 }
 
 // Confirm: take the balance off, then move the dollars in (or leave it for staff above the automatic limit).
@@ -38,11 +32,10 @@ export async function tradeFundConfirm(clientId: string, token: string, userId: 
   const acc = (await providerRow(clientId, 'alpaca'))?.external_id
   if (!acc) throw apiError('invalid', 'Open your trading account first.')
   // Naira: buy the USDT first (at the locked price); it is then paid in like any USDT.
-  let src: FundSrc = q.src, pay = q.pay
-  if (q.src === 'NGN') { const c = await stableConvert(clientId, q.busha!, userId, stableDaily); src = 'USDT'; pay = Number(c.received ?? q.usd + q.fee) }
+  const src: FundSrc = q.src, pay = q.pay
   if (pay > await walletAvailable(clientId, src)) throw apiError('invalid', 'That is more than your available ' + src + '.')
   const auto = autoMax > 0 && q.usd <= autoMax
-  const detail = { trade: { to: 'alpaca', account: acc, usd: q.usd, fee: q.fee, from: q.src, ...(q.src === 'NGN' ? { naira: q.pay } : {}) } }
+  const detail = { trade: { to: 'alpaca', account: acc, usd: q.usd, fee: q.fee, from: q.src } }
   const row = (await db().query<{ id: string }>("INSERT INTO wm.wallet_txns (client_id, currency, kind, amount, status, source, detail, created_by) VALUES ($1,$2,'withdrawal',$3,'requested','trading',$4,$5) RETURNING id", [clientId, src, pay, JSON.stringify(detail), userId])).rows[0]!
   if (!auto) { wmAlert(clientId, 'asked to move ' + q.usd.toLocaleString('en-US', { style: 'currency', currency: 'USD' }) + ' into trading from ' + q.src, [['Action', 'Approve in Wealth → client → Accounts (Move to trading)']]); return { id: row.id, state: 'review', usd: q.usd } }
   return { id: row.id, ...(await tradeFundSend(row.id, userId)), usd: q.usd }

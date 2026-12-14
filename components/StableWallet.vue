@@ -2,11 +2,13 @@
 // Stablecoins (USDT and USDC in custody), laid out like a wallet app: the balance in dollars, a tile for each coin, and
 // Receive · Send · Convert. Receive: pick the network, then the address as text and as a QR code. Send: only to saved
 // addresses that have passed their waiting time, within the daily limit; saving an address needs the authenticator
-// code. Convert: naira ↔ stablecoin at a locked price. Staff see the same, read-only, plus Send via BitGo / Reject on
+// code. Convert: naira ↔ stablecoin at a locked price (Nigeria). Staff see the same, read-only, plus Send via BitGo / Reject on
 // requests. Data and actions are the investing API's (stable_* actions).
 import QRCode from 'qrcode'
 const props = defineProps<{ api: string; staff?: boolean; preview?: boolean }>()
 const { data, refresh } = await useFetch<Record<string, any>>(() => props.api, { key: 'inv-' + props.api })
+// US customers: the money is in their own Bridge account; sends go straight to Bridge (no staff step, no new addresses).
+const ownName = computed(() => data.value?.stable?.held_by === 'bridge')
 interface St { convert: boolean; deposits: boolean; hold_hours: number; daily: number; balances: Record<string, number>; networks: { id: string; asset: string; network: string; address: string | null }[]; allowlist: { id: string; asset: string; network: string; address: string; label: string | null; usable_from: string }[]; txns: Record<string, any>[] }
 const st = computed(() => (data.value?.stable ?? null) as St | null)
 const COINS = [{ c: 'USDT', name: 'Tether' }, { c: 'USDC', name: 'USD Coin' }]
@@ -59,9 +61,9 @@ const usedToday = computed(() => (st.value?.txns ?? []).filter((t) => COINS.some
 async function send() {
   const a = saved.value.find((x) => x.id === pick.value)
   if (!a || !Number(amount.value)) return
-  if (!await askConfirm('Send ' + amount.value + ' ' + a.asset + ' to ' + (a.label ? a.label + ' (' + short(a.address) + ')' : short(a.address)) + ' on ' + cap(a.network) + '? Check the address carefully: crypto sent to a wrong address cannot be recovered.')) return
+  if (a.network === 'ach' ? !await askConfirm('Send $' + amount.value + ' to ' + (a.label ?? 'your bank') + '? It arrives by ACH, usually in 1 to 2 working days.') : !await askConfirm('Send ' + amount.value + ' ' + a.asset + ' to ' + (a.label ? a.label + ' (' + short(a.address) + ')' : short(a.address)) + ' on ' + cap(a.network) + '? Check the address carefully: crypto sent to a wrong address cannot be recovered.')) return
   const r = await act('stable_withdraw', { asset: a.asset, allow_id: a.id, amount: Number(amount.value) })
-  if (r) { ok.value = 'Requested. We review it, then our custodian sends it.'; amount.value = '' }
+  if (r) { ok.value = ownName.value ? 'Sent. It shows below as it moves.' : 'Requested. We review it, then our custodian sends it.'; amount.value = '' }
 }
 const add = reactive({ open: false, network: '', address: '', label: '', code: '' })
 watchEffect(() => { if (!nets(coin.value).some((n) => n.network === add.network)) add.network = nets(coin.value)[0]?.network ?? '' })
@@ -72,7 +74,7 @@ async function removeAddress(id: string) { if (await askConfirm('Remove this sav
 const cv = reactive({ dir: 'buy' as 'buy' | 'sell', amount: '' as string | number, quote: null as null | { token: string; pay: number; get: number; rate: number; expires_at: string } })
 const left = ref(0); let qt: ReturnType<typeof setInterval> | undefined
 onBeforeUnmount(() => clearInterval(qt))
-async function quote() { cv.quote = null; const r = await act('stable_quote', { dir: cv.dir, asset: coin.value, amount: Number(cv.amount) }); if (r?.quote) { cv.quote = r.quote; clearInterval(qt); const tick = () => { left.value = Math.max(0, Math.round((Date.parse(cv.quote!.expires_at) - Date.now()) / 1000)); if (!left.value) clearInterval(qt) }; tick(); qt = setInterval(tick, 1000) } }
+async function quote() { cv.quote = null; const r = await act('stable_quote', { asset: coin.value, amount: Number(cv.amount) }); if (r?.quote) { cv.quote = r.quote; clearInterval(qt); const tick = () => { left.value = Math.max(0, Math.round((Date.parse(cv.quote!.expires_at) - Date.now()) / 1000)); if (!left.value) clearInterval(qt) }; tick(); qt = setInterval(tick, 1000) } }
 async function convert() { if (!cv.quote) return; const r = await act('stable_convert', { token: cv.quote.token }); cv.quote = null; if (r) { ok.value = 'Done: ' + Number(r.received).toLocaleString('en-US') + ' ' + r.get_currency + ' added.'; cv.amount = '' } }
 
 // Activity: this wallet's movements, newest first.
@@ -96,7 +98,7 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
     <template v-else>
       <section class="pn">
         <div class="hd">
-          <div><span class="lb">Stablecoin balance</span><b class="big">{{ usd(total) }}</b><span class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>Held for {{ staff ? 'the client' : 'you' }} with a regulated custodian<i>·</i>1 USDT or USDC ≈ $1</span></div>
+          <div><span class="lb">Stablecoin balance</span><b class="big">{{ usd(total) }}</b><span class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>{{ ownName ? 'Held by Bridge in ' + (staff ? 'the client\'s' : 'your') + ' own name' : 'Held for ' + (staff ? 'the client' : 'you') + ' with a regulated custodian' }}<i>·</i>{{ ownName ? '1 USDC ≈ $1' : '1 USDT or USDC ≈ $1' }}</span></div>
           <div v-if="modes.length" class="seg" role="tablist"><button v-for="[k, ic, l] in modes" :key="k" type="button" role="tab" :class="{ on: mode === k }" :aria-selected="mode === k" @click="mode = k; msg = ''; ok = ''">{{ ic }} {{ l }}</button></div>
         </div>
         <div class="coins">
@@ -117,7 +119,7 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
             <div class="skv"><span>{{ staff ? 'Their address' : 'Your address' }}</span></div>
             <div class="ab"><code><i v-for="(g, k) in groups(addr)" :key="k">{{ g }}</i></code><button class="btn sm cp" type="button" @click="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M16 8V4H4v12h4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>{{ copied ? 'Copied' : 'Copy' }}</button></div>
             <ol class="how"><li><b>1</b>Copy the address or scan the code</li><li><b>2</b>Send {{ coin }} from your exchange or wallet, choosing <strong>{{ netName(vault?.network ?? '') }}</strong></li><li><b>3</b>It shows here once the network confirms it, usually within minutes</li></ol>
-            <button v-if="!staff" class="lk" type="button" :disabled="!!busy" @click="showAddress(true)">{{ busy === 'stable_address' ? 'Creating…' : 'Use a new address' }}</button>
+            <button v-if="!staff && !ownName" class="lk" type="button" :disabled="!!busy" @click="showAddress(true)">{{ busy === 'stable_address' ? 'Creating…' : 'Use a new address' }}</button>
           </div>
         </div>
         <div v-else class="emp box"><span class="ei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" v-html="ICON.down" /></span>
@@ -144,7 +146,7 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
         </button>
         <p v-if="!saved.length" class="mut">{{ staff ? 'No saved addresses for ' + coin + '.' : 'No saved addresses for ' + coin + ' yet. Add one below; it can be used after ' + st.hold_hours + ' hours.' }}</p>
         <div v-if="!staff && saved.length" class="amt"><label class="ib"><input v-model="amount" type="number" min="1" step="any" placeholder="Amount" aria-label="Amount"><b>{{ coin }}</b></label><span class="mut">Available {{ num(avail) }}</span><button class="btn sm" type="button" :disabled="!!busy || !pick || !Number(amount) || Number(amount) > avail" @click="send">{{ busy === 'stable_withdraw' ? 'Sending…' : 'Review and send' }}</button></div>
-        <template v-if="st.daily"><div class="lim"><span>Today {{ num(usedToday, 0) }} of {{ num(st.daily, 0) }} {{ staff ? '' : coin }}</span><span>Sends are approved by our custodian before they go</span></div><div class="bar"><i :style="{ width: Math.min(100, (usedToday / st.daily) * 100) + '%' }" /></div></template>
+        <template v-if="st.daily"><div class="lim"><span>Today {{ num(usedToday, 0) }} of {{ num(st.daily, 0) }} {{ staff ? '' : coin }}</span><span>{{ ownName ? 'Sends go as soon as you confirm' : 'Sends are approved by our custodian before they go' }}</span></div><div class="bar"><i :style="{ width: Math.min(100, (usedToday / st.daily) * 100) + '%' }" /></div></template>
         <template v-if="!staff">
           <p class="mut"><button class="lk" type="button" @click="add.open = !add.open">{{ add.open ? 'Close' : '+ Add a withdrawal address' }}</button> · needs your authenticator code; usable after {{ st.hold_hours }} hours</p>
           <div v-if="add.open" class="addf">
@@ -161,7 +163,7 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
       <!-- Convert -->
       <section v-else-if="mode === 'conv'" class="pn">
         <h3>Convert</h3>
-        <div class="chips"><button type="button" class="chip" :class="{ on: cv.dir === 'buy' }" @click="cv.dir = 'buy'; cv.quote = null">Naira → {{ coin }}</button><button type="button" class="chip" :class="{ on: cv.dir === 'sell' }" @click="cv.dir = 'sell'; cv.quote = null">{{ coin }} → Naira</button></div>
+        <p class="cvn">Naira from your naira account buys {{ coin }} through Busha. To turn {{ coin }} into naira, use Cash out.</p>
         <div class="amt"><label class="ib"><input v-model="cv.amount" type="number" min="1" step="any" placeholder="Amount" aria-label="Amount" @input="cv.quote = null"><b>{{ cv.dir === 'buy' ? 'NGN' : coin }}</b></label><button class="btn secondary sm" type="button" :disabled="!!busy || !Number(cv.amount)" @click="quote">{{ busy === 'stable_quote' ? 'Getting price…' : 'Get price' }}</button></div>
         <div v-if="cv.quote" class="qt"><span>You pay <b>{{ cv.quote.pay.toLocaleString('en-US') }} {{ cv.dir === 'buy' ? 'NGN' : coin }}</b> and get <b>{{ cv.quote.get.toLocaleString('en-US', { maximumFractionDigits: 4 }) }} {{ cv.dir === 'buy' ? coin : 'NGN' }}</b> · rate {{ cv.quote.rate.toLocaleString('en-US') }}</span>
           <span class="mut">{{ left ? 'Price held for ' + left + 's' : 'Price expired; get a new one' }}</span><button class="btn sm" type="button" :disabled="!!busy || !left" @click="convert">{{ busy === 'stable_convert' ? 'Converting…' : 'Convert' }}</button></div>
@@ -180,6 +182,7 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
         <div v-if="!rows.length" class="emp"><span class="ei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" v-html="ICON.flow" /></span><b>No stablecoin activity yet</b><span>Deposits, sends and conversions show here.</span></div>
       </section>
     </template>
+    <p v-if="data?.disclosure" class="disc">{{ data.disclosure }}</p>
   </div>
 </template>
 <style scoped>
@@ -228,4 +231,6 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
 .emp { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; text-align: center; color: var(--c-muted); font-size: 12.5px; } .emp b { color: var(--c-ink); font-size: 14px; } .emp.box { border: 1px solid var(--c-rule-strong); padding: 28px; }
 .ei { width: 46px; height: 46px; border-radius: 50%; background: var(--c-paper-2); display: flex; align-items: center; justify-content: center; color: var(--c-ink-soft); } .ei svg { width: 20px; height: 20px; }
 @media (max-width: 760px) { .coins, .rc, .addf { grid-template-columns: 1fr; } .qw { margin: 0 auto; } .seg { width: 100%; } .seg button { flex: 1; padding: 8px 6px; } .sa { grid-template-columns: 36px minmax(0, 1fr) auto; } .sa .tag { display: none; } }
+.disc { margin: 4px 0 0; font-size: 11.5px; color: var(--c-muted); line-height: 1.5; }
+.cvn { margin: 0 0 10px; font-size: 12.5px; color: var(--c-muted); }
 </style>

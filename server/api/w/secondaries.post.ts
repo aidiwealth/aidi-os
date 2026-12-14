@@ -4,6 +4,7 @@ import { z } from 'zod'
 export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'wealth_client')
   const client = await wmClientOfUser(user.userId)
+  if (!(await fundOffersOn(client))) throw apiError('not_found', 'Not found', 404)
   if (!client) throw apiError('not_found', 'Your wealth account is not set up yet.', 404)
   const b = z.object({ id: z.string().uuid(), action: z.enum(['interested', 'withdraw']), amount: z.preprocess((v) => (typeof v === 'string' ? (v.replace(/[,\s$]/g, '') || null) : v), z.coerce.number().min(0).nullable()).optional(), note: z.string().trim().max(1000).optional() }).safeParse(await readBody(event))
   if (!b.success) throw apiError('invalid', 'Check the amount.')

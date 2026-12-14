@@ -16,7 +16,6 @@ const al = computed(() => (inv.value?.enabled?.alpaca ? inv.value.alpaca ?? {} :
 const opened = computed(() => !!al.value?.account?.external_id)
 const status = computed(() => String(al.value?.status ?? al.value?.account?.status ?? '').toUpperCase())
 const ready = computed(() => ['APPROVED', 'ACTIVE'].includes(status.value))
-const fin = computed(() => (inv.value?.enabled?.fincra ? inv.value.fincra ?? null : null))
 const ng = computed(() => props.country === 'NG')
 const bankName = computed(() => (banks.value[0] ? (banks.value[0].institution ?? 'Your bank') + (banks.value[0].mask ? ' ••' + banks.value[0].mask : '') : 'Your bank'))
 const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })

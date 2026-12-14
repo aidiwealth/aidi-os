@@ -10,13 +10,14 @@ export async function investAct(event: H3Event, id: string, user: { userId: stri
   const a = String(b?.action ?? '')
   const s = (k: string, max = 200) => (typeof b?.[k] === 'string' ? (b[k] as string).trim().slice(0, max) : '')
   if (a.startsWith('alpaca') && !r.alpaca) throw apiError('off', 'Investing is not switched on for this account yet.', 400)
-  if (a.startsWith('fincra') && !r.fincra) throw apiError('off', 'The wallet is not switched on for this account.', 400)
+  if ((a.startsWith('wallet_') || a.startsWith('nomba_')) && !r.wallet) throw apiError('off', 'The naira account is not switched on for this account.', 400)
   if (a.startsWith('busha') && !r.busha) throw apiError('off', 'Crypto is not switched on for this account yet.', 400)
   // Stablecoins (USDT/USDC): convert with naira (Busha), deposit address (BitGo), allowlisted withdrawals.
   // Anything unexpected is logged and shown in plain words rather than a bare server error.
   if (a.startsWith('stable_')) try {
     const daily = Number((r.cfg as { stable_daily?: number }).stable_daily ?? 0), hold = Number((r.cfg as { stable_hold_hours?: number }).stable_hold_hours ?? 48)
-    const asset = (STABLE as readonly string[]).includes(s('asset')) ? s('asset') as Stable : 'USDT'
+    const asset = (STABLE as readonly string[]).includes(s('asset')) ? s('asset') as Stable : (r.usdt ? 'USDT' : 'USDC')
+    if (asset === 'USDT' && !r.usdt) throw apiError('off', 'USDT is not available on this account. Use USDC.', 400)
     // Nigeria with Busha rails: naira in (Busha account → coins to BitGo), saved banks, cash out (BitGo → Busha → bank).
     if (a.startsWith('stable_ng_')) {
       if (!r.bushaRails) throw apiError('off', 'Naira in and out is not switched on for this account.', 400)
@@ -35,7 +36,7 @@ export async function investAct(event: H3Event, id: string, user: { userId: stri
     }
     if ((a === 'stable_quote' || a === 'stable_convert') && !r.convert) throw apiError('off', 'Conversion is not switched on for this account.', 400)
     if (a !== 'stable_quote' && a !== 'stable_convert' && !r.stable) throw apiError('off', 'Stablecoin deposits and withdrawals are not switched on for this account.', 400)
-    if (a === 'stable_quote') return { ok: true, quote: await stableQuote(id, s('dir') === 'sell' ? 'sell' : 'buy', asset, Number(b.amount)) }
+    if (a === 'stable_quote') return { ok: true, quote: await stableQuote(id, asset, Number(b.amount)) }
     if (a === 'stable_convert') { const out = await stableConvert(id, s('token', 40), user.userId, daily); await audit({ event, actorUserId: user.userId, action: 'wm.stable_convert', objectType: 'wm_client', objectId: id, detail: out }); return out }
     if (a === 'stable_address') return { ok: true, address: await clientAddress(id, s('vault_id', 40), !!b.fresh) }
     if (a === 'stable_allow_add') {
@@ -54,7 +55,7 @@ export async function investAct(event: H3Event, id: string, user: { userId: stri
   // Pay for trading from balances held with Aidi (stablecoins, dollar or naira wallet): server/utils/trade-fund.ts.
   if (a === 'alpaca_fund_quote' || a === 'alpaca_fund') {
     const tf = r.cfg as { trade_fund?: boolean; trade_fund_fee?: number; trade_fund_auto?: number; stable_daily?: number }
-    if (!tf.trade_fund) throw apiError('off', 'Paying from your balance is not switched on for this account.', 400)
+    if (!tf.trade_fund || r.c.country !== 'NG') throw apiError('off', 'Paying from your balance is not switched on for this account.', 400)
     if (a === 'alpaca_fund_quote') {
       const src = s('source', 4).toUpperCase()
       if (!(FUND_SOURCES as string[]).includes(src)) throw apiError('invalid', 'Choose where to pay from.')
@@ -113,77 +114,43 @@ export async function investAct(event: H3Event, id: string, user: { userId: stri
     await audit({ event, actorUserId: user.userId, action: 'wm.transfer', objectType: 'wm_client', objectId: id, detail: { amount: amt, direction: s('direction') } })
     return { ok: true, transfer: { id: t.id, status: t.status } }
   }
-  if (a === 'fincra_ngn') {
-    if (r.c.country !== 'NG') throw apiError('invalid', 'Naira accounts are for Nigerian clients.')
-    // One naira account per provider: switching to Nomba lets a client with an old Fincra account get a Nomba one.
-    if ((await db().query("SELECT 1 FROM wm.virtual_accounts WHERE client_id = $1 AND currency = 'NGN' AND status <> 'declined' AND provider = $2", [id, r.ngnVia])).rowCount) throw apiError('exists', 'The Naira account is already open.', 409)
+  // A Nomba client's own naira account number, issued at once in their name on their verified BVN.
+  if (a === 'wallet_ngn') {
+    if ((await db().query("SELECT 1 FROM wm.virtual_accounts WHERE client_id = $1 AND currency = 'NGN' AND provider = 'nomba' AND status <> 'declined'", [id])).rowCount) throw apiError('exists', 'Your naira account is already open.', 409)
     if (!r.c.bvn_enc) throw apiError('invalid', 'Complete BVN verification (KYC) first.')
-    const k = r.c.kyc_detail as { name?: string }, names = (k.name || r.c.contact_name || r.c.name).split(/\s+/)
-    // Nomba: the account number is issued at once, in the client's name, on their verified BVN.
-    if (r.ngnVia === 'nomba') {
-      const v = await nombaVirtualAccount({ ref: 'wm' + id.replace(/-/g, ''), name: k.name || r.c.contact_name || r.c.name, bvn: decryptText(r.c.bvn_enc) })
-      const acct = { accountNumber: v.bankAccountNumber, bankName: v.bankName, accountName: v.bankAccountName || v.accountName, accountRef: v.accountRef }
-      await db().query("INSERT INTO wm.virtual_accounts (client_id, currency, fincra_id, status, account, provider, account_number) VALUES ($1,'NGN',NULL,'issued',$2,'nomba',$3) ON CONFLICT (client_id, currency) DO UPDATE SET fincra_id = NULL, status = 'issued', account = EXCLUDED.account, provider = 'nomba', account_number = EXCLUDED.account_number, reason = NULL, updated_at = now()", [id, JSON.stringify(acct), v.bankAccountNumber])
-      await audit({ event, actorUserId: user.userId, action: 'wm.virtual_account', objectType: 'wm_client', objectId: id, detail: { provider: 'nomba', currency: 'NGN' } })
-      return { ok: true, status: 'issued' }
-    }
-    const v = await fincra('/profile/virtual-accounts/requests', 'POST', { currency: 'NGN', accountType: 'individual', KYCInformation: { firstName: names[0], lastName: names[names.length - 1], email: r.c.email ?? undefined, bvn: decryptText(r.c.bvn_enc) }, merchantReference: 'wm-' + id.slice(0, 8) + '-ngn' })
-    const d = v.data ?? {}
-    await db().query("INSERT INTO wm.virtual_accounts (client_id, currency, fincra_id, status, account) VALUES ($1,'NGN',$2,$3,$4) ON CONFLICT (client_id, currency) DO UPDATE SET fincra_id = EXCLUDED.fincra_id, status = EXCLUDED.status, account = EXCLUDED.account, reason = NULL, updated_at = now()", [id, d._id ?? d.id ?? null, d.status ?? 'pending', JSON.stringify(d.accountInformation ?? {})])
-    return { ok: true, status: d.status }
-  }
-  if (a === 'fincra_usd') {
-    if ((await db().query("SELECT 1 FROM wm.virtual_accounts WHERE client_id = $1 AND currency = 'USD' AND status <> 'declined'", [id])).rowCount) throw apiError('exists', 'A USD account has already been requested.', 409)
-    const need = ['first_name', 'last_name', 'birth_date', 'phone', 'nationality', 'occupation', 'employment_status', 'source_of_income', 'street', 'number', 'city', 'state', 'zip', 'country', 'doc_number', 'doc_issued', 'doc_expiry', 'income_lower', 'income_upper']
-    if (need.some((x) => !s(x))) throw apiError('invalid', 'Fill in every field, including passport details and address.')
-    const docs = (await db().query<{ kind: string; storage_key: string }>("SELECT p.kind, d.storage_key FROM wm.profile_docs p JOIN core.documents d ON d.id = p.document_id WHERE p.client_id = $1 AND p.kind IN ('passport','proof_of_address') ORDER BY p.created_at DESC", [id])).rows
-    const passport = docs.find((x) => x.kind === 'passport'), proof = docs.find((x) => x.kind === 'proof_of_address')
-    if (!passport || !proof) throw apiError('invalid', 'Upload a passport and a proof of address from the last 3 months (utility bill or bank statement) first.')
-    const url = async (key: string) => signedGetUrl({ key, filename: key.split('/').pop() ?? 'document', seconds: 7 * 24 * 3600 })
-    const tax = s('tax_country', 2).toUpperCase() || (r.c.country === 'US' ? 'US' : 'NG')
-    const v = await fincra('/profile/virtual-accounts/requests', 'POST', { currency: 'USD', accountType: 'individual', meansOfId: [await url(passport.storage_key)], utilityBill: await url(proof.storage_key), bankStatement: await url(proof.storage_key), merchantReference: 'wm-' + id.slice(0, 8) + '-usd',
-      KYCInformation: { firstName: s('first_name'), lastName: s('last_name'), email: r.c.email, phone: s('phone', 30), birthDate: s('birth_date', 10), nationality: s('nationality', 2).toUpperCase(), occupation: s('occupation'), employmentStatus: s('employment_status'), sourceOfIncome: s('source_of_income'), accountDesignation: 'Personal savings and investments', taxCountry: tax, ...(tax === 'US' ? { taxNumber: s('tax_number', 20) } : {}),
-        incomeBand: { lower: s('income_lower', 20), upper: s('income_upper', 20) }, address: { street: s('street'), number: s('number', 20), city: s('city'), state: s('state'), zip: s('zip', 12), countryOfResidence: s('country', 2).toUpperCase() },
-        document: { type: 'passport', number: s('doc_number', 30), issuedCountryCode: s('doc_country', 2).toUpperCase() || s('nationality', 2).toUpperCase(), issuedBy: 'government', issuedDate: s('doc_issued', 10), expirationDate: s('doc_expiry', 10) } },
-      monthlyTransactionCount: s('monthly_count', 10) || '5', monthlyTransactionVolume: s('monthly_volume', 20) || '5000' })
-    const d = v.data ?? {}
-    await db().query("INSERT INTO wm.virtual_accounts (client_id, currency, fincra_id, status) VALUES ($1,'USD',$2,$3) ON CONFLICT (client_id, currency) DO UPDATE SET fincra_id = EXCLUDED.fincra_id, status = EXCLUDED.status, reason = NULL, account = '{}'::jsonb, updated_at = now()", [id, d._id ?? d.id ?? null, d.status ?? 'pending'])
-    return { ok: true, status: d.status ?? 'pending' }
+    const k = r.c.kyc_detail as { name?: string }
+    const v = await nombaVirtualAccount({ ref: 'wm' + id.replace(/-/g, ''), name: k.name || r.c.contact_name || r.c.name, bvn: decryptText(r.c.bvn_enc) })
+    const acct = { accountNumber: v.bankAccountNumber, bankName: v.bankName, accountName: v.bankAccountName || v.accountName, accountRef: v.accountRef }
+    await db().query("INSERT INTO wm.virtual_accounts (client_id, currency, status, account, provider, account_number) VALUES ($1,'NGN','issued',$2,'nomba',$3) ON CONFLICT (client_id, currency) DO UPDATE SET status = 'issued', account = EXCLUDED.account, provider = 'nomba', account_number = EXCLUDED.account_number, reason = NULL, updated_at = now()", [id, JSON.stringify(acct), v.bankAccountNumber])
+    await audit({ event, actorUserId: user.userId, action: 'wm.virtual_account', objectType: 'wm_client', objectId: id, detail: { provider: 'nomba', currency: 'NGN' } })
+    return { ok: true, status: 'issued' }
   }
   // Nomba: the bank list and the account-name check for naira withdrawals.
-  if (a === 'nomba_banks') { if (r.ngnVia !== 'nomba') return { banks: [] }; return { banks: await nombaBanks() } }
+  if (a === 'nomba_banks') return { banks: await nombaBanks() }
   if (a === 'nomba_lookup') {
-    if (r.ngnVia !== 'nomba') throw apiError('invalid', 'Not available.')
     const num = s('account_number', 10), code = s('bank_code', 8)
     if (!/^\d{10}$/.test(num) || !code) throw apiError('invalid', 'Enter the 10-digit account number and choose the bank.')
     return { account_name: await nombaLookup(num, code) }
   }
-  if (a === 'fincra_withdraw') {
-    const cur = s('currency') === 'USD' ? 'USD' : 'NGN', amt = Number(b.amount)
-    // Naira through Nomba: a checked bank account (code + number, name from the bank), paid out by Nomba.
-    const viaNomba = cur === 'NGN' && r.ngnVia === 'nomba'
-    let detail: Record<string, unknown>
-    if (viaNomba) {
-      const num = s('account_number', 10), code = s('bank_code', 8)
-      if (!(amt > 0) || !/^\d{10}$/.test(num) || !code) throw apiError('invalid', 'Enter the amount, choose the bank and enter the 10-digit account number.')
-      const bank = (await nombaBanks()).find((x) => x.code === code)
-      if (!bank) throw apiError('invalid', 'Choose the bank from the list.')
-      const name = await nombaLookup(num, code)
-      detail = { bank: { code, name: bank.name, number: num, account_name: name }, bank_details: name + ' · ' + bank.name + ' · ' + num }
-    } else {
-      if (!(amt > 0) || !s('bank_details', 500)) throw apiError('invalid', 'Enter the amount and the bank account to pay into.')
-      detail = { bank_details: s('bank_details', 500) }
-    }
+  // Naira out of a Nomba client's account: to a checked bank account (code + number, name from the bank), paid by Nomba.
+  if (a === 'wallet_withdraw') {
+    const cur = 'NGN', amt = Number(b.amount)
+    const num = s('account_number', 10), code = s('bank_code', 8)
+    if (!(amt > 0) || !/^\d{10}$/.test(num) || !code) throw apiError('invalid', 'Enter the amount, choose the bank and enter the 10-digit account number.')
+    const bank = (await nombaBanks()).find((x) => x.code === code)
+    if (!bank) throw apiError('invalid', 'Choose the bank from the list.')
+    const name = await nombaLookup(num, code)
+    const detail: Record<string, unknown> = { bank: { code, name: bank.name, number: num, account_name: name }, bank_details: name + ' · ' + bank.name + ' · ' + num }
     // Available = confirmed money less withdrawals already asked for and not yet settled.
     const bal = Number((await db().query<{ b: string }>("SELECT coalesce(sum(CASE WHEN status = 'confirmed' THEN (CASE WHEN kind IN ('withdrawal','fee') THEN -amount ELSE amount END) WHEN status = 'requested' AND kind = 'withdrawal' THEN -amount ELSE 0 END), 0)::text AS b FROM wm.wallet_txns WHERE client_id = $1 AND currency = $2", [id, cur])).rows[0]?.b ?? 0)
     if (amt > bal) throw apiError('invalid', 'That is more than your available balance.')
     const tx = (await db().query<{ id: string }>("INSERT INTO wm.wallet_txns (client_id, currency, kind, amount, status, source, detail, created_by) VALUES ($1,$2,'withdrawal',$3,'requested','request',$4,$5) RETURNING id", [id, cur, amt, JSON.stringify(detail), user.userId])).rows[0]!
     // Up to the admin's auto-pay limit (Wealth settings → Nomba), it is paid at once; above it, staff approve it.
     const auto = Number((r.cfg as { nomba_auto?: number }).nomba_auto ?? 0)
-    if (viaNomba && auto > 0 && amt <= auto) {
+    if (auto > 0 && amt <= auto) {
       try { const p = await payWithdrawal(tx.id, user.userId); return { ok: true, paid: p.state } } catch { /* left for staff to pay */ }
     }
-    wmAlert(id, 'asked to withdraw ' + (cur === 'NGN' ? '₦' : '$') + amt.toLocaleString('en-US'), [['Action', viaNomba ? 'Approve and pay it from Wealth → client → Wallet (Pay via Nomba)' : 'Pay out from their wallet']])
+    wmAlert(id, 'asked to withdraw ₦' + amt.toLocaleString('en-US'), [['Action', 'Approve and pay it from Wealth → client → Wallet (Pay via Nomba)']])
     return { ok: true }
   }
 

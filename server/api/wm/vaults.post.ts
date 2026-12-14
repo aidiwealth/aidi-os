@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'admin')
   const body = await readBody(event)
   if (body && typeof body.rotated === 'string') {
-    const p = z.enum(['nomba', 'busha', 'bitgo', 'alpaca', 'fincra', 'plaid']).safeParse(body.rotated)
+    const p = z.enum(['nomba', 'busha', 'bitgo', 'alpaca', 'bridge', 'plaid']).safeParse(body.rotated)
     if (!p.success) throw apiError('invalid', 'Unknown provider.')
     await db().query("UPDATE core.organizations SET settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{wm_keys_rotated}', coalesce(settings->'wm_keys_rotated', '{}'::jsonb) || jsonb_build_object($1::text, now()::date::text)) WHERE id = core.current_org()", [p.data])
     await audit({ event, actorUserId: user.userId, action: 'wm.keys_rotated', objectType: 'organization', detail: { provider: p.data } })

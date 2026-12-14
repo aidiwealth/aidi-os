@@ -31,7 +31,7 @@ const al = computed(() => (props.inv?.enabled?.alpaca ? props.inv.alpaca ?? {} :
 const alOpen = computed(() => !!al.value?.account?.external_id)
 const alStatus = computed(() => String(al.value?.status ?? al.value?.account?.status ?? '').toUpperCase())
 const alReady = computed(() => ['APPROVED', 'ACTIVE'].includes(alStatus.value))
-const fin = computed(() => (props.inv?.enabled?.fincra ? props.inv.fincra ?? null : null))
+const wal = computed(() => (props.inv?.enabled?.wallet ? props.inv.wallet ?? null : null))
 const st = computed(() => props.inv?.stable ?? null)
 const links = computed(() => (props.s.brokerages ?? []) as Record<string, any>[])
 const manual = computed(() => (props.s.accounts ?? []) as Record<string, any>[])
@@ -55,10 +55,9 @@ const investCards = computed<Card[]>(() => {
   const out: Card[] = []
   if (al.value && alOpen.value) out.push({ key: 'alp', kind: 'invest', top: 'Trading', mask: String(al.value.account?.detail?.account_number ?? '').slice(-4), title: props.staff ? 'Alpaca · stocks, ETFs and crypto' : 'Stocks, ETFs and crypto', value: al.value.trading ? Number(al.value.trading.equity) : null, cur: 'USD',
     foot: alReady.value ? (al.value.trading ? fmt(al.value.trading.cash) + ' ready to invest' : 'Open') : alStatus.value === 'ACTION_REQUIRED' ? 'Needs information' : alStatus.value === 'REJECTED' ? 'Not approved' : 'Being checked', tab: 'inv' })
-  if (fin.value) for (const c of (fin.value.currencies ?? []) as string[]) {
-    const va = ((fin.value.accounts ?? []) as Record<string, any>[]).find((x) => x.currency === c && x.account?.accountNumber)
-    out.push({ key: 'w' + c, kind: 'wallet', top: c + ' wallet', mask: va ? String(va.account.accountNumber).slice(-4) : '', title: va ? (va.account.bankName ?? '') + (props.staff ? ' · ' + (fin.value.provider === 'nomba' ? 'Nomba' : 'Fincra') : '') : 'No account number yet', value: Number(fin.value.balances?.[c]?.balance ?? 0), cur: c,
-      foot: fin.value.balances?.[c]?.pending ? fmt(fin.value.balances[c].pending, c) + ' on its way out' : 'Available', tab: 'inv' })
+  if (wal.value) {
+    const va = wal.value.account?.account as Record<string, any> | undefined
+    out.push({ key: 'wNGN', kind: 'wallet', top: 'Naira account', mask: va?.accountNumber ? String(va.accountNumber).slice(-4) : '', title: va?.accountNumber ? (va.bankName ?? '') + (props.staff ? ' · Nomba' : '') : 'No account number yet', value: Number(wal.value.balance ?? 0), cur: 'NGN', foot: 'Available', tab: 'inv' })
   }
   return out
 })
@@ -93,7 +92,7 @@ const counts = computed<Record<Tab, number>>(() => ({ ov: 0, inv: investCards.va
 const steps = computed(() => {
   const s: { t: string; sub: string; done: boolean; tab: Tab }[] = []
   if (al.value) s.push({ t: props.staff ? 'Trading account opened' : 'Open your trading account', sub: alOpen.value ? 'Done' : 'About 5 minutes', done: alOpen.value, tab: 'inv' })
-  else if (fin.value) s.push({ t: props.staff ? 'Wallet account number' : 'Get your account number', sub: 'Add money by bank transfer', done: investCards.value.some((c) => c.mask), tab: 'inv' })
+  else if (wal.value) s.push({ t: props.staff ? 'Wallet account number' : 'Get your account number', sub: 'Add money by bank transfer', done: investCards.value.some((c) => c.mask), tab: 'inv' })
   s.push({ t: props.staff ? 'Bank linked' : 'Link your bank', sub: 'Read-only, live balances', done: banks.value.length > 0, tab: 'bnk' })
   s.push({ t: props.staff ? 'Accounts elsewhere added' : 'Connect accounts elsewhere', sub: 'Schwab, Robinhood, Fidelity…', done: elsewhere.value.length > 0, tab: 'els' })
   if (st.value?.deposits || st.value?.convert) s.push({ t: props.staff ? 'Stablecoin address' : 'Get a stablecoin address', sub: 'USDT and USDC', done: ((st.value.networks ?? []) as Record<string, any>[]).some((n) => n.address) || coins.value.some((x) => x.v > 0), tab: 'stb' })
@@ -111,7 +110,7 @@ const actions = computed(() => {
   const a: { l: string; ic: string; f: () => void; off?: boolean }[] = []
   if (props.staff) return [{ l: 'Add an account', ic: 'plus', f: () => emit('add', '') }]
   if (al.value) a.push({ l: 'Add money', ic: 'plus', f: () => open('inv', 'inv-money'), off: !alReady.value }, { l: 'Invest', ic: 'chart', f: () => open('inv', 'inv-order'), off: !alReady.value })
-  else if (fin.value) a.push({ l: 'Add money', ic: 'plus', f: () => open('inv', 'inv-wallet') }, { l: 'Withdraw', ic: 'up', f: () => open('inv', 'inv-wallet') })
+  else if (wal.value) a.push({ l: 'Add money', ic: 'plus', f: () => open('inv', 'inv-wallet') }, { l: 'Withdraw', ic: 'up', f: () => open('inv', 'inv-wallet') })
   if (st.value?.deposits) a.push({ l: 'Send', ic: 'up', f: () => open('stb'), off: !coins.value.some((x) => x.v > 0) }, { l: 'Receive', ic: 'down', f: () => open('stb') })
   if (st.value?.convert) a.push({ l: 'Convert', ic: 'swap', f: () => open('stb') })
   if (props.canLinkBank && !banks.value.length) a.push({ l: 'Link a bank', ic: 'bank', f: () => emit('linkBank') })
@@ -136,7 +135,7 @@ interface Row { key: string; at: string; title: string; sub: string; amount: num
 const activity = computed<Row[]>(() => {
   const out: Row[] = [], seen = new Set<string>()
   const state = (s: string): Row['state'] => (/^(requested|pending|processing|new|queued|accepted|approved|pending_new|partially_filled|sent)$/i.test(s) ? 'pending' : /^(rejected|failed|canceled|cancelled|returned|expired|refunded)$/i.test(s) ? 'failed' : '')
-  for (const t of [...((fin.value?.txns ?? []) as Record<string, any>[]), ...((st.value?.txns ?? []) as Record<string, any>[])]) {
+  for (const t of [...((wal.value?.txns ?? []) as Record<string, any>[]), ...((st.value?.txns ?? []) as Record<string, any>[])]) {
     if (seen.has(t.id)) continue
     seen.add(t.id)
     const d = (t.detail ?? {}) as Record<string, any>, cur = String(t.currency), amt = Number(t.amount)
@@ -252,16 +251,16 @@ const TABS: [Tab, string, string][] = [['ov', 'Overview', 'grid'], ['inv', 'Trad
     <!-- Trading -->
     <template v-else-if="tab === 'inv'">
       <section class="pn">
-        <div class="ph"><div><b>{{ fin && !al ? 'Aidi wallet' : 'Trading account' }}</b><span>{{ fin && !al ? 'Where you keep naira and dollars with us, and save.' : 'Where you buy and sell with us.' }}</span></div>
+        <div class="ph"><div><b>{{ wal && !al ? 'Aidi wallet' : 'Trading account' }}</b><span>{{ wal && !al ? 'Where you keep naira with us, and save.' : 'Where you buy and sell with us.' }}</span></div>
           <span v-if="al" class="tag" :class="alReady ? 'up' : alOpen ? 'wn' : 'wn'">{{ !alOpen ? 'Not opened yet' : alReady ? 'Open' : alStatus === 'ACTION_REQUIRED' ? 'Needs information' : alStatus === 'REJECTED' ? 'Not approved' : 'Being checked' }}</span></div>
         <div v-if="investCards.length" class="cards">
           <div v-for="c in investCards" :key="c.key" class="cd" :class="c.kind"><span class="ct"><span class="tp">{{ c.top }}</span><span v-if="c.mask" class="mk">•• {{ c.mask }}</span></span><span class="tt">{{ c.title }}</span><b class="vv">{{ c.value == null ? '—' : fmt(c.value, c.cur, 2) }}</b><span class="ft">{{ c.foot }}</span></div>
           <div v-if="al && alOpen && al.trading" class="k3"><div><span>Invested</span><b>{{ fmt(Number(al.trading.equity) - Number(al.trading.cash)) }}</b></div><div><span>Cash ready to invest</span><b>{{ fmt(al.trading.cash) }}</b><em>arrives 1–3 days after you add money</em></div><div><span>Buying power</span><b>{{ fmt(al.trading.buying_power ?? al.trading.cash) }}</b></div></div>
         </div>
         <slot name="investing" />
-        <p v-if="!al && !fin" class="mut">{{ staff ? 'No investing provider is switched on for this client\'s country yet. Turn one on in Wealth → Settings.' : 'Investing is not available on your account yet. Your adviser will tell you when it is.' }}</p>
+        <p v-if="!al && !wal" class="mut">{{ staff ? 'No investing provider is switched on for this client\'s country yet. Turn one on in Wealth → Settings.' : 'Investing is not available on your account yet. Your adviser will tell you when it is.' }}</p>
       </section>
-      <InvestPanel v-if="panelApi && (al || fin || inv?.savings || inv?.enabled?.busha)" :api="panelApi" :staff="panelStaff" :client-id="clientId" :compact="compact" only="alpaca,wallet,crypto,savings" />
+      <InvestPanel v-if="panelApi && (al || wal || inv?.savings || inv?.enabled?.busha)" :api="panelApi" :staff="panelStaff" :client-id="clientId" :compact="compact" only="alpaca,wallet,crypto,savings" />
     </template>
 
     <!-- Banks -->

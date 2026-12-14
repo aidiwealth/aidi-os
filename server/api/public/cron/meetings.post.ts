@@ -41,7 +41,7 @@ export default defineEventHandler(async (event) => {
   // for any connected provider whose rotation date (Wealth settings → Stablecoins) is missing or older.
   const now = new Date()
   if (now.getUTCHours() === 8 && now.getUTCMinutes() < 15) {
-    const ready: Record<string, boolean> = { nomba: nombaReady(), busha: bushaReady(), bitgo: bitgoReady(), alpaca: alpacaReady(), fincra: fincraReady() }
+    const ready: Record<string, boolean> = { nomba: nombaReady(), busha: bushaReady(), bitgo: bitgoReady(), alpaca: alpacaReady(), bridge: bridgeReady() }
     const orgs = (await asPlatform(() => db().query<{ name: string; k: Record<string, string> | null }>("SELECT name, settings->'wm_keys_rotated' AS k FROM core.organizations WHERE kind <> 'company' AND settings ? 'wm_config'"))).rows
     for (const o of orgs) {
       const late = Object.keys(ready).filter((p) => ready[p] && (!o.k?.[p] || Date.now() - Date.parse(o.k[p]!) > 90 * 86400_000))

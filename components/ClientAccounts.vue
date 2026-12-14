@@ -28,13 +28,13 @@ const steps = computed(() => {
     .map(([t, sub], i) => ({ n: i + 1, t, sub, state: st[i] ? 'done' : i === now ? 'now' : 'todo' }))
 })
 const acctLabel = computed(() => (!al.value ? '' : !al.value.account?.external_id ? 'Not opened' : ['APPROVED', 'ACTIVE'].includes(acctStatus.value) ? 'Open' : acctStatus.value ? acctStatus.value.charAt(0) + acctStatus.value.slice(1).toLowerCase().replace(/_/g, ' ') : 'Submitted'))
-const wallet = computed(() => { const b = inv.value?.fincra?.balances as Record<string, { balance: number }> | undefined; if (!b) return null; return Object.entries(b).map(([c, x]) => money(x.balance, c)).join(' · ') || money(0) })
+const wallet = computed(() => (inv.value?.wallet ? money(Number(inv.value.wallet.balance ?? 0), 'NGN') : null))
 // Money in (above the line) and out (below) by month, from the investing account and the wallet.
 const flows = computed(() => {
   const cur = inv.value?.country === 'NG' ? 'NGN' : 'USD', by: Record<string, { in: number; out: number }> = {}
   const add = (d: string, amt: number, dir: 'in' | 'out') => { const m = String(d).slice(0, 7); (by[m] ??= { in: 0, out: 0 })[dir] += amt }
   for (const t of al.value?.transfers ?? []) if (cur === 'USD' && !['CANCELED', 'REJECTED', 'RETURNED'].includes(String(t.status))) add(t.created_at, Number(t.amount), t.direction === 'INCOMING' ? 'in' : 'out')
-  for (const t of inv.value?.fincra?.txns ?? []) if (t.currency === cur && t.status === 'confirmed') add(t.created_at, Number(t.amount), t.kind === 'deposit' ? 'in' : 'out')
+  for (const t of inv.value?.wallet?.txns ?? []) if (t.currency === cur && t.status === 'confirmed') add(t.created_at, Number(t.amount), t.kind === 'deposit' ? 'in' : 'out')
   const ms = Object.keys(by).sort().slice(-12)
   return { cur, labels: ms.map((m) => new Date(m + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' })), series: [{ name: 'Money in', values: ms.map((m) => by[m]!.in) }, { name: 'Money out', values: ms.map((m) => by[m]!.out), down: true }] }
 })

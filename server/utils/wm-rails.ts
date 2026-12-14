@@ -2,7 +2,6 @@
 // settings and its keys are set.
 const rc = () => useRuntimeConfig() as unknown as Record<string, string>
 export const alpacaReady = () => !!(rc().alpacaClientId && rc().alpacaClientSecret)
-export const fincraReady = () => !!rc().fincraApiKey
 export const bushaReady = () => !!rc().bushaApiKey
 async function call<T>(name: string, url: string, init: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(20000) })
@@ -31,11 +30,6 @@ export async function alpacaData<T = any>(path: string) {
   const base = alpacaBase().includes('sandbox') ? 'https://data.sandbox.alpaca.markets' : 'https://data.alpaca.markets'
   return call<T>('Alpaca', base + path, { method: 'GET', headers: { authorization: 'Bearer ' + await alpacaAuth(), accept: 'application/json' } })
 }
-// Fincra: virtual accounts (NGN with BVN, instant; USD in the client's name, reviewed by Fincra). Base URL:
-// NUXT_FINCRA_BASE_URL (sandbox https://sandboxapi.fincra.com, live https://api.fincra.com).
-export function fincra<T = any>(path: string, method = 'GET', body?: unknown) {
-  return call<T>('Fincra', (rc().fincraBaseUrl || 'https://sandboxapi.fincra.com').replace(/\/$/, '') + path, { method, headers: { 'api-key': rc().fincraApiKey, 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
-}
 // Busha (Nigeria crypto): quotes and trades on the firm's Busha business account.
 // Address: NUXT_BUSHA_BASE_URL, else the sandbox when NUXT_BUSHA_ENV=sandbox, else live (api.busha.io). Key: with
 // NUXT_BUSHA_SECRET_KEY set, the bearer token is base64("key:secret") as Busha's docs describe; else the key as given.
@@ -45,23 +39,45 @@ export function busha<T = any>(path: string, method = 'GET', body?: unknown) {
   return call<T>('Busha', base.replace(/\/$/, '') + path, { method, headers: { authorization: 'Bearer ' + bushaToken(), 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
 }
 export async function railsFor(clientId: string) {
-  const c = (await db().query<{ id: string; name: string; country: 'US' | 'NG'; model: string; email: string | null; phone: string | null; contact_name: string | null; bvn_enc: string | null; kyc_detail: Record<string, unknown> }>('SELECT id, name, country, model, email, phone, contact_name, bvn_enc, kyc_detail FROM wm.clients WHERE id = $1', [clientId])).rows[0]
+  const c = (await db().query<{ id: string; name: string; country: 'US' | 'NG'; model: string; email: string | null; phone: string | null; contact_name: string | null; bvn_enc: string | null; kyc_detail: Record<string, unknown>; flags: Record<string, unknown> | null; finvry_org_id: string | null; is_test: boolean; provider_override: string | null }>('SELECT id, name, country, model, email, phone, contact_name, bvn_enc, kyc_detail, flags, finvry_org_id, is_test, provider_override FROM wm.clients WHERE id = $1', [clientId])).rows[0]
   if (!c) throw apiError('not_found', 'Not found', 404)
   const cfg = (await wmSettings())[c.country]
-  // The wallet runs on Fincra or, for Nigerian clients with Nomba switched on, Nomba (naira accounts).
-  const viaNomba = c.country === 'NG' && !!cfg.nomba && nombaReady()
-  return { c, cfg, ngnVia: viaNomba ? 'nomba' as const : 'fincra' as const, alpaca: c.country === 'US' && cfg.alpaca && alpacaReady(), fincra: viaNomba || (cfg.fincra && fincraReady()), busha: c.country === 'NG' && cfg.busha && bushaReady(), savings: cfg.savings && c.model === 'self_directed',
-    // Stablecoins: balances and BitGo deposits/withdrawals where switched on; naira conversion through Busha (Nigeria).
-    stable: !!(cfg as { stable?: boolean }).stable && bitgoReady(), bushaRails: c.country === 'NG' && !!(cfg as { busha_rails?: boolean }).busha_rails && bushaReady() && !!(cfg as { stable?: boolean }).stable && bitgoReady(), bridge: c.country === 'US' && !!(cfg as { bridge?: boolean }).bridge && bridgeReady() && !!(cfg as { stable?: boolean }).stable && bitgoReady(), convert: !!(cfg as { stable?: boolean }).stable && c.country === 'NG' && bushaReady() && !(cfg as { busha_rails?: boolean }).busha_rails && (c.country === 'NG') }
+  // Money providers. Each country has a default provider and a backup; a client can be moved to the backup by an
+  // admin (provider_override). A provider that is switched off, or has no keys, serves nobody.
+  //   US (Aidi holds none of it): BitGo Crypto-as-a-Service (default) or Bridge, each in the customer's own name.
+  //   Nigeria (Aidi Technology Limited): Busha (default; collects, converts, pays out) or Nomba (a naira account of
+  //   the customer's own, converted through Busha). Stablecoins are held in BitGo vaults.
+  // Aidi Business companies follow the business switches; per-account overrides count only on internal test accounts.
+  const biz = !!c.finvry_org_id, bf = bizFlags(cfg as unknown as Record<string, unknown>, c.is_test ? c.flags : null)
+  const nairaOk = !biz || bf.naira_conversion
+  const want = c.provider_override || (c.country === 'US' ? cfg.money_default ?? 'bitgo' : cfg.naira_default ?? 'busha')
+  const provider = c.country === 'US'
+    ? (want === 'bridge' && !!cfg.bridge && bridgeReady() ? 'bridge' : want === 'bitgo' && !!cfg.bitgo_caas && caasReady() ? 'bitgo' : null)
+    : (want === 'nomba' && !!cfg.nomba && nombaReady() ? 'nomba' : want === 'busha' && !!cfg.busha_rails && bushaReady() ? 'busha' : null)
+  const usOn = c.country === 'US' && !!provider && (!biz || bf.usd_account)
+  const ngVaults = c.country === 'NG' && !!cfg.stable && bitgoReady()
+  return { c, cfg, biz, bf, provider, usdt: !biz || bf.usdt_balances, alpaca: c.country === 'US' && cfg.alpaca && alpacaReady(), busha: c.country === 'NG' && cfg.busha && bushaReady(), savings: cfg.savings && c.model === 'self_directed',
+    bridge: usOn && provider === 'bridge', caas: usOn && provider === 'bitgo',
+    stable: c.country === 'US' ? usOn : ngVaults,
+    bushaRails: ngVaults && nairaOk && provider === 'busha',
+    // A Nomba client: their own naira account (deposits, withdrawals) and Convert, which pays Busha from Nomba.
+    wallet: c.country === 'NG' && nairaOk && provider === 'nomba',
+    convert: ngVaults && nairaOk && provider === 'nomba' && bushaReady() }
 }
 export async function providerRow(clientId: string, provider: string) { return (await db().query<{ id: string; external_id: string | null; status: string | null; detail: Record<string, any> }>('SELECT id, external_id, status, detail FROM wm.provider_accounts WHERE client_id = $1 AND provider = $2', [clientId, provider])).rows[0] ?? null }
 export async function saveProvider(clientId: string, provider: string, externalId: string | null, status: string | null, detail: Record<string, unknown>) {
   await db().query('INSERT INTO wm.provider_accounts (client_id, provider, external_id, status, detail) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (client_id, provider) DO UPDATE SET external_id = coalesce(EXCLUDED.external_id, wm.provider_accounts.external_id), status = coalesce(EXCLUDED.status, wm.provider_accounts.status), detail = wm.provider_accounts.detail || EXCLUDED.detail, updated_at = now()', [clientId, provider, externalId, status, JSON.stringify(detail)])
 }
+// With USDT balances off, every stablecoin is shown and moved as USDC.
+function usdtOff<T extends { networks: { asset: string }[]; balances: Record<string, number> }>(v: T, usdt: boolean): T {
+  if (usdt) return v
+  const { USDT: _u, ...balances } = v.balances
+  return { ...v, networks: v.networks.filter((n) => n.asset !== 'USDT'), balances }
+}
 // Everything the investing screens show for a client.
 export async function investView(clientId: string) {
   const r = await railsFor(clientId)
-  const out: Record<string, any> = { country: r.c.country, enabled: { alpaca: r.alpaca, fincra: r.fincra, busha: r.busha, savings: r.savings, stable: r.stable || r.convert }, switched: { alpaca: r.c.country === 'US' && r.cfg.alpaca, fincra: r.cfg.fincra, busha: r.c.country === 'NG' && r.cfg.busha } }
+  const out: Record<string, any> = { disclosure: String((r.cfg as { disclosure?: string }).disclosure ?? '').trim() || null, country: r.c.country, provider: r.provider, enabled: { alpaca: r.alpaca, wallet: r.wallet, busha: r.busha, savings: r.savings, stable: r.stable || r.convert }, switched: { alpaca: r.c.country === 'US' && r.cfg.alpaca, busha: r.c.country === 'NG' && r.cfg.busha } }
   if (r.alpaca) {
     const a = await providerRow(clientId, 'alpaca')
     out.alpaca = { account: a }
@@ -78,15 +94,16 @@ export async function investView(clientId: string) {
     }
   }
   if (r.bushaRails) await bushaCheck(clientId).catch(() => null)
-  if (r.stable || r.convert) out.stable = { ...(await stableView(clientId)), convert: r.convert, deposits: r.stable, hold_hours: Number((r.cfg as { stable_hold_hours?: number }).stable_hold_hours ?? 48), daily: Number((r.cfg as { stable_daily?: number }).stable_daily ?? 0) }
-  if (r.fincra) {
-    const vas = (await db().query<{ currency: string; status: string; account: Record<string, any>; reason: string | null }>("SELECT currency, status, account, reason, provider FROM wm.virtual_accounts WHERE client_id = $1 AND (currency <> 'NGN' OR provider = $2) ORDER BY currency DESC", [clientId, r.ngnVia])).rows
-    const led = (await db().query<{ currency: string; bal: string; pending: string }>("SELECT currency, coalesce(sum(CASE WHEN status = 'confirmed' THEN (CASE WHEN kind IN ('withdrawal','fee') THEN -amount ELSE amount END) END), 0)::text AS bal, coalesce(sum(CASE WHEN status = 'requested' THEN amount END), 0)::text AS pending FROM wm.wallet_txns WHERE client_id = $1 GROUP BY currency", [clientId])).rows
-    const txns = (await db().query("SELECT id, currency, kind, amount::float AS amount, status, reference, detail, created_at FROM wm.wallet_txns WHERE client_id = $1 ORDER BY created_at DESC LIMIT 30", [clientId])).rows
-    out.fincra = { provider: r.ngnVia, accounts: vas, balances: Object.fromEntries(led.map((l) => [l.currency, { balance: Number(l.bal), pending: Number(l.pending) }])), txns, currencies: r.c.country === 'NG' ? (r.ngnVia === 'nomba' && !(r.cfg.fincra && fincraReady()) ? ['NGN'] : ['NGN', 'USD']) : ['USD'] }
+  if (r.stable || r.convert) out.stable = { ...usdtOff(await stableView(clientId) as { networks: { asset: string }[]; balances: Record<string, number> }, r.usdt), convert: r.convert, deposits: r.stable, hold_hours: Number((r.cfg as { stable_hold_hours?: number }).stable_hold_hours ?? 48), daily: Number((r.cfg as { stable_daily?: number }).stable_daily ?? 0) }
+  // Nomba clients: their own naira account number and naira balance (Aidi Technology Limited's Nomba account).
+  if (r.wallet) {
+    const va = (await db().query<{ status: string; account: Record<string, any> }>("SELECT status, account FROM wm.virtual_accounts WHERE client_id = $1 AND currency = 'NGN' AND provider = 'nomba'", [clientId])).rows[0] ?? null
+    const txns = (await db().query("SELECT id, currency, kind, amount::float AS amount, status, reference, detail, created_at FROM wm.wallet_txns WHERE client_id = $1 AND currency = 'NGN' ORDER BY created_at DESC LIMIT 30", [clientId])).rows
+    out.wallet = { account: va, balance: await walletAvailable(clientId, 'NGN'), txns }
   }
   if (r.busha) out.busha = { account: await providerRow(clientId, 'busha') }
-  out.trade = await tradeFundView(clientId, r.cfg as { trade_fund?: boolean; trade_fund_fee?: number; trade_fund_auto?: number }, r.alpaca)
+  // Nigerian customers only: US customers fund their trading account from their own bank; no money passes through Aidi.
+  if (r.c.country === 'NG') out.trade = await tradeFundView(clientId, r.cfg as { trade_fund?: boolean; trade_fund_fee?: number; trade_fund_auto?: number }, r.alpaca)
   if (r.bridge) out.bridge = await bridgeView(clientId)
   if (r.bushaRails) out.ng = await bushaRailsView(clientId)
   if (r.savings || (await db().query('SELECT 1 FROM wm.savings_plans WHERE client_id = $1', [clientId])).rowCount) out.savings = await savingsView(clientId)

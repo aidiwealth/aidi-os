@@ -10,11 +10,11 @@ function edit(v?: V) { Object.assign(f, v ? { ...v } : { id: undefined, asset: '
 async function save() { busy.value = true; msg.value = ''; try { const { open: _o, ...body } = f; await $fetch('/api/wm/vaults', { method: 'POST', body: { ...body, id: f.id || undefined } }); f.open = false; await refresh() } catch (e) { msg.value = err(e) } finally { busy.value = false } }
 async function rotated(p: string) { await $fetch('/api/wm/vaults', { method: 'POST', body: { rotated: p } }); await refresh() }
 const age = (d?: string) => (d ? Math.floor((Date.now() - Date.parse(d)) / 86400000) : null)
-const PROV = ['nomba', 'busha', 'bitgo', 'alpaca', 'fincra', 'plaid']
+const PROV = ['bitgo', 'bridge', 'busha', 'nomba', 'alpaca', 'plaid']
 </script>
 <template>
   <div v-if="data" class="card blk">
-    <h3>Stablecoin vaults (BitGo)</h3>
+    <h3>Stablecoin vaults (BitGo, Nigerian clients)</h3>
     <p class="mut">{{ data.bitgo.ready ? 'BitGo connected (' + (data.bitgo.prod ? 'production' : 'test') + ').' : 'Set NUXT_BITGO_ACCESS_TOKEN and NUXT_BITGO_ENV on the server to connect BitGo.' }} BitGo webhook (transfer events): <code>{{ data.bitgo.webhook }}</code>. In BitGo, set the wallet policies too: allowlist-only sends, approvals above a limit, and IP-restrict the access token to Aidi's server.</p>
     <table v-if="data.vaults.length" class="vt"><thead><tr><th>Asset</th><th>Network</th><th>BitGo wallet</th><th class="n">In vault</th><th class="n">Owed to clients</th><th /></tr></thead>
       <tbody><tr v-for="v in data.vaults" :key="v.id" :class="{ off: !v.active }"><td>{{ v.asset }}</td><td>{{ v.network }}<em v-if="v.rotate_each_deposit">new address each deposit</em></td><td><code>{{ v.coin }}</code> · {{ v.wallet_id.slice(0, 10) }}… · {{ v.wallet_type }}</td>

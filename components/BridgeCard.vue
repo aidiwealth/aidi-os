@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// US dollars in and out of USDC (Bridge): verify once, then a US bank account number whose deposits arrive as USDC,
-// and saved US banks to cash USDC out to (sent like any withdrawal, to the address Bridge gives each bank).
-interface B { started: boolean; status: string | null; kyc_link: string | null; tos_link: string | null; kyc_status: string | null; tos_status: string | null; vault: boolean
+// US customers' own Bridge account: verify once with Bridge, then a US account number whose deposits arrive as USDC in
+// the customer's Bridge wallet, and saved US banks for dollars out (chosen in Send, like a saved address).
+interface B { started: boolean; status: string | null; kyc_link: string | null; tos_link: string | null; kyc_status: string | null; tos_status: string | null; wallet: { id: string; address: string; chain: string } | null
   deposit: { bank_name?: string; routing?: string; account?: string; beneficiary?: string; bank_address?: string; rails?: string[] } | null; banks: { id: string; label: string | null; usable_from: string }[] }
 const props = defineProps<{ api: string; b: B; staff?: boolean; preview?: boolean }>()
 const emit = defineEmits<{ (e: 'changed'): void }>()
@@ -41,13 +41,12 @@ const state = computed(() => (props.b.status === 'active' ? 'on' : props.b.statu
         <div v-for="x in steps" :key="x.k" class="st" :class="{ ok: x.done, nx: x.k === nextK }">
           <span class="cb">{{ x.done ? '✓' : '' }}</span><div class="tx"><b>{{ x.t }}</b><em>{{ x.d }}</em></div>
           <template v-if="!staff && x.k === nextK">
-            <button v-if="x.k === 'start'" class="btn sm" type="button" :disabled="!!busy || !b.vault" @click="start">{{ busy === 'bridge_start' ? 'Opening…' : 'Start' }}</button>
+            <button v-if="x.k === 'start'" class="btn sm" type="button" :disabled="!!busy" @click="start">{{ busy === 'bridge_start' ? 'Opening…' : 'Start' }}</button>
             <a v-else-if="x.link" class="btn sm" :href="x.link" target="_blank" rel="noopener">Continue</a>
           </template>
         </div>
       </div>
       <p v-if="b.started && state !== 'bad' && !staff" class="sub">Done it already? <button class="lk" type="button" :disabled="!!busy" @click="act('bridge_refresh')">{{ busy === 'bridge_refresh' ? 'Checking…' : 'Check again' }}</button></p>
-      <p v-if="!b.vault" class="sub">USDC isn't set up yet.</p>
     </template>
 
     <div v-else class="g2">

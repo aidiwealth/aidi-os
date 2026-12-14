@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Finvry → Banking & Treasury → Treasury: idle cash in fixed-rate plans (3, 6 or 12 months) managed by Aidi Wealth.
-interface Plan { id: string; name: string; currency: string; rate: number; principal: number; term_months: number; started_on: string; matures_on: string; status: string; earned: number; at_maturity: number; progress: number; paid_out: string | null }
+// Aidi Business → Banking & Treasury → Treasury (Nigerian companies, Aidi Technology Limited): idle cash in fixed-rate plans.
+interface Plan { id: string; name: string; currency: string; rate: number | null; principal: number; term_months: number; started_on: string; matures_on: string; status: string; earned: number | null; at_maturity: number | null; progress: number; paid_out: string | null }
 const props = defineProps<{ canMove?: boolean }>()
 const { data, refresh } = await useFetch<Record<string, any>>('/api/money', { key: 'inv-/api/money' })
-const t = computed(() => data.value?.treasury as { on: boolean; rates: { months: number; rate: number }[]; min: number; early: string; currency: string; plans: Plan[] } | undefined)
+const t = computed(() => data.value?.treasury as { on: boolean; show_rates?: boolean; rates: { months: number; rate: number | null }[]; min: number; early: string; currency: string; plans: Plan[] } | undefined)
 const months = ref(6), amount = ref<number | null>(null), source = ref('')
 const busy = ref(''), msg = ref(''), ok = ref('')
 watchEffect(() => { const r = t.value?.rates ?? []; if (r.length && !r.some((x) => x.months === months.value)) months.value = r[Math.min(1, r.length - 1)]!.months })
@@ -14,17 +14,18 @@ const earn = computed(() => Math.round((Number(amount.value) || 0) * (rate.value
 const back = computed(() => { const d = new Date(); d.setMonth(d.getMonth() + months.value); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) })
 const active = computed(() => (t.value?.plans ?? []).filter((p) => p.status === 'active'))
 const past = computed(() => (t.value?.plans ?? []).filter((p) => p.status !== 'active'))
-const earnedTotal = computed(() => active.value.filter((p) => p.currency !== 'NGN').reduce((s, p) => s + p.earned, 0))
+const earnedTotal = computed(() => active.value.filter((p) => p.currency !== 'NGN').reduce((s, p) => s + (p.earned ?? 0), 0))
+const shows = computed(() => t.value?.show_rates !== false)
 const cur = (v: number, c: string) => (c === 'NGN' ? '₦' + Math.round(v).toLocaleString('en-NG') : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const err = (e: unknown) => (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not do that.'
 async function start() {
-  if (!await askConfirm('Put ' + cur(Number(amount.value), t.value!.currency) + ' in a ' + months.value + '-month plan at ' + rate.value + '%? It comes back with ' + cur(Number(amount.value) + earn.value, t.value!.currency) + ' on ' + back.value + '.')) return
+  if (!await askConfirm(shows.value ? 'Put ' + cur(Number(amount.value), t.value!.currency) + ' in a ' + months.value + '-month plan at ' + rate.value + '%? It comes back with ' + cur(Number(amount.value) + earn.value, t.value!.currency) + ' on ' + back.value + '.' : 'Put ' + cur(Number(amount.value), t.value!.currency) + ' in a ' + months.value + '-month plan? It comes back with interest on ' + back.value + '.')) return
   busy.value = 'start'; msg.value = ''; ok.value = ''
   try { await $fetch('/api/money', { method: 'POST', body: { action: 'treasury_start', months: months.value, amount: Number(amount.value), source: source.value } }); ok.value = 'Plan started.'; amount.value = null; await refresh() } catch (e) { msg.value = err(e) } finally { busy.value = '' }
 }
 async function end(p: Plan) {
-  if (!await askConfirm('End this plan early? ' + (t.value?.early === 'none' ? 'No interest is paid when a plan ends early; ' + cur(p.principal, p.currency) + ' goes back to your balance.' : cur(p.principal + p.earned, p.currency) + ' (with interest so far) goes back to your balance.'))) return
+  if (!await askConfirm('End this plan early? ' + (t.value?.early === 'none' ? 'No interest is paid when a plan ends early; ' + cur(p.principal, p.currency) + ' goes back to your balance.' : (p.earned != null ? cur(p.principal + p.earned, p.currency) : cur(p.principal, p.currency) + ' and interest so far') + ' goes back to your balance.'))) return
   busy.value = p.id; msg.value = ''
   try { await $fetch('/api/money', { method: 'POST', body: { action: 'treasury_end', plan_id: p.id } }); ok.value = 'Plan ended. The money is back in your balance.'; await refresh() } catch (e) { msg.value = err(e) } finally { busy.value = '' }
 }
@@ -33,28 +34,28 @@ async function end(p: Plan) {
   <div class="tr2">
     <p v-if="msg" class="error">{{ msg }}</p><p v-if="ok" class="okm">{{ ok }}</p>
     <EmptyState v-if="!data?.live" icon="bank" title="Treasury comes with your money account" text="Open your money account on the Money tab, then put idle cash in a fixed-rate plan." card />
-    <EmptyState v-else-if="!t?.on" icon="bank" title="Treasury is coming soon" text="Fixed-rate plans on idle cash, managed by Aidi Wealth." card />
+    <EmptyState v-else-if="!t?.on" icon="bank" title="Treasury is coming soon" text="Fixed-rate plans on idle cash, managed by Aidi." card />
     <div v-else class="g">
       <section class="card">
-        <div class="hd"><div><h3>Your treasury</h3><p class="sub">Idle cash earning a fixed rate, managed by Aidi Wealth.</p></div><span v-if="earnedTotal" class="pill">{{ cur(earnedTotal, 'USD') }} earned so far</span></div>
+        <div class="hd"><div><h3>Your treasury</h3><p class="sub">Idle cash earning a fixed rate, managed by Aidi.</p></div><span v-if="shows && earnedTotal" class="pill">{{ cur(earnedTotal, 'USD') }} earned so far</span></div>
         <div v-for="p in active" :key="p.id" class="pl">
           <span class="cu" :class="{ ng: p.currency === 'NGN' }">{{ p.currency === 'NGN' ? '₦' : '$' }}</span>
-          <div class="px"><b>{{ p.term_months }}-month {{ p.currency === 'NGN' ? 'naira' : 'USD' }} · {{ p.rate }}%</b><small>{{ cur(p.principal, p.currency) }} · {{ day(p.started_on) }} → {{ day(p.matures_on) }}</small><span class="bar"><i :style="{ width: Math.round(p.progress * 100) + '%' }" /></span></div>
-          <div class="pr"><b>{{ cur(p.principal + p.earned, p.currency) }}</b><small>+{{ cur(p.earned, p.currency) }} so far</small><button v-if="canMove" class="lk" type="button" :disabled="!!busy" @click="end(p)">End early</button></div>
+          <div class="px"><b>{{ p.term_months }}-month {{ p.currency === 'NGN' ? 'naira' : 'USD' }}<template v-if="p.rate != null"> · {{ p.rate }}%</template></b><small>{{ cur(p.principal, p.currency) }} · {{ day(p.started_on) }} → {{ day(p.matures_on) }}</small><span class="bar"><i :style="{ width: Math.round(p.progress * 100) + '%' }" /></span></div>
+          <div class="pr"><b>{{ cur(p.principal + (p.earned ?? 0), p.currency) }}</b><small v-if="p.earned != null">+{{ cur(p.earned, p.currency) }} so far</small><small v-else>Earning a fixed rate</small><button v-if="canMove" class="lk" type="button" :disabled="!!busy" @click="end(p)">End early</button></div>
         </div>
         <p v-if="!active.length" class="sub none">No plans yet. Start one on the right.</p>
         <details v-if="past.length" class="past"><summary>Ended plans ({{ past.length }})</summary>
-          <div v-for="p in past" :key="p.id" class="pp"><span>{{ p.term_months }}-month · {{ p.rate }}% · {{ cur(p.principal, p.currency) }}</span><span>{{ p.status === 'matured' ? 'Matured' : 'Ended early' }} · {{ cur(Number(p.paid_out ?? 0), p.currency) }} back</span></div></details>
+          <div v-for="p in past" :key="p.id" class="pp"><span>{{ p.term_months }}-month{{ p.rate != null ? ' · ' + p.rate + '%' : '' }} · {{ cur(p.principal, p.currency) }}</span><span>{{ p.status === 'matured' ? 'Matured' : 'Ended early' }} · {{ cur(Number(p.paid_out ?? 0), p.currency) }} back</span></div></details>
       </section>
       <section class="card">
         <h3>Start a fixed plan</h3>
-        <div class="terms"><button v-for="r in t.rates" :key="r.months" type="button" :class="{ on: months === r.months }" @click="months = r.months"><span>{{ r.months }} months</span><b>{{ r.rate }}%</b></button></div>
+        <div class="terms"><button v-for="r in t.rates" :key="r.months" type="button" :class="{ on: months === r.months }" @click="months = r.months"><span>{{ r.months }} months</span><b>{{ r.rate != null ? r.rate + '%' : 'Fixed' }}</b></button></div>
         <label class="amt"><em>{{ t.currency === 'NGN' ? '₦' : '$' }}</em><input v-model.number="amount" type="number" :min="t.min || 1" step="100" placeholder="0" aria-label="Amount"></label>
         <div v-if="t.currency !== 'NGN'" class="src"><span>From</span><select v-model="source" aria-label="Pay from"><option v-for="x in sources" :key="x.k" :value="x.k">{{ x.k }} · {{ cur(x.v, 'USD') }} available</option></select></div>
         <p v-else class="sub">From your naira balance · {{ cur(sources[0]?.v ?? 0, 'NGN') }} available</p>
-        <dl><dt>You earn</dt><dd>{{ cur(earn, t.currency) }}</dd><dt>Back to you on</dt><dd>{{ back }}</dd><dt>Ending early</dt><dd>{{ t.early === 'none' ? 'No interest' : 'Interest so far' }}</dd><dt v-if="t.min">Minimum</dt><dd v-if="t.min">{{ cur(t.min, t.currency) }}</dd></dl>
+        <dl><template v-if="shows"><dt>You earn</dt><dd>{{ cur(earn, t.currency) }}</dd></template><dt>Back to you on</dt><dd>{{ back }}</dd><dt>Ending early</dt><dd>{{ t.early === 'none' ? 'No interest' : 'Interest so far' }}</dd><dt v-if="t.min">Minimum</dt><dd v-if="t.min">{{ cur(t.min, t.currency) }}</dd></dl>
         <button class="btn wide" type="button" :disabled="!canMove || !!busy || !Number(amount) || Number(amount) < (t.min || 0)" @click="start">{{ busy === 'start' ? 'Starting…' : 'Start ' + months + '-month plan' }}</button>
-        <p class="sub">Rates are set by Aidi Wealth and fixed for the term. Your money comes back to your balance automatically at the end.</p>
+        <p class="sub">{{ shows ? 'Rates are set by Aidi and fixed for the term.' : 'Your rate is set by Aidi, fixed for the term and shown on your plan confirmation.' }} Your money comes back to your balance automatically at the end.</p>
       </section>
     </div>
   </div>
