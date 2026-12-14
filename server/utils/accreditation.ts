@@ -52,4 +52,7 @@ export async function accredReview(clientId: string, userId: string, b: { status
     VALUES ($1,$2,$3,$4,$5,$6,now(),$7,$8)
     ON CONFLICT (client_id) DO UPDATE SET status = EXCLUDED.status, method = EXCLUDED.method, evidence = EXCLUDED.evidence, reviewed_by = EXCLUDED.reviewed_by, reviewed_at = now(), reverify_on = EXCLUDED.reverify_on, note = EXCLUDED.note, updated_at = now()`,
   [clientId, c.country, b.status, b.method, b.evidence || null, userId, b.reverify_on, b.note || null])
+  // The record decides pre-IPO access (wm.clients.accredited): verified turns it on, not accredited turns it off.
+  if (b.status === 'verified') await db().query('UPDATE wm.clients SET accredited = true, accredited_at = coalesce(accredited_at, now()), accredited_by = $2 WHERE id = $1', [clientId, userId])
+  if (b.status === 'rejected' || b.status === 'not_met') await db().query('UPDATE wm.clients SET accredited = false, accredited_at = NULL, accredited_by = NULL WHERE id = $1', [clientId])
 }

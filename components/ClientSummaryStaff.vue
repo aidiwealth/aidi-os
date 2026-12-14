@@ -2,7 +2,7 @@
 // A wealth client at a glance, for the team: headline figures, what needs doing (with buttons), net worth over time,
 // the mix against the Fortress guide, where it is held, the plan and risk, and recent activity.
 const props = defineProps<{ d: Record<string, any>; id: string }>()
-const emit = defineEmits<{ tab: [t: string]; edit: []; refresh: [] }>()
+const emit = defineEmits<{ tab: [t: string]; refresh: [] }>()
 const { data: fort } = await useFetch<{ rows: { key: string; label: string; target_pct: number; current_pct: number }[] } | null>(() => '/api/wm/clients/' + props.id + '/fortress', { key: 'fort-' + props.id, default: () => null })
 const usd = (v: number | null | undefined) => (v == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Math.round(v)))
 const t = computed(() => props.d.summary.totals as { net_worth: number; invested: number; cash: number; cost: number; gain: number })
@@ -17,8 +17,8 @@ const needs = computed(() => {
   const out: { text: string; label: string; go: () => void }[] = []
   if (props.d.onboarding?.status === 'submitted') out.push({ text: 'Onboarding waiting for approval', label: 'Review', go: () => navigateTo('/wealth-mgmt?t=onboarding') })
   if (props.d.onboarding?.account_status === 'failed' || props.d.onboarding?.account_status === 'held') out.push({ text: 'Investing account not opened', label: 'Open onboarding', go: () => navigateTo('/wealth-mgmt?t=onboarding') })
-  if (props.d.client.kyc_status !== 'verified') out.push({ text: 'Identity check ' + (props.d.client.kyc_status === 'failed' ? 'not passed' : 'not finished'), label: 'Identity', go: () => emit('tab', 'kyc') })
-  if (!props.d.client.risk_profile) out.push({ text: 'Risk level not set', label: 'Set risk level', go: () => document.getElementById('risk-card')?.scrollIntoView({ behavior: 'smooth' }) })
+  if (props.d.client.kyc_status !== 'verified') out.push({ text: 'Identity check ' + (props.d.client.kyc_status === 'failed' ? 'not passed' : 'not finished'), label: 'Identity', go: () => emit('tab', 'compliance') })
+  if (!props.d.client.risk_profile) out.push({ text: 'Risk level not set', label: 'Set risk level', go: () => emit('tab', 'settings') })
   if (lump.value) out.push({ text: lump.value + '% of the value is one unitemised line', label: 'Itemise holdings', go: () => emit('tab', 'holdings') })
   if (feesDue.value) out.push({ text: feesDue.value + ' invoice' + (feesDue.value === 1 ? '' : 's') + ' due', label: 'Billing', go: () => emit('tab', 'fees') })
   return out
@@ -53,11 +53,10 @@ const RISK: Record<string, string> = { conservative: 'Conservative', moderately_
         <div class="pr"><span>Savings rate</span><b>{{ d.plan?.rate != null ? Math.round(d.plan.rate) + '%' : '—' }}</b></div>
         <div class="pr"><span>Risk level</span><b :class="{ warn: !d.client.risk_profile }">{{ RISK[d.client.risk_profile] ?? 'Not set' }}</b></div>
         <div class="pr"><span>High-risk share</span><b>{{ d.summary.risk?.high_pct != null ? d.summary.risk.high_pct + '%' : '—' }}</b></div>
+        <p v-if="d.summary.risk?.over_high" class="wn">High-risk assets are {{ d.summary.risk.high_pct }}%, above the {{ d.summary.risk.max_high_pct }}% limit for this risk level.</p>
         <button class="lk" @click="emit('tab', 'plan')">Open the plan →</button></section>
       <section class="card"><b class="h">Recent activity</b><div class="ev"><template v-for="(a, i) in d.activity" :key="i"><span class="mut">{{ ago(a.at) }}</span><span>{{ a.text }}</span></template></div><p v-if="!d.activity?.length" class="mut">Nothing yet.</p></section>
     </div>
-    <div id="risk-card"><RiskCard :fit="d.summary.risk" :set-by="d.client.risk_set_by" :set-at="d.client.risk_set_at" mode="staff" :client-id="id" @saved="emit('refresh')" /></div>
-    <section class="card ct"><div><b>Contact</b><span class="mut sm">{{ [d.client.contact_name, d.client.email, d.client.phone].filter(Boolean).join(' · ') || 'No contact details yet' }}</span></div><button class="btn secondary sm" @click="emit('edit')">Edit details</button></section>
   </div>
 </template>
 <style scoped>
@@ -72,6 +71,6 @@ const RISK: Record<string, string> = { conservative: 'Conservative', moderately_
 .pr { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13.5px; } .pr span { color: var(--c-muted); }
 .ev { display: grid; grid-template-columns: 80px 1fr; gap: 6px 10px; font-size: 13px; }
 .lk { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--c-blue-deep); cursor: pointer; margin-top: 6px; }
-.ct { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .ct b { display: block; font-size: 14px; }
 @media (max-width: 1000px) { .kp { grid-template-columns: 1fr 1fr; } .g2, .g3 { grid-template-columns: 1fr; } }
+.wn { background: #fdf8ee; border: 1px solid #f0dcb0; color: #8a5a00; padding: 9px 11px; font-size: 12.5px; margin: 10px 0; line-height: 1.45; }
 </style>

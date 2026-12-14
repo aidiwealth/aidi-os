@@ -3,7 +3,7 @@ import { shortAmount } from '~/shared/compact'
 // A wealth client's risk level and how their holdings fit it. Staff choose the level; clients take a short
 // questionnaire (or pick a level) on their portal. Ratings and limits come from Wealth management → Settings.
 import { RISK_LEVELS, RISK_QUESTIONS, RATING_LABEL, levelFromAnswers, levelLabel, type RiskFit } from '~/shared/risk'
-const props = withDefaults(defineProps<{ fit: RiskFit; setBy?: string | null; setAt?: string | null; mode: 'staff' | 'client'; clientId?: string; preview?: boolean }>(), { setBy: null, setAt: null, clientId: '', preview: false })
+const props = withDefaults(defineProps<{ fit: RiskFit; setBy?: string | null; setAt?: string | null; mode: 'staff' | 'client'; clientId?: string; preview?: boolean; bare?: boolean }>(), { setBy: null, setAt: null, clientId: '', preview: false, bare: false })
 const emit = defineEmits<{ saved: [] }>()
 const err = (e: unknown) => (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.'
 const busy = ref(false), msg = ref('')
@@ -26,8 +26,8 @@ const usd = (v: number) => shortAmount(v)
 const SHADE = ['#c9d8ec', '#9fbbe0', '#6d97cc', '#3d6fae', '#1b3f73']
 </script>
 <template>
-  <div class="card rk">
-    <div class="rh"><div><h3>Risk level</h3>
+  <div :class="bare ? 'rk bare' : 'card rk'">
+    <div class="rh"><div><h3 v-if="!bare">Risk level</h3>
       <p class="mut">{{ fit.level ? levelLabel(fit.level) + (setBy ? ' · set by ' + (setBy === 'client' ? (mode === 'client' ? 'you' : 'the client') : (mode === 'client' ? 'your adviser' : 'adviser')) : '') + (setAt ? ' on ' + new Date(setAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '') : (mode === 'client' ? 'Tell us how much risk you are comfortable with, so we only suggest what suits you.' : 'Not set. The client can set it on their portal, or choose it here.') }}</p></div>
       <div v-if="mode === 'staff'" class="ra"><select v-model="pick" aria-label="Risk level"><option value="">Not set</option><option v-for="l in RISK_LEVELS" :key="l.code" :value="l.code">{{ l.label }}</option></select><button class="btn secondary sm" :disabled="busy || pick === (fit.level ?? '')" @click="saveStaff">Save</button></div>
       <button v-else class="btn sm" :class="{ secondary: !!fit.level }" @click="startQuiz">{{ fit.level ? 'Change' : 'Set my risk level' }}</button></div>
@@ -60,4 +60,5 @@ const SHADE = ['#c9d8ec', '#9fbbe0', '#6d97cc', '#3d6fae', '#1b3f73']
 .qz { display: flex; flex-direction: column; gap: 8px; } .qz b { font-size: 16px; font-weight: 500; margin-bottom: 4px; } .qz .res { font-size: 22px; }
 .opt { text-align: left; background: #fff; border: 1px solid var(--c-rule-strong); padding: 10px 12px; font: inherit; font-size: 14px; cursor: pointer; } .opt:hover, .opt.on { border-color: var(--c-navy); background: var(--c-signal-soft); } .opt.sm { padding: 6px 10px; font-size: 13px; }
 .lv { display: flex; flex-wrap: wrap; gap: 6px; } .lk { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--c-blue-deep); cursor: pointer; align-self: flex-start; }
+.bare { padding: 0; border: 0; background: none; } .bare .rh p { margin-top: 0; }
 </style>

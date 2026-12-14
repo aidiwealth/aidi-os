@@ -19,8 +19,8 @@ interface Step { key: string; label: string; state: State; detail: string; uploa
 const day = (d: string | Date) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export async function identityView(clientId: string, staff: boolean) {
-  const c = (await db().query<{ name: string; contact_name: string | null; email: string | null; phone: string | null; country: 'US' | 'NG'; kyc_status: string; kyc_detail: Record<string, any>; kyc_provider: string | null; bvn_last4: string | null; kyc_checked_at: string | null; accredited: boolean; accredited_at: string | null }>(
-    'SELECT name, contact_name, email, phone, country, kyc_status, kyc_detail, kyc_provider, bvn_last4, kyc_checked_at, accredited, accredited_at FROM wm.clients WHERE id = $1', [clientId])).rows[0]
+  const c = (await db().query<{ name: string; contact_name: string | null; email: string | null; phone: string | null; country: 'US' | 'NG'; kyc_status: string; kyc_detail: Record<string, any>; kyc_provider: string | null; bvn_last4: string | null; kyc_checked_at: string | null }>(
+    'SELECT name, contact_name, email, phone, country, kyc_status, kyc_detail, kyc_provider, bvn_last4, kyc_checked_at FROM wm.clients WHERE id = $1', [clientId])).rows[0]
   if (!c) throw apiError('not_found', 'Not found', 404)
   const items = (await db().query<{ id: string; kind: string; doc_type: string | null; document_id: string; status: string; ai: Record<string, any> | null; note: string | null; added_by: string; created_at: string; reviewed_at: string | null; mime: string; title: string }>(
     'SELECT k.id, k.kind, k.doc_type, k.document_id, k.status, k.ai, k.note, k.added_by, k.created_at, k.reviewed_at, d.mime_type AS mime, d.title FROM wm.kyc_items k JOIN core.documents d ON d.id = k.document_id WHERE k.client_id = $1 ORDER BY k.created_at DESC', [clientId])).rows
@@ -55,7 +55,7 @@ export async function identityView(clientId: string, staff: boolean) {
   const expected = { name: c.contact_name || c.name, address: onb?.answers?.address ? [onb.answers.address.street, onb.answers.address.city, onb.answers.address.state, onb.answers.address.postal_code].filter(Boolean).join(', ') : (onb?.answers?.household?.location ?? null), dob: onb?.answers?.identity?.date_of_birth ?? null }
   return { country: c.country, status: c.kyc_status, checked_at: c.kyc_checked_at, steps, done, total: steps.length, todo: steps.filter((s) => s.state === 'now').length,
     items: items.map((i) => ({ ext: i.mime.includes('pdf') ? 'PDF' : i.mime.startsWith('image/') ? (i.mime.split('/')[1] ?? 'IMG').toUpperCase().replace('JPEG', 'JPG') : 'FILE', id: i.id, kind: i.kind, doc_type: i.doc_type, doc_label: KYC_DOC_TYPES[i.doc_type ?? '']?.label ?? (i.kind === 'id_document' ? 'ID document' : 'Document'), document_id: i.document_id, status: i.status, note: i.note, added_by: i.added_by, created_at: i.created_at, reviewed_at: i.reviewed_at, image: i.mime.startsWith('image/'), ...(staff ? { ai: i.ai } : {}) })),
-    events: events.map((e) => ({ ...e, actor: staff ? e.actor : undefined })), ...(staff ? { accredited: c.accredited, accredited_at: c.accredited_at, expected, provider: prov ? { status: prov.status, account: prov.detail?.account_number ?? null } : null, bvn_last4: c.bvn_last4, bvn_name: c.kyc_detail?.name ?? null } : {}),
+    events: events.map((e) => ({ ...e, actor: staff ? e.actor : undefined })), ...(staff ? { expected, provider: prov ? { status: prov.status, account: prov.detail?.account_number ?? null } : null, bvn_last4: c.bvn_last4, bvn_name: c.kyc_detail?.name ?? null } : {}),
     doc_types: Object.entries(KYC_DOC_TYPES).map(([k, v]) => ({ key: k, ...v })),
     // What is on file, shown to the client with the phone and email partly hidden.
     details: { name: c.contact_name || c.name, email: staff ? c.email : maskEmail(c.email), phone: staff ? c.phone : maskPhone(c.phone), country: c.country === 'US' ? 'United States' : 'Nigeria' } }
@@ -150,10 +150,6 @@ export async function identityAct(clientId: string, userId: string, a: { action:
     await db().query("UPDATE wm.clients SET kyc_status = 'failed', kyc_checked_at = now(), updated_at = now() WHERE id = $1", [clientId])
     await kycEvent(clientId, 'Identity check not passed: ' + note, 'staff')
     await mail('We were not able to complete your identity check: ' + note + ' Your adviser will be in touch.')
-  } else if (a.action === 'accredited' || a.action === 'not_accredited') {
-    const on = a.action === 'accredited'
-    await db().query('UPDATE wm.clients SET accredited = $2, accredited_at = CASE WHEN $2 THEN now() ELSE NULL END, accredited_by = CASE WHEN $2 THEN $3::uuid ELSE NULL END, updated_at = now() WHERE id = $1', [clientId, on, userId])
-    await kycEvent(clientId, on ? 'Confirmed as an accredited investor' + (note ? ': ' + note : '') : 'Accredited investor status removed', 'staff')
   } else if (a.action === 'reopen') {
     await db().query("UPDATE wm.clients SET kyc_status = 'pending', updated_at = now() WHERE id = $1", [clientId])
     await kycEvent(clientId, 'Identity check reopened', 'staff')

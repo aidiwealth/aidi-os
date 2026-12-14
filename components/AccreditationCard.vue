@@ -2,7 +2,7 @@
 // Staff, on a client's page: how the client qualifies as accredited, what proves it, who checked it and when it is
 // due again. What they said at sign-up is shown as given; GPs and admins record the check.
 interface Acc { status: string; method: string | null; method_label: string | null; house_min_met: boolean | null; answers: Record<string, unknown>; thresholds: Record<string, number | string | boolean>; attested_at: string | null; evidence: string | null; reviewed_by: string | null; reviewed_at: string | null; reverify_on: string | null; due: boolean; note: string | null }
-const props = defineProps<{ id: string; country: 'US' | 'NG'; acc: Acc | null; months: number; canEdit: boolean }>()
+const props = defineProps<{ id: string; country: 'US' | 'NG'; acc: Acc | null; months: number; canEdit: boolean; bare?: boolean; legacy?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const ST: Record<string, [string, string]> = { verified: ['Verified', 'ok'], self_certified: ['Self-certified, not yet checked', 'wait'], not_met: ['Did not qualify at sign-up', 'no'], rejected: ['Not accredited', 'no'] }
 const METHODS: Record<'US' | 'NG', [string, string][]> = {
@@ -31,16 +31,17 @@ const checked = computed(() => props.acc?.status === 'verified' || props.acc?.st
 </script>
 
 <template>
-  <section class="card ac">
+  <section :class="bare ? 'ac bare' : 'card ac'">
     <div class="hd">
-      <div><h3>Accreditation</h3><p class="mut sm">How this client qualifies as an accredited investor, and the proof.</p></div>
+      <div><template v-if="!bare"><h3>Accreditation</h3><p class="mut sm">How this client qualifies as an accredited investor, and the proof.</p></template></div>
       <button v-if="canEdit && !open" type="button" class="btn secondary sm2" @click="edit">{{ checked ? 'Update the check' : 'Record the check' }}</button>
     </div>
     <div class="sum">
-      <div><em>Status</em><b class="st" :class="acc ? ST[acc.status]?.[1] : 'none'"><i />{{ acc ? ST[acc.status]?.[0] ?? acc.status : 'Not recorded' }}</b></div>
+      <div><em>Status</em><b class="st" :class="acc ? ST[acc.status]?.[1] : legacy ? 'ok' : 'none'"><i />{{ acc ? ST[acc.status]?.[0] ?? acc.status : legacy ? 'Confirmed earlier' : 'Not recorded' }}</b></div>
       <div><em>How they qualify</em><b>{{ acc?.method_label && acc.method !== 'none' ? acc.method_label : '—' }}</b></div>
       <div><em>Check again by</em><b :class="{ warn: acc?.due }">{{ acc?.reverify_on ? day(acc.reverify_on) + (acc.due ? ' · due' : '') : '—' }}</b></div>
     </div>
+    <p class="mut sm nt">Verified turns on pre-IPO deals for the client, up to their risk level; not accredited turns them off.<template v-if="!acc && legacy"> This client was confirmed before the full check existed, so pre-IPO deals are on. Record the check to keep the proof on file.</template></p>
     <ol v-if="!open" class="tl">
       <li :class="{ done: !!acc?.attested_at }"><span class="dot" /><div><b>Self-certified at sign-up</b>
         <p v-if="acc?.attested_at || said">{{ said }}<template v-if="house"><br>{{ house }}</template></p>
@@ -84,4 +85,6 @@ h3 { margin: 0; font-size: 15px; font-weight: 600; } .sm { font-size: 12.5px; ma
 input, textarea { font: inherit; font-size: 13.5px; padding: 8px 10px; border: 1px solid var(--c-rule-strong); background: #fff; width: 100%; box-sizing: border-box; }
 .act { display: flex; justify-content: flex-end; gap: 8px; } .error { margin: 0; }
 @media (max-width: 720px) { .sum { grid-template-columns: 1fr; } .sum > div + div { border-left: 0; border-top: 1px solid var(--c-rule); } .row { grid-template-columns: 1fr; gap: 6px; } }
+.bare { padding: 0; border: 0; background: none; } .bare .hd { justify-content: flex-end; } .bare .hd > div:empty { display: none; }
+.nt { margin: -4px 0 0; }
 </style>

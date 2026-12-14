@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Staff, on a client's page: which money provider serves this client — their country's default, or the backup an
 // admin moved them to. Money already at a provider stays there; the client moves it from their own screen.
-const props = defineProps<{ id: string; country: 'US' | 'NG'; override: string | null; defaults: { US: string; NG: string }; isAdmin: boolean }>()
+const props = defineProps<{ id: string; country: 'US' | 'NG'; override: string | null; defaults: { US: string; NG: string }; isAdmin: boolean; bare?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const NAME: Record<string, string> = { bitgo: 'BitGo', bridge: 'Bridge', busha: 'Busha', nomba: 'Nomba' }
 const opts = computed(() => (props.country === 'US' ? ['bitgo', 'bridge'] : ['busha', 'nomba']))
@@ -16,8 +16,8 @@ async function set(v: string) {
 }
 </script>
 <template>
-  <section class="card pp">
-    <div><b>Money provider</b><p class="mut sm">{{ NAME[now] }}{{ override ? ' · moved from the default (' + NAME[def] + ')' : ' · the default for ' + (country === 'US' ? 'US clients' : 'Nigerian clients') }}</p></div>
+  <section :class="bare ? 'pp bare' : 'card pp'">
+    <div><b v-if="!bare">Money provider</b><p class="mut sm">{{ NAME[now] }}{{ override ? ' · moved from the default (' + NAME[def] + ')' : ' · the default for ' + (country === 'US' ? 'US clients' : 'Nigerian clients') }}</p></div>
     <select v-if="isAdmin" :value="now" :disabled="busy" aria-label="Money provider" @change="set(($event.target as HTMLSelectElement).value)"><option v-for="o in opts" :key="o" :value="o">{{ NAME[o] }}{{ o === def ? ' (default)' : ' (backup)' }}</option></select>
     <p v-if="msg" class="error">{{ msg }}</p>
   </section>
@@ -25,4 +25,5 @@ async function set(v: string) {
 <style scoped>
 .pp { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; } .pp b { font-size: 14px; } .sm { font-size: 12.5px; margin: 3px 0 0; }
 .pp select { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--c-rule-strong); background: #fff; min-width: 180px; }
+.bare { padding: 0; border: 0; justify-content: flex-start; gap: 16px; } .bare p { margin: 0; }
 </style>
