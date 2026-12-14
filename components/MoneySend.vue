@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Money → Send: who, how much, when (today, a later date, or repeating), the memo they see, then a review. Payments
 // over the company's limit go to another admin for approval first.
+// Aidi Business uses /api/money; an Aidi client's own Money pages use /api/w/money (AidiMoney provides it).
+const mapi = inject<string>('moneyApi', '/api/money')
 interface Payee { id: string; name: string; method: string; initials: string; detail: string; usable_from: string | null }
 const props = defineProps<{ payee: string | null; balance: number; approveOver: number; approvers: number; feePct: number; country: 'US' | 'NG' }>()
 const emit = defineEmits<{ done: []; cancel: []; addPayee: [] }>()
-const { data } = await useFetch<{ payees: Payee[]; usdt: boolean }>('/api/money/payees', { key: 'biz-payees' })
+const { data } = await useFetch<{ payees: Payee[]; usdt: boolean }>(mapi + '/payees', { key: 'biz-payees' + mapi })
 const ready = computed(() => (data.value?.payees ?? []).filter((p) => !p.usable_from))
 const f = reactive({ payee_id: props.payee ?? '', amount: '' as string | number, send_on: '', repeat: 'none', memo: '', asset: 'USDC' })
 watch(ready, (r) => { if (!f.payee_id && r.length === 1) f.payee_id = r[0]!.id }, { immediate: true })
@@ -19,13 +21,13 @@ const est = ref<number | null>(null)
 watch(() => [amt.value, f.asset, p.value?.method], async () => {
   est.value = null
   if (p.value?.method !== 'ngn' || !(amt.value > 0)) return
-  try { const r = await $fetch<{ get: number }>('/api/money', { method: 'POST', body: { action: 'stable_ng_estimate', asset: f.asset, dir: 'out', amount: amt.value } }); est.value = r.get } catch { est.value = null }
+  try { const r = await $fetch<{ get: number }>(mapi, { method: 'POST', body: { action: 'stable_ng_estimate', asset: f.asset, dir: 'out', amount: amt.value } }); est.value = r.get } catch { est.value = null }
 })
 const busy = ref(false), msg = ref('')
 async function submit() {
   busy.value = true; msg.value = ''
   try {
-    const r = await $fetch<{ status: string; error?: string }>('/api/money', { method: 'POST', body: { action: 'pay', ...f, amount: amt.value, send_on: f.send_on || today } })
+    const r = await $fetch<{ status: string; error?: string }>(mapi, { method: 'POST', body: { action: 'pay', ...f, amount: amt.value, send_on: f.send_on || today } })
     if (r.status === 'failed') { msg.value = r.error ?? 'It could not be sent.'; return }
     emit('done')
   } catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not send it.' } finally { busy.value = false }

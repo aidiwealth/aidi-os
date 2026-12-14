@@ -1,21 +1,23 @@
 <script setup lang="ts">
 // Money → Statements: a card per month (closing balance, in and out, downloads), any date range as PDF, CSV or
 // QuickBooks, the account letter, tax forms, and monthly statements emailed to the company's accountant.
+// Aidi Business uses /api/money; an Aidi client's own Money pages use /api/w/money (AidiMoney provides it).
+const mapi = inject<string>('moneyApi', '/api/money')
 interface Month { month: string; open: number; in: number; out: number; close: number; current: boolean }
 const props = defineProps<{ isAdmin: boolean; statementsTo: string }>()
 const emit = defineEmits<{ saved: [] }>()
 const year = ref(new Date().getUTCFullYear())
-const { data } = await useFetch<{ year: number; months: Month[]; years: number[] }>('/api/money/statements', { key: 'biz-statements', query: { year }, watch: [year] })
+const { data } = await useFetch<{ year: number; months: Month[]; years: number[] }>(mapi + '/statements', { key: 'biz-statements' + mapi, query: { year }, watch: [year] })
 const money = (v: number) => (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const label = (m: string) => new Date(m + '-01T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 const last = (m: string) => { const d = new Date(m + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10) }
-const href = (format: string, from: string, to: string) => '/api/money/export?format=' + format + '&from=' + from + '&to=' + to
+const href = (format: string, from: string, to: string) => mapi + '/export?format=' + format + '&from=' + from + '&to=' + to
 const bars = (m: Month) => { const top = Math.max(1, m.in, m.out); return [{ h: (m.in / top) * 100, o: false }, { h: (m.out / top) * 100, o: true }] }
 const r = reactive({ from: new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10) })
 const mail = ref(props.statementsTo), busy = ref(false), msg = ref('')
 async function saveMail() {
   busy.value = true; msg.value = ''
-  try { await $fetch('/api/money', { method: 'POST', body: { action: 'money_settings', statements_to: mail.value } }); msg.value = mail.value ? 'Saved. Statements go out on the 2nd of each month.' : 'Turned off.'; emit('saved') }
+  try { await $fetch(mapi, { method: 'POST', body: { action: 'money_settings', statements_to: mail.value } }); msg.value = mail.value ? 'Saved. Statements go out on the 2nd of each month.' : 'Turned off.'; emit('saved') }
   catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.' } finally { busy.value = false }
 }
 </script>

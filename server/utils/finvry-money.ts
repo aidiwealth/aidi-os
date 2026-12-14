@@ -117,8 +117,8 @@ export async function moneyView(finvryOrgId: string) {
 const pricing = (cfg: Awaited<ReturnType<typeof wmSettings>>) => ({ US: { addon: Number(cfg.US.money_addon ?? 0), fee: Number(cfg.US.money_fee_pct ?? 0) }, NG: { addon: Number(cfg.NG.money_addon ?? 0), fee: Number(cfg.NG.money_fee_pct ?? 0) } })
 
 // US: the balance Bridge reports for the company's own wallet. Nigeria: the ledger (Aidi Technology Limited holds it).
-const usTotals = (inv: Record<string, any>) => { const c = Number(inv.stable?.balances?.USDC ?? 0), d = Number(inv.stable?.balances?.USD ?? 0); return { by: { USDC: c, USD: d }, usd: c + d, ngn: 0 } }
-async function moneyTotals(clientId: string) {
+export const usTotals = (inv: Record<string, any>) => { const c = Number(inv.stable?.balances?.USDC ?? 0), d = Number(inv.stable?.balances?.USD ?? 0); return { by: { USDC: c, USD: d }, usd: c + d, ngn: 0 } }
+export async function moneyTotals(clientId: string) {
   const r = (await db().query<{ currency: string; v: string }>("SELECT currency, sum(CASE WHEN kind = 'deposit' THEN amount ELSE -amount END)::text AS v FROM wm.wallet_txns WHERE client_id = $1 AND (status = 'confirmed' OR (kind = 'withdrawal' AND status IN ('requested','processing'))) GROUP BY currency", [clientId])).rows
   const by: Record<string, number> = {}; for (const x of r) by[x.currency] = Math.round(Number(x.v) * 100) / 100
   return { by, usd: (by.USD ?? 0) + (by.USDC ?? 0) + (by.USDT ?? 0), ngn: by.NGN ?? 0 }
@@ -198,4 +198,14 @@ export async function moneyFlags(clientId: string, set: Record<string, boolean |
   for (const [k, v] of Object.entries(set)) { if (!(BIZ_FLAG_KEYS as string[]).includes(k)) continue; if (v === null) delete next[k]; else next[k] = v }
   await db().query('UPDATE wm.clients SET flags = $2 WHERE id = $1', [clientId, JSON.stringify(next)])
   return next
+}
+
+// Aidi Money for an Aidi client (their own account; no add-on, no Aidi review step). US: live once their account at
+// the US provider is open. Nigeria: live when naira or stablecoins are switched on for them.
+export async function wealthMoneyView(clientId: string) {
+  const inv = await investView(clientId) as Record<string, any>
+  const us = inv.country === 'US'
+  const on = us ? !!(inv.caas || inv.bridge) : !!(inv.enabled?.stable || inv.enabled?.wallet)
+  const live = on && (us ? !!(inv.caas?.open || (inv.bridge?.status === 'active' && inv.bridge?.deposit)) : true)
+  return { ...inv, open: true, wealth: true, on, live, status: 'active', steps: [], kyb: null, pricing: { addon: 0, fee: 0 }, treasury: null, totals: live ? (us ? usTotals(inv) : await moneyTotals(clientId)) : { by: {}, usd: 0, ngn: 0 } }
 }

@@ -2,7 +2,8 @@
 // A wealth client's accounts, the way a money app shows them: one balance across every account with quick actions, then
 // a tab for each kind of account. Overview: what is set up, the active accounts as cards, value over time and activity.
 // Aidi investing (where they buy and sell with us), Banks (where money comes from and goes back to), Accounts elsewhere
-// (brokerages connected through Plaid, read-only, or entered by hand) and Stablecoins (USDT and USDC in custody).
+// (brokerages connected through Plaid, read-only, or entered by hand) and Money (Aidi Money: their own account,
+// payees, payments and statements; in Nigeria naira and stablecoins).
 // Used on the client's portal and on the staff client page; staff see provider names, clients don't.
 const props = defineProps<{ s: Record<string, any>; inv?: Record<string, any> | null; staff?: boolean; canLinkBank?: boolean; canBroker?: boolean; preview?: boolean; panelApi?: string | null; panelStaff?: boolean; clientId?: string; compact?: boolean }>()
 const emit = defineEmits<{ linkBank: []; add: [firm: string]; edit: [a: Record<string, any>]; refresh: [] }>()
@@ -61,12 +62,14 @@ const investCards = computed<Card[]>(() => {
   }
   return out
 })
-const coins = computed(() => (st.value ? COINS.map((c) => ({ c, nets: ((st.value.networks ?? []) as Record<string, any>[]).filter((n) => n.asset === c).map((n) => cap(n.network)), v: Number(st.value.balances?.[c] ?? 0) })).filter((x) => x.nets.length || x.v) : []))
+// Aidi Money balances: US dollars (US accounts) and stablecoins.
+const usMoney = computed(() => props.inv?.country === 'US')
+const coins = computed(() => (st.value ? [...(usMoney.value ? ['USD'] : []), ...COINS].map((c) => ({ c, nets: ((st.value.networks ?? []) as Record<string, any>[]).filter((n) => n.asset === c).map((n) => cap(n.network)), v: Number(st.value.balances?.[c] ?? 0) })).filter((x) => x.nets.length || x.v) : []))
 const cards = computed<Card[]>(() => [
   ...investCards.value, ...bankCards.value,
   ...links.value.map((l) => ({ key: 'k' + l.id, kind: 'broker' as const, top: l.institution ?? 'Brokerage', mask: (l.accounts ?? []).length > 1 ? (l.accounts ?? []).length + ' accounts' : String((l.accounts ?? [])[0]?.name ?? '').match(/(\d{3,4})$/)?.[1] ?? '', title: [...new Set(((l.accounts ?? []) as Record<string, any>[]).map(kindOf))].join(', ') || 'Brokerage', value: ((l.accounts ?? []) as Record<string, any>[]).reduce((t, a) => t + Number(a.balance ?? 0), 0), cur: 'USD', foot: l.status === 'error' ? 'Sign in again' : 'Live' + (props.staff ? ' · Plaid' : ''), live: l.status !== 'error', warn: l.status === 'error', tab: 'els' as Tab })),
   ...manual.value.map((a) => ({ key: 'm' + a.id, kind: 'manual' as const, top: a.institution, title: a.name || 'Entered by hand', value: Number(a.balance), cur: a.currency, foot: 'As of ' + when(a.as_of), tab: 'els' as Tab })),
-  ...coins.value.filter((x) => x.v > 0).map((x) => ({ key: 'c' + x.c, kind: 'coin' as const, top: x.c, mask: x.nets.join(' · '), title: 'Stablecoin', value: x.v, cur: x.c, foot: '≈ ' + fmt(x.v, 'USD', 2), tab: 'stb' as Tab }))
+  ...coins.value.filter((x) => x.v > 0).map((x) => ({ key: 'c' + x.c, kind: 'coin' as const, top: x.c, mask: x.nets.join(' · '), title: x.c === 'USD' ? 'Aidi Money · US dollars' : 'Aidi Money · stablecoin', value: x.v, cur: x.c, foot: x.c === 'USD' ? 'In your name' : '≈ ' + fmt(x.v, 'USD', 2), tab: 'stb' as Tab }))
 ])
 // One balance, in dollars (stablecoins at $1); naira on its own line.
 const areas = computed(() => {
@@ -75,7 +78,7 @@ const areas = computed(() => {
     { l: 'Trading', cls: 'a1', v: usd(investCards.value) },
     { l: 'Banks', cls: 'a2', v: usd(bankCards.value.filter((c) => c.kind === 'bank')) },
     { l: 'Elsewhere', cls: 'a3', v: elsTotal.value },
-    { l: 'Stablecoins', cls: 'a4', v: coins.value.reduce((s, x) => s + x.v, 0) }
+    { l: 'Aidi Money', cls: 'a4', v: coins.value.reduce((s, x) => s + x.v, 0) }
   ]
 })
 const totalUsd = computed(() => areas.value.reduce((s, a) => s + a.v, 0))
@@ -95,7 +98,8 @@ const steps = computed(() => {
   else if (wal.value) s.push({ t: props.staff ? 'Wallet account number' : 'Get your account number', sub: 'Add money by bank transfer', done: investCards.value.some((c) => c.mask), tab: 'inv' })
   s.push({ t: props.staff ? 'Bank linked' : 'Link your bank', sub: 'Read-only, live balances', done: banks.value.length > 0, tab: 'bnk' })
   s.push({ t: props.staff ? 'Accounts elsewhere added' : 'Connect accounts elsewhere', sub: 'Schwab, Robinhood, Fidelity…', done: elsewhere.value.length > 0, tab: 'els' })
-  if (st.value?.deposits || st.value?.convert) s.push({ t: props.staff ? 'Stablecoin address' : 'Get a stablecoin address', sub: 'USDT and USDC', done: ((st.value.networks ?? []) as Record<string, any>[]).some((n) => n.address) || coins.value.some((x) => x.v > 0), tab: 'stb' })
+  if (usMoney.value && (props.inv?.caas || props.inv?.bridge)) s.push({ t: props.staff ? 'Aidi Money account' : 'Open Aidi Money', sub: 'Your own US account', done: !!(props.inv?.caas?.open || props.inv?.bridge?.status === 'active'), tab: 'stb' })
+  else if (st.value?.deposits || st.value?.convert) s.push({ t: props.staff ? 'Stablecoin address' : 'Get a stablecoin address', sub: props.inv?.stable?.networks?.some((n: Record<string, any>) => n.asset === 'USDT') ? 'USDT and USDC' : 'USDC', done: ((st.value.networks ?? []) as Record<string, any>[]).some((n) => n.address) || coins.value.some((x) => x.v > 0), tab: 'stb' })
   return s
 })
 const setupDone = computed(() => steps.value.every((x) => x.done))
@@ -184,7 +188,7 @@ async function connect(link?: Record<string, any>) {
     }).open()
   } catch (e) { msg.value = errOf(e, 'Could not start connecting.'); busy.value = '' }
 }
-const TABS: [Tab, string, string][] = [['ov', 'Overview', 'grid'], ['inv', 'Trading', 'chart'], ['bnk', 'Banks', 'bank'], ['els', 'Accounts elsewhere', 'box'], ['stb', 'Stablecoins', 'coin']]
+const TABS: [Tab, string, string][] = [['ov', 'Overview', 'grid'], ['inv', 'Trading', 'chart'], ['bnk', 'Banks', 'bank'], ['els', 'Accounts elsewhere', 'box'], ['stb', 'Money', 'coin']]
 </script>
 <template>
   <div class="wa">
@@ -304,7 +308,9 @@ const TABS: [Tab, string, string][] = [['ov', 'Overview', 'grid'], ['inv', 'Trad
 
     <!-- Stablecoins -->
     <template v-else>
-      <StableWallet v-if="panelApi" :api="panelApi" :staff="panelStaff" :preview="preview" />
+      <!-- The client's own Aidi Money (the same pages as Aidi Business); staff and previews see the account panel. -->
+      <AidiMoney v-if="!staff && !preview" />
+      <StableWallet v-else-if="panelApi" :api="panelApi" :staff="panelStaff" :preview="preview" />
     </template>
   </div>
 </template>

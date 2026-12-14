@@ -1,13 +1,24 @@
-// The company and its money account for the Money pages (company admins, GPs and team can view; admins and GPs act).
+// Who the Money pages are for. On Aidi Business: the company and its money account (company admins, GPs and team can
+// view; admins and GPs act). On Aidi: the signed-in client's own account (wealth = true), with no second approval.
 import type { H3Event } from 'h3'
-export async function moneyCtx(event: H3Event, act = false) {
-  const user = act ? await requireRole(event, 'admin', 'gp') : await requireRole(event, 'admin', 'gp', 'team')
+type Who = { user: { userId: string; roles: string[] }; org: { id: string; kind: string }; c: NonNullable<Awaited<ReturnType<typeof moneyClient>>>; wealth: boolean }
+export async function moneyWho(event: H3Event, act = false, open = true): Promise<Who> {
+  const user = await requireRole(event, 'admin', 'gp', 'team', 'wealth_client')
   const org = (await currentOrg())!
-  if (org.kind !== 'company') throw apiError('not_found', 'Not found', 404)
+  if (org.kind !== 'company') {
+    if (!user.roles.includes('wealth_client')) throw apiError('not_found', 'Not found', 404)
+    const id = await wmClientOfUser(user.userId)
+    const c = id ? (await db().query<Who['c']>('SELECT id, name, country, status, kyc_status, created_at, flags, is_test FROM wm.clients WHERE id = $1', [id])).rows[0] : null
+    if (!c) throw apiError('not_found', 'Not found', 404)
+    return { user, org, c, wealth: true }
+  }
+  if (act && !user.roles.some((r) => r === 'admin' || r === 'gp')) throw apiError('forbidden', 'Only an admin or GP can do this.', 403)
+  if (!user.roles.some((r) => r === 'admin' || r === 'gp' || r === 'team')) throw apiError('forbidden', 'Not allowed.', 403)
   const c = await inAidi(() => moneyClient(org.id))
-  if (!c || c.status !== 'active') throw apiError('invalid', 'Your money account is not open yet.', 400)
-  return { user, org, c }
+  if (open && (!c || c.status !== 'active')) throw apiError('invalid', 'Your money account is not open yet.', 400)
+  return { user, org, c: c!, wealth: false }
 }
+export const moneyCtx = (event: H3Event, act = false) => moneyWho(event, act)
 // Other admins and GPs in the company who could approve a payment.
 export async function approversFor(orgId: string, userId: string): Promise<number> {
   return Number((await asPlatform(() => db().query<{ n: string }>("SELECT count(DISTINCT user_id)::text AS n FROM core.user_roles WHERE organization_id = $1 AND role_code IN ('admin', 'gp') AND user_id <> $2", [orgId, userId]))).rows[0]?.n ?? 0)

@@ -1,11 +1,10 @@
-// Finvry money account: the opening steps, or the balances, activity and treasury (server/utils/finvry-money.ts).
+// Aidi Money: on Aidi Business, the company's opening steps or its balances, activity and treasury; on Aidi, the
+// signed-in client's own account (server/utils/finvry-money.ts).
 export default defineEventHandler(async (event) => {
-  await requireRole(event, 'admin', 'gp', 'team')
-  const org = (await currentOrg())!
-  if (org.kind !== 'company') throw apiError('not_found', 'Not found', 404)
+  const who = await moneyWho(event, false, false)
+  if (who.wealth) return wealthMoneyView(who.c.id)
   return inAidi(async () => {
-    const c = await moneyClient(org.id)
-    if (c?.status === 'active') await bushaCheck(c.id).catch(() => null)
-    return moneyView(org.id)
+    if (who.c?.status === 'active') await bushaCheck(who.c.id).catch(() => null)
+    return moneyView(who.org.id)
   })
 })

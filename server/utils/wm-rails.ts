@@ -56,7 +56,7 @@ export async function railsFor(clientId: string) {
     : (want === 'nomba' && !!cfg.nomba && nombaReady() ? 'nomba' : want === 'busha' && !!cfg.busha_rails && bushaReady() ? 'busha' : null)
   const usOn = c.country === 'US' && !!provider && (!biz || bf.usd_account)
   const ngVaults = c.country === 'NG' && !!cfg.stable && bitgoReady()
-  return { c, cfg, biz, bf, provider, usdt: !biz || bf.usdt_balances, alpaca: c.country === 'US' && cfg.alpaca && alpacaReady(), busha: c.country === 'NG' && cfg.busha && bushaReady(), savings: cfg.savings && c.model === 'self_directed',
+  return { c, cfg, biz, bf, provider, usdt: c.country === 'NG' && (!biz || bf.usdt_balances), alpaca: c.country === 'US' && cfg.alpaca && alpacaReady(), busha: c.country === 'NG' && cfg.busha && bushaReady(), savings: cfg.savings && c.model === 'self_directed',
     bridge: usOn && provider === 'bridge', caas: usOn && provider === 'bitgo',
     stable: c.country === 'US' ? usOn : ngVaults,
     bushaRails: ngVaults && nairaOk && provider === 'busha',

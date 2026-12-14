@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Money → Payees: who the company pays, and adding one (bank by ACH or wire, a USDC address; in Nigeria a Nigerian
 // bank or a USDT/USDC address). Adding needs the person's authenticator code; new payees wait before first use.
+// Aidi Business uses /api/money; an Aidi client's own Money pages use /api/w/money (AidiMoney provides it).
+const mapi = inject<string>('moneyApi', '/api/money')
 interface Payee { id: string; name: string; email: string | null; method: string; initials: string; detail: string; usable_from: string | null; last_at: string | null; last_amount: number | null }
 const props = defineProps<{ canMove: boolean }>()
 const emit = defineEmits<{ pay: [id: string] }>()
-const { data, refresh } = await useFetch<{ country: 'US' | 'NG'; payees: Payee[]; usdt: boolean; naira: boolean; networks: { asset: string; network: string }[]; ready: boolean }>('/api/money/payees', { key: 'biz-payees' })
+const { data, refresh } = await useFetch<{ country: 'US' | 'NG'; payees: Payee[]; usdt: boolean; naira: boolean; networks: { asset: string; network: string }[]; ready: boolean }>(mapi + '/payees', { key: 'biz-payees' + mapi })
 const us = computed(() => data.value?.country !== 'NG')
 const show = ref('all'), q = ref(''), open = ref(false), busy = ref(false), msg = ref('')
 const METHOD: Record<string, string> = { ach: 'ACH', wire: 'Wire', usdc: 'USDC', usdt: 'USDT', ngn: 'Nigerian bank' }
@@ -15,21 +17,21 @@ const nets = computed(() => (data.value?.networks ?? []).filter((n) => n.asset =
 watch(() => f.method, () => { f.network = nets.value[0]?.network ?? '' })
 // Nigerian banks: the list, and the account name checked as they type the number.
 const banks = ref<{ code: string; name: string }[]>([]), resolved = ref('')
-watch(() => f.method, async (m) => { if (m === 'ngn' && !banks.value.length) banks.value = ((await $fetch<{ banks: { code: string; name: string }[] }>('/api/money', { method: 'POST', body: { action: 'stable_ng_banks' } }).catch(() => ({ banks: [] }))).banks) })
+watch(() => f.method, async (m) => { if (m === 'ngn' && !banks.value.length) banks.value = ((await $fetch<{ banks: { code: string; name: string }[] }>(mapi, { method: 'POST', body: { action: 'stable_ng_banks' } }).catch(() => ({ banks: [] }))).banks) })
 watch(() => [f.bank_code, f.account], async () => {
   resolved.value = ''
   if (f.method !== 'ngn' || !f.bank_code || f.account.replace(/\D/g, '').length !== 10) return
-  try { const r = await $fetch<{ account_name: string }>('/api/money', { method: 'POST', body: { action: 'stable_ng_resolve', bank_code: f.bank_code, account: f.account } }); resolved.value = r.account_name; if (!f.name) f.name = r.account_name } catch { resolved.value = '' }
+  try { const r = await $fetch<{ account_name: string }>(mapi, { method: 'POST', body: { action: 'stable_ng_resolve', bank_code: f.bank_code, account: f.account } }); resolved.value = r.account_name; if (!f.name) f.name = r.account_name } catch { resolved.value = '' }
 })
 function start() { Object.assign(f, { name: '', email: '', method: methods.value[0]?.[0] ?? '', bank: '', routing: '', account: '', type: 'checking', street: '', city: '', state: '', zip: '', network: '', address: '', bank_code: '', code: '' }); msg.value = ''; open.value = true }
 async function save() {
   busy.value = true; msg.value = ''
-  try { await $fetch('/api/money', { method: 'POST', body: { action: 'payee_add', ...f } }); open.value = false; await refresh() }
+  try { await $fetch(mapi, { method: 'POST', body: { action: 'payee_add', ...f } }); open.value = false; await refresh() }
   catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save the payee.' } finally { busy.value = false }
 }
 async function remove(p: Payee) {
   if (!await askConfirm('Remove ' + p.name + '? Any scheduled payments to them are cancelled.', { ok: 'Remove', danger: true })) return
-  await $fetch('/api/money', { method: 'POST', body: { action: 'payee_remove', payee_id: p.id } }).catch(() => null); await refresh()
+  await $fetch(mapi, { method: 'POST', body: { action: 'payee_remove', payee_id: p.id } }).catch(() => null); await refresh()
 }
 const when = (s: string) => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const money = (v: number) => '$' + v.toLocaleString('en-US', { maximumFractionDigits: 2 })

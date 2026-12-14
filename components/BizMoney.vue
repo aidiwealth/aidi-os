@@ -2,13 +2,15 @@
 // Aidi Business → Banking & Treasury → Money, once the account is open: Overview (balance, accounts, recent activity
 // with a detail panel), Transactions, Payees, Statements, and Send. Receive, convert and the account details use the
 // wallet panel (StableWallet). Data: /api/money/activity, payees, statements and export (server/utils/biz-money.ts).
+// Aidi Business uses /api/money; an Aidi client's own Money pages use /api/w/money (AidiMoney provides it).
+const mapi = inject<string>('moneyApi', '/api/money')
 interface Item { id: string; at: string; dir: 'in' | 'out'; title: string; sub: string; initials: string; status: string; amount: number; currency: string; payment_id: string | null; memo: string | null; by: string | null; approved_by: string | null; waiting_on_you: boolean; error: string | null }
-interface Act { country: 'US' | 'NG'; balance: number; items: Item[]; summary: { series: { d: string; v: number }[]; month_in: number; month_out: number; weeks: { w: string; in: number; out: number }[]; top: { name: string; total: number }[] }; approve_over: number; statements_to: string | null; approvers: number; can_act: boolean; is_admin: boolean }
+interface Act { country: 'US' | 'NG'; balance: number; items: Item[]; summary: { series: { d: string; v: number }[]; month_in: number; month_out: number; weeks: { w: string; in: number; out: number }[]; top: { name: string; total: number }[] }; company?: boolean; approve_over: number; statements_to: string | null; approvers: number; can_act: boolean; is_admin: boolean }
 const props = defineProps<{ view: Record<string, any>; canMove: boolean }>()
 const emit = defineEmits<{ refresh: [] }>()
 const tab = ref<'overview' | 'transactions' | 'payees' | 'statements' | 'send'>('overview')
 const filter = ref('all'), q = ref(''), sel = ref<string | null>(null), panel = ref(false), busy = ref(''), msg = ref(''), payTo = ref<string | null>(null)
-const { data, refresh } = await useFetch<Act>('/api/money/activity', { key: 'biz-money', query: computed(() => ({ filter: tab.value === 'transactions' ? filter.value : 'all', q: tab.value === 'transactions' ? q.value : '', limit: tab.value === 'transactions' ? 200 : 12 })), watch: [filter] })
+const { data, refresh } = await useFetch<Act>(mapi + '/activity', { key: 'biz-money' + mapi, query: computed(() => ({ filter: tab.value === 'transactions' ? filter.value : 'all', q: tab.value === 'transactions' ? q.value : '', limit: tab.value === 'transactions' ? 200 : 12 })), watch: [filter] })
 let qt: ReturnType<typeof setTimeout> | undefined
 watch(q, () => { clearTimeout(qt); qt = setTimeout(() => refresh(), 300) })
 const us = computed(() => (data.value?.country ?? props.view.country) === 'US')
@@ -31,7 +33,7 @@ const empty = computed(() => !!data.value && !data.value.items.length && !(data.
 // Accounts: each currency held, and treasury plans (Nigeria).
 const accounts = computed(() => {
   const by = (props.view.totals?.by ?? {}) as Record<string, number>, a: { k: string; t: string; s: string; v: string }[] = []
-  if (us.value) { a.push({ k: '$', t: 'US dollars', s: 'Checking, in your company\'s name', v: money(by.USD ?? 0) }); a.push({ k: '◎', t: 'USDC', s: 'Digital dollars', v: money(by.USDC ?? 0) }) }
+  if (us.value) { a.push({ k: '$', t: 'US dollars', s: props.view.wealth ? 'Checking, in your name' : 'Checking, in your company\'s name', v: money(by.USD ?? 0) }); a.push({ k: '◎', t: 'USDC', s: 'Digital dollars', v: money(by.USDC ?? 0) }) }
   else { for (const c of ['USDT', 'USDC']) if (c !== 'USDT' || by.USDT !== undefined) a.push({ k: '◎', t: c, s: 'Digital dollars', v: money(by[c] ?? 0) }); if (by.NGN) a.push({ k: '₦', t: 'Naira', s: 'Ready to convert or send', v: money(by.NGN, 'NGN') }) }
   const plans = ((props.view.treasury?.plans ?? []) as { status: string; principal: number; earned: number | null }[]).filter((p) => p.status === 'active')
   if (plans.length) a.push({ k: '%', t: 'Treasury', s: plans.length + ' plan' + (plans.length === 1 ? '' : 's'), v: money(plans.reduce((s, p) => s + p.principal + (p.earned ?? 0), 0), 'NGN') })
@@ -51,14 +53,14 @@ const err = (e: unknown) => (e as { data?: { data?: { error?: { message?: string
 async function decide(i: Item, action: 'approve' | 'decline' | 'cancel') {
   if (action !== 'approve' && !await askConfirm(action === 'decline' ? 'Decline this payment to ' + i.title + '?' : 'Cancel this payment to ' + i.title + '?', { ok: action === 'decline' ? 'Decline' : 'Cancel payment', danger: true })) return
   busy.value = i.id; msg.value = ''
-  try { await $fetch('/api/money', { method: 'POST', body: { action: 'pay_' + action, payment_id: i.payment_id } }); await refresh(); emit('refresh') } catch (e) { msg.value = err(e) } finally { busy.value = '' }
+  try { await $fetch(mapi, { method: 'POST', body: { action: 'pay_' + action, payment_id: i.payment_id } }); await refresh(); emit('refresh') } catch (e) { msg.value = err(e) } finally { busy.value = '' }
 }
 // Payments over this amount need a second admin (admins can change it).
 const lim = ref<number | null>(null)
 watch(data, (d) => { if (d) lim.value = d.approve_over }, { immediate: true })
 async function saveSettings() {
   busy.value = 'set'; msg.value = ''
-  try { await $fetch('/api/money', { method: 'POST', body: { action: 'money_settings', approve_over: Number(lim.value ?? 0) } }); await refresh() } catch (e) { msg.value = err(e) } finally { busy.value = '' }
+  try { await $fetch(mapi, { method: 'POST', body: { action: 'money_settings', approve_over: Number(lim.value ?? 0) } }); await refresh() } catch (e) { msg.value = err(e) } finally { busy.value = '' }
 }
 function send(payee?: string) { payTo.value = payee ?? null; tab.value = 'send' }
 function done() { tab.value = 'overview'; refresh(); emit('refresh') }
@@ -73,7 +75,7 @@ function done() { tab.value = 'overview'; refresh(); emit('refresh') }
       <div v-if="canMove" class="ha"><button type="button" class="btn secondary" @click="panel = !panel">Add money</button><button type="button" class="btn" @click="send()">↗ Send</button></div>
     </div>
     <p v-if="msg" class="error">{{ msg }}</p>
-    <section v-if="panel" class="card wp"><div class="wph"><b>Add money, receive, convert</b><button type="button" class="x" aria-label="Close" @click="panel = false">×</button></div><StableWallet api="/api/money" :preview="!canMove" /></section>
+    <section v-if="panel" class="card wp"><div class="wph"><b>Add money, receive, convert</b><button type="button" class="x" aria-label="Close" @click="panel = false">×</button></div><StableWallet :api="mapi" :preview="!canMove" /></section>
 
     <!-- Overview -->
     <template v-if="tab === 'overview' && data">
@@ -82,8 +84,8 @@ function done() { tab.value = 'overview'; refresh(); emit('refresh') }
           <div class="row"><button type="button" class="btn" @click="panel = true">Add money</button><button type="button" class="btn secondary" @click="panel = true">Account details</button></div></div>
         <div class="steps">
           <button type="button" class="stp" @click="panel = true"><i>1</i><span><b>Add money</b><em>{{ us ? 'Wire or ACH from your bank, or USDC' : 'Naira, USDT or USDC' }}</em></span><u>Start →</u></button>
-          <button type="button" class="stp" @click="tab = 'payees'"><i>2</i><span><b>Add your first payee</b><em>Vendors, contractors, your payroll provider</em></span><u>Add →</u></button>
-          <NuxtLink to="/team" class="stp"><i>3</i><span><b>Invite an approver</b><em>A second admin to approve large payments</em></span><u>Invite →</u></NuxtLink>
+          <button type="button" class="stp" @click="tab = 'payees'"><i>2</i><span><b>Add your first payee</b><em>{{ view.wealth ? 'Family, your own accounts, people you pay often' : 'Vendors, contractors, your payroll provider' }}</em></span><u>Add →</u></button>
+          <NuxtLink v-if="!view.wealth" to="/team" class="stp"><i>3</i><span><b>Invite an approver</b><em>A second admin to approve large payments</em></span><u>Invite →</u></NuxtLink>
         </div>
       </section>
       <section v-else class="card hero">
@@ -150,7 +152,7 @@ function done() { tab.value = 'overview'; refresh(); emit('refresh') }
         <div class="bars" aria-hidden="true"><span v-for="(w, k) in weeks" :key="k"><i :style="{ height: w.i + '%' }" /><i class="o" :style="{ height: w.o + '%' }" /></span></div>
         <span class="xs mut">In and out by week, last 12 weeks</span>
         <div v-if="data?.summary.top.length" class="tl"><span class="cap">Top payees this month</span><div v-for="t in data.summary.top" :key="t.name"><i />{{ t.name }}<span>{{ money(t.total) }}</span></div></div>
-        <div class="setb"><span class="cap">Approvals</span>
+        <div v-if="data?.company" class="setb"><span class="cap">Approvals</span>
           <p class="sm">Payments over <template v-if="data?.is_admin"><input v-model.number="lim" type="number" min="0" step="1000" class="li" aria-label="Approval limit"></template><b v-else>{{ money(data?.approve_over ?? 0) }}</b> need a second admin. 0 turns this off.</p>
           <p v-if="!data?.approvers && (data?.approve_over ?? 0) > 0" class="sm warn">No other admin can approve yet. <NuxtLink to="/team">Invite one</NuxtLink>.</p>
           <button v-if="data?.is_admin" type="button" class="btn secondary sm2" :disabled="busy === 'set'" @click="saveSettings">Save</button>

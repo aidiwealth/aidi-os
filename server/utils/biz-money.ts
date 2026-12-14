@@ -94,7 +94,8 @@ export async function paymentCreate(clientId: string, b: PayIn, userId: string) 
   if (on < today()) throw apiError('invalid', 'Pick today or a later date.')
   const repeat = ['weekly', 'biweekly', 'monthly'].includes(String(b.repeat)) ? String(b.repeat) : 'none'
   const asset = p.method === 'ach' || p.method === 'wire' ? 'USD' : p.method === 'usdt' ? 'USDT' : p.method === 'usdc' ? 'USDC' : (b.asset === 'USDT' ? 'USDT' : 'USDC')
-  const over = Number(c.approve_over) > 0 && amount > Number(c.approve_over)
+  // A second approval is for companies (several admins); an Aidi client's own payments go straight out.
+  const over = !!c.finvry_org_id && Number(c.approve_over) > 0 && amount > Number(c.approve_over)
   const status = over ? 'needs_approval' : on > today() ? 'scheduled' : 'sent'
   const row = (await db().query<{ id: string }>(`INSERT INTO wm.payments (client_id, payee_id, amount, asset, memo, send_on, repeat, status, created_by)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [clientId, p.id, amount, asset, (b.memo ?? '').slice(0, 140) || null, on, repeat, status === 'sent' ? 'scheduled' : status, userId])).rows[0]!
