@@ -80,6 +80,11 @@ export async function investAct(event: H3Event, id: string, user: { userId: stri
     }
     throw apiError('invalid', 'Unknown action.')
   }
+  // BitGo business verification for a business client (server/utils/caas-kyb.ts).
+  if (a.startsWith('kyb_')) {
+    if (!r.caas) throw apiError('off', 'Your US account is not switched on.', 400)
+    return kybAct(event, id, user.userId, b)
+  }
   // BitGo Crypto-as-a-Service (US default): identity, account details, banks for dollars out, and dollars ↔ USDC.
   if (a.startsWith('caas_')) {
     if (!r.caas) throw apiError('off', 'Your US account is not switched on.', 400)

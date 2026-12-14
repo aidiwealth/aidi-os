@@ -19,6 +19,11 @@ async function run(event: H3Event) {
     const c = await moneyClient(org.id)
     if (!c) throw apiError('invalid', 'Open your money account first.')
     if (a === 'bridge_refresh') { await bridgeRefresh(c.id); return moneyView(org.id) }
+    // Business verification with the default US custodian happens before Aidi's review, so it runs before the open check.
+    if (a.startsWith('kyb_')) {
+      if (!(await railsFor(c.id)).caas) throw apiError('off', 'This is not available for your account.', 400)
+      return kybAct(event, c.id, user.userId, b)
+    }
     if (c.status !== 'active') throw apiError('invalid', 'Your money account is not open yet.', 400)
     const sub = (await asPlatform(() => db().query<{ status: string }>("SELECT status FROM wallet.subscriptions WHERE organization_id = $1 AND code = 'money_account' AND status <> 'cancelled' LIMIT 1", [org.id]))).rows[0]
     if (sub?.status === 'suspended') throw apiError('suspended', 'Your money account is paused until the monthly fee is paid. Top up your wallet in Billing.', 402)

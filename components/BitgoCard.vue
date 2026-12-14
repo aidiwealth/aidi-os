@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A US customer's own BitGo account (the default US provider): verify once (Aidi sends the details to BitGo, which
 // decides), then wire details with the customer's memo, dollars ↔ USDC, and saved US banks for dollars out (Send).
-interface C { started: boolean; status: string | null; kyc_status: string | null; kyc_note: string | null; ssn_last4: string | null; open: boolean
+interface C { kind?: string; kyb?: Record<string, any> | null; started: boolean; status: string | null; kyc_status: string | null; kyc_note: string | null; ssn_last4: string | null; open: boolean
   deposit: { bank_name?: string; routing?: string; account?: string; beneficiary?: string; bank_address?: string } | null; memo: string | null; banks: { id: string; label: string | null; usable_from: string }[] }
 const props = defineProps<{ api: string; c: C; usd: number; usdc: number; staff?: boolean; preview?: boolean }>()
 const emit = defineEmits<{ (e: 'changed'): void }>()
@@ -37,8 +37,10 @@ const KYC: Record<string, string> = { initiating: 'Details sent', 'in review': '
 </script>
 <template>
   <section class="bg">
+    <!-- A business: company verification (KybForm) until the account opens -->
+    <KybForm v-if="c.kind === 'business' && !c.open && c.kyb" :api="api" upload="/api/w/kyb-doc" :kyb="{ started: false, ...c.kyb, status: c.kyc_status }" :staff="staff" :preview="preview" @changed="emit('changed')" />
     <!-- Not set up: confirm identity -->
-    <div v-if="state === 'off'" class="vf">
+    <div v-else-if="state === 'off'" class="vf">
       <div class="side">
         <span class="shd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg></span>
         <h3>Open your US account</h3>

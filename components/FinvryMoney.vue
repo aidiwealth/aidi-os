@@ -51,6 +51,7 @@ const POINTS = computed(() => us.value
         <p v-if="data.bridge_links" class="sub">Done it already? <button class="lk" type="button" :disabled="!!busy" @click="act('bridge_refresh')">{{ busy === 'bridge_refresh' ? 'Checking…' : 'Check again' }}</button></p>
       </div>
       <div class="card px"><b>Pricing</b><dl><dt>Aidi Money</dt><dd>{{ price.addon ? cur(price.addon) + ' / month' : 'Included' }}</dd><dt>{{ us ? 'Money in and out' : 'Conversions' }}</dt><dd>{{ price.fee ? price.fee + '% each' : 'No fee' }}</dd><dt>Sends</dt><dd>Network fee only</dd></dl></div>
+      <KybForm v-if="data.kyb && data.status !== 'paused' && !data.suspended" class="kbw" api="/api/money" upload="/api/money/kyb-doc" :kyb="data.kyb" :staff="!canMove" @changed="refresh()" />
     </section>
 
     <!-- Open -->
@@ -61,6 +62,7 @@ const POINTS = computed(() => us.value
   </div>
 </template>
 <style scoped>
+.kbw { grid-column: 1 / -1; }
 .fm { display: flex; flex-direction: column; gap: 16px; }
 .card h3 { margin: 0; font-size: 16px; } .sub { font-size: 12.5px; color: var(--c-muted); margin: 4px 0 0; }
 .intro { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }

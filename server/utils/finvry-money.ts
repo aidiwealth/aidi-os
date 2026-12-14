@@ -94,17 +94,20 @@ export async function moneyView(finvryOrgId: string) {
   const cfgC = cfgAll[c.country] as unknown as Record<string, unknown>, bf = bizFlags(cfgC, c.is_test ? c.flags : null)
   const prov = c.country === 'US' ? (await railsFor(c.id)).provider : null
   const bridgeRow = prov === 'bridge' ? await providerRow(c.id, 'bridge') : null
+  const caasRow = prov === 'bitgo' ? await providerRow(c.id, 'bitgo_caas') : null
+  const caasD = (caasRow?.detail ?? {}) as Record<string, any>
+  const kyc = caasD.kyb?.submitted_at && caasD.kyc_status === 'in review' ? await kybDecision(c.id).catch(() => 'in review') : String(caasD.kyc_status ?? '')
   const steps = [
     { k: 'details', t: 'Company details', d: ('From your ' + businessName() + ' profile'), done: true },
     ...(c.country === 'US' ? [prov === 'bridge'
       ? { k: 'verify', t: 'Verify the company', d: bridgeRow?.status === 'active' ? 'Approved by the partner that holds your account' : 'With the partner that holds your account: accept the terms and verify the business', done: bridgeRow?.status === 'active' }
-      : { k: 'verify', t: 'Verify the company', d: 'With the custodian that will hold your account. Business verification opens here soon.', done: false }] : []),
+      : { k: 'verify', t: 'Verify the company', d: kyc === 'approved' ? 'Approved by the custodian that holds your account' : kyc === 'declined' ? 'Not approved. Aidi will be in touch.' : kyc === 'in review' ? 'Submitted. The custodian is checking it, usually within a few working days' : 'Company details, the people behind it and a few documents, sent to the custodian that will hold your account', done: kyc === 'approved' }] : []),
     { k: 'review', t: 'Aidi review', d: 'Our team checks and switches it on, usually within a working day', done: c.status === 'active' },
     { k: 'open', t: 'Account open', d: c.country === 'US' ? 'Your US account number appears here' : 'Naira and stablecoins appear here', done: c.status === 'active' }
   ]
   const sub = (await asPlatform(() => db().query<{ status: string }>("SELECT status FROM wallet.subscriptions WHERE organization_id = $1 AND code = 'money_account' AND status <> 'cancelled' LIMIT 1", [finvryOrgId]))).rows[0]
   const live = c.status === 'active' && sub?.status !== 'suspended'
-  const base = { open: true, live, status: c.status, country: c.country, steps, bridge_links: bridgeRow ? { tos: (bridgeRow.detail as Record<string, any>)?.tos_link ?? null, kyc: (bridgeRow.detail as Record<string, any>)?.kyc_link ?? null } : null, suspended: sub?.status === 'suspended', treasury_available: c.country === 'NG' && bf.treasury, pricing: pricing(cfgAll)[c.country] }
+  const base = { open: true, live, status: c.status, country: c.country, steps, bridge_links: bridgeRow ? { tos: (bridgeRow.detail as Record<string, any>)?.tos_link ?? null, kyc: (bridgeRow.detail as Record<string, any>)?.kyc_link ?? null } : null, kyb: prov === 'bitgo' ? { ...kybView(caasD.kyb), status: kyc || null } : null, suspended: sub?.status === 'suspended', treasury_available: c.country === 'NG' && bf.treasury, pricing: pricing(cfgAll)[c.country] }
   if (!live) return base
   const inv = await investView(c.id) as Record<string, any>
   const totals = c.country === 'US' ? usTotals(inv) : await moneyTotals(c.id)

@@ -32,7 +32,11 @@ async function call<T = any>(where: 'api' | 'express', path: string, method = 'G
   return j as T
 }
 
-type Detail = { enterprise?: string; user?: string; identity?: string; kyc_status?: string; kyc_note?: string; ssn_last4?: string; wallet?: string; addresses?: Record<string, string>; memo?: string; deposit?: Record<string, unknown> | null }
+// Shared with business verification (caas-kyb.ts).
+export const caasCall = <T = any>(path: string, method = 'GET', body?: unknown) => call<T>('api', path, method, body)
+export const caasEnterprise = (clientId: string) => ensureEnterprise(clientId)
+
+type Detail = { kyb?: Record<string, any>; enterprise?: string; user?: string; identity?: string; kyc_status?: string; kyc_note?: string; ssn_last4?: string; wallet?: string; addresses?: Record<string, string>; memo?: string; deposit?: Record<string, unknown> | null }
 async function rowOf(clientId: string) { const p = await providerRow(clientId, 'bitgo_caas'); return { p, d: (p?.detail ?? {}) as Detail } }
 const KYC_OK = 'approved'
 
@@ -40,7 +44,8 @@ const KYC_OK = 'approved'
 export async function caasView(clientId: string) {
   const { p, d } = await rowOf(clientId)
   const banks = (await db().query<{ id: string; label: string | null; usable_from: string }>("SELECT id, label, usable_from FROM wm.crypto_allowlist WHERE client_id = $1 AND removed_at IS NULL AND network IN ('bank','wire')", [clientId])).rows
-  return { started: !!p, status: p?.status ?? null, kyc_status: d.kyc_status ?? null, kyc_note: d.kyc_note ?? null, ssn_last4: d.ssn_last4 ?? null, open: !!d.wallet, deposit: d.deposit ?? null, memo: d.memo ?? null, banks }
+  const kind = (await db().query<{ kind: string }>('SELECT kind FROM wm.clients WHERE id = $1', [clientId])).rows[0]?.kind ?? 'individual'
+  return { kind, kyb: kind === 'business' ? kybView(d.kyb) : null, started: !!p, status: p?.status ?? null, kyc_status: d.kyc_status ?? null, kyc_note: d.kyc_note ?? null, ssn_last4: d.ssn_last4 ?? null, open: !!d.wallet, deposit: d.deposit ?? null, memo: d.memo ?? null, banks }
 }
 
 // Step 1: the customer's BitGo account (a child enterprise), created once.
@@ -78,6 +83,7 @@ export async function caasKyc(clientId: string, k: KycIn) {
 export async function caasRefresh(clientId: string) {
   const { p, d } = await rowOf(clientId)
   if (!p?.external_id) return caasView(clientId)
+  if (d.kyb?.submitted_at && d.kyc_status !== KYC_OK) d.kyc_status = await kybDecision(clientId)
   if (d.identity && d.kyc_status !== KYC_OK) {
     const r = await call('api', '/api/evs/v1/identity?organizationId=' + rc().bitgoCaasOrgId + '&enterpriseId=' + p.external_id + '&identityId=' + d.identity)
     const id = (Array.isArray(r) ? r[0] : r.identity ?? r) as { status?: string; statusReason?: string }
