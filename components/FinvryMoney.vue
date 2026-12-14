@@ -19,7 +19,7 @@ const done = computed(() => (data.value?.steps ?? []).filter((x: { done: boolean
 const tre = computed(() => (data.value?.treasury?.plans ?? []).filter((p: { status: string }) => p.status === 'active'))
 const treNgn = computed(() => tre.value.reduce((s: number, p: { principal: number; earned: number | null }) => s + p.principal + (p.earned ?? 0), 0))
 const POINTS = computed(() => us.value
-  ? [['Runway in dollars', 'Keep cash in US dollars and USDC, in your company\'s own account.'], ['Pay anyone', 'Contractors and suppliers, to a US bank or a USDC wallet.'], ['Receive from investors', 'Your own US account number; wires and ACH arrive as USDC.'], ['Held in your name', 'Bridge, a licensed partner, holds the money for your company. Aidi never holds it.']]
+  ? [['Runway in dollars', 'Keep cash in US dollars and USDC, in your company\'s own account.'], ['Pay anyone', 'Contractors and suppliers, to a US bank or a USDC wallet.'], ['Receive from investors', 'Your own US account number; wires and ACH arrive as USDC.'], ['Held in your name', 'A licensed partner holds the money for your company. Aidi never holds it.']]
   : [['Naira and stablecoins', 'Receive naira, hold USDC or USDT, and change between them.'], ['Pay anyone', 'Suppliers in Nigeria by bank transfer, or anyone by USDC wallet.'], ['Receive from investors', 'Stablecoin addresses for investors abroad.'], ['Treasury', 'Fixed-rate plans on idle cash, where switched on.']])
 </script>
 <template>
@@ -58,10 +58,10 @@ const POINTS = computed(() => us.value
     <!-- Open -->
     <template v-else-if="data">
       <div class="strip">
-        <div><span>{{ us ? 'Balance' : 'Stablecoins' }}</span><b>{{ cur(data.totals?.usd ?? 0, 'USD') }}</b><em>{{ us ? 'USDC, worth US dollars one for one' : 'USDC and USDT' }}</em></div>
+        <div><span>{{ us ? 'Balance' : 'Stablecoins' }}</span><b>{{ cur(data.totals?.usd ?? 0, 'USD') }}</b><em>{{ us ? 'US dollars and USDC' : 'USDC and USDT' }}</em></div>
         <div v-if="!us"><span>Naira</span><b>{{ cur(data.totals?.ngn ?? 0, 'NGN') }}</b><em>ready to send or convert</em></div>
         <div v-if="!us && data.treasury?.on"><span>Treasury</span><b>{{ cur(treNgn, 'NGN') }}</b><em>{{ tre.length ? tre.length + ' plan' + (tre.length === 1 ? '' : 's') : 'No plans yet' }}</em></div>
-        <div><span>Held by</span><b class="sm2">{{ us ? 'Bridge, in your name' : 'Aidi Technology Ltd' }}</b><em>{{ us ? 'A licensed partner. Aidi never holds it.' : 'Stablecoins with a qualified custodian' }}</em></div>
+        <div><span>Held by</span><b class="sm2">{{ us ? 'In your name' : 'Aidi Technology Ltd' }}</b><em>{{ us ? 'With a licensed custodian. Aidi never holds it.' : 'Stablecoins with a qualified custodian' }}</em></div>
       </div>
       <StableWallet api="/api/money" :preview="!canMove" />
       <section v-if="data.invite" class="card inv"><div><b>Aidi, by invitation</b><p class="sub">Private wealth management for founders: your personal investments, plan and accounts in one place.</p></div><a class="btn secondary sm" :href="data.invite.url" target="_blank" rel="noopener">See Aidi</a></section>

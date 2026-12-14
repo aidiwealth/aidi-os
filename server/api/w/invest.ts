@@ -4,5 +4,5 @@ export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'wealth_client')
   const id = await wmClientOfUser(user.userId)
   if (!id) throw apiError('not_found', 'Not found', 404)
-  return investAct(event, id, user)
+  try { return await investAct(event, id, user) } catch (e) { throw customerSafe(e) }
 })

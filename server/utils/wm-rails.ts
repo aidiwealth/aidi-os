@@ -105,6 +105,7 @@ export async function investView(clientId: string) {
   // Nigerian customers only: US customers fund their trading account from their own bank; no money passes through Aidi.
   if (r.c.country === 'NG') out.trade = await tradeFundView(clientId, r.cfg as { trade_fund?: boolean; trade_fund_fee?: number; trade_fund_auto?: number }, r.alpaca)
   if (r.bridge) out.bridge = await bridgeView(clientId)
+  if (r.caas) out.caas = await caasRefresh(clientId).catch(() => caasView(clientId))
   if (r.bushaRails) out.ng = await bushaRailsView(clientId)
   if (r.savings || (await db().query('SELECT 1 FROM wm.savings_plans WHERE client_id = $1', [clientId])).rowCount) out.savings = await savingsView(clientId)
   return out

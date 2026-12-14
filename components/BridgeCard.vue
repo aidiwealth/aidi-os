@@ -17,8 +17,8 @@ async function start() { const r = await act('bridge_start'); const l = r?.bridg
 async function addBank() { const r = await act('bridge_bank_add', { ...f }); if (r) { ok.value = 'Bank saved. You can cash out to it from ' + new Date(r.usable_from).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' (Send → choose the bank).'; adding.value = false; Object.assign(f, { owner: '', bank: '', routing: '', account: '', street: '', city: '', state: '', zip: '', code: '' }) } }
 const copy = async (v?: string, what = 'It') => { if (v) try { await navigator.clipboard.writeText(v); ok.value = what + ' copied.' } catch { /* select and copy by hand */ } }
 const steps = computed(() => [
-  { k: 'start', t: props.b.started ? 'Started with Bridge' : 'Start with Bridge', d: 'Bridge is our US dollar partner', done: props.b.started, link: null as string | null },
-  { k: 'tos', t: 'Accept Bridge\'s terms', d: 'A short agreement on Bridge\'s site', done: props.b.tos_status === 'approved', link: props.b.tos_link },
+  { k: 'start', t: props.b.started ? 'Started' : 'Start', d: 'Your US account is opened by a licensed partner, in your name', done: props.b.started, link: null as string | null },
+  { k: 'tos', t: 'Accept the account terms', d: 'A short agreement on our partner\'s site', done: props.b.tos_status === 'approved', link: props.b.tos_link },
   { k: 'kyc', t: 'Confirm your identity', d: 'About 5 minutes, with your ID and a selfie', done: props.b.kyc_status === 'approved', link: props.b.kyc_link }
 ])
 const nextK = computed(() => steps.value.find((x) => !x.done)?.k)
@@ -36,7 +36,7 @@ const state = computed(() => (props.b.status === 'active' ? 'on' : props.b.statu
       <span class="pill" :class="state">{{ state === 'on' ? 'Ready' : state === 'bad' ? 'Not approved' : state === 'wait' ? done + ' of 3 done' : 'Not set up' }}</span></div>
 
     <template v-if="state !== 'on'">
-      <p v-if="state === 'bad'" class="sub">Bridge could not approve this. Your adviser will be in touch.</p>
+      <p v-if="state === 'bad'" class="sub">Your account could not be approved. Your adviser will be in touch.</p>
       <div v-else class="stp">
         <div v-for="x in steps" :key="x.k" class="st" :class="{ ok: x.done, nx: x.k === nextK }">
           <span class="cb">{{ x.done ? '✓' : '' }}</span><div class="tx"><b>{{ x.t }}</b><em>{{ x.d }}</em></div>
@@ -75,7 +75,7 @@ const state = computed(() => (props.b.status === 'active' ? 'on' : props.b.statu
             <div class="three"><input v-model="f.city" placeholder="City" aria-label="City"><input v-model="f.state" placeholder="State" aria-label="State"><input v-model="f.zip" placeholder="ZIP" aria-label="ZIP"></div>
             <input v-model="f.code" inputmode="numeric" placeholder="Authenticator code" aria-label="Authenticator code">
             <div class="row"><button class="btn sm" type="button" :disabled="!!busy || !f.owner || !f.bank || !f.routing || !f.account || !f.code" @click="addBank">{{ busy === 'bridge_bank_add' ? 'Saving…' : 'Save bank' }}</button><button class="lk" type="button" @click="adding = false">Cancel</button></div>
-            <p class="sub">Only the last four digits are kept here; the full details go to Bridge.</p>
+            <p class="sub">Only the last four digits are kept here; the full details go to the partner that holds your account.</p>
           </div>
         </div>
         <p class="sub">To cash out, use <b>Send</b> and choose your bank. Your USDC is paid to it in dollars.</p>

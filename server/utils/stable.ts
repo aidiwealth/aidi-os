@@ -52,11 +52,12 @@ export async function stableConvert(clientId: string, token: string, userId: str
   if (dailyLimit > 0 && (await movedToday(clientId)) + q.get > dailyLimit) throw apiError('limit', 'That goes over the daily limit of ' + dailyLimit.toLocaleString('en-US') + ' in stablecoins. Try a smaller amount or tomorrow.')
   const t = await nairaIn(clientId, q.asset, q.pay, userId)
   const bank = (await nombaBanks()).find((b) => b.name.toLowerCase() === String(t.account.bank ?? '').toLowerCase())
-  if (!bank) throw apiError('busha_error', 'Could not match Busha\'s bank (' + t.account.bank + ') for payment. Nothing was taken.', 502)
+  const drop = () => db().query("UPDATE wm.wallet_txns SET status = 'rejected' WHERE reference = $1", ['busha:' + t.transfer])
+  if (!bank) { console.log('[convert] Busha bank not on Nomba list:', t.account.bank); await drop(); throw apiError('busha_error', 'Could not pay for this conversion right now. Nothing was taken; try again later.', 502) }
   const ref = 'cv' + String(t.transfer).replace(/[^a-zA-Z0-9]/g, '').slice(0, 28)
   const out = (await db().query<{ id: string }>("INSERT INTO wm.wallet_txns (client_id, currency, kind, amount, status, reference, source, detail, created_by) VALUES ($1,'NGN','withdrawal',$2,'confirmed',$3,'convert',$4,$5) RETURNING id", [clientId, q.pay, 'convert:' + t.transfer, JSON.stringify({ convert: { busha: t.transfer, asset: q.asset, get: t.get, rate: q.rate } }), userId])).rows[0]!
   const paid = await nombaTransfer({ amount: q.pay, accountNumber: String(t.account.number), accountName: String(t.account.name ?? 'Busha'), bankCode: bank.code, ref, narration: 'Aidi convert ' + q.asset }).catch(() => ({ state: 'FAILED' as const, id: null }))
-  if (paid.state === 'FAILED') { await db().query("UPDATE wm.wallet_txns SET status = 'rejected' WHERE id = $1", [out.id]); throw apiError('nomba_error', 'Nomba could not pay Busha. Nothing was taken; try again.', 502) }
+  if (paid.state === 'FAILED') { await db().query("UPDATE wm.wallet_txns SET status = 'rejected' WHERE id = $1", [out.id]); await drop(); throw apiError('nomba_error', 'The payment for this conversion did not go through. Nothing was taken; try again.', 502) }
   return { ok: true, paid: q.pay, received: t.get, pay_currency: 'NGN', get_currency: q.asset, arriving: true }
 }
 // Withdrawal request: only to an allowlisted address whose waiting time is over; staff then approve it.

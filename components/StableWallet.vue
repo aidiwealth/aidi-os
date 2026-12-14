@@ -8,7 +8,7 @@ import QRCode from 'qrcode'
 const props = defineProps<{ api: string; staff?: boolean; preview?: boolean }>()
 const { data, refresh } = await useFetch<Record<string, any>>(() => props.api, { key: 'inv-' + props.api })
 // US customers: the money is in their own Bridge account; sends go straight to Bridge (no staff step, no new addresses).
-const ownName = computed(() => data.value?.stable?.held_by === 'bridge')
+const ownName = computed(() => ['bridge', 'bitgo'].includes(data.value?.stable?.held_by))
 interface St { convert: boolean; deposits: boolean; hold_hours: number; daily: number; balances: Record<string, number>; networks: { id: string; asset: string; network: string; address: string | null }[]; allowlist: { id: string; asset: string; network: string; address: string; label: string | null; usable_from: string }[]; txns: Record<string, any>[] }
 const st = computed(() => (data.value?.stable ?? null) as St | null)
 const COINS = [{ c: 'USDT', name: 'Tether' }, { c: 'USDC', name: 'USD Coin' }]
@@ -61,7 +61,7 @@ const usedToday = computed(() => (st.value?.txns ?? []).filter((t) => COINS.some
 async function send() {
   const a = saved.value.find((x) => x.id === pick.value)
   if (!a || !Number(amount.value)) return
-  if (a.network === 'ach' ? !await askConfirm('Send $' + amount.value + ' to ' + (a.label ?? 'your bank') + '? It arrives by ACH, usually in 1 to 2 working days.') : !await askConfirm('Send ' + amount.value + ' ' + a.asset + ' to ' + (a.label ? a.label + ' (' + short(a.address) + ')' : short(a.address)) + ' on ' + cap(a.network) + '? Check the address carefully: crypto sent to a wrong address cannot be recovered.')) return
+  if (a.network === 'ach' || a.network === 'bank' ? !await askConfirm('Send $' + amount.value + ' to ' + (a.label ?? 'your bank') + '? It arrives by ACH, usually in 1 to 2 working days.') : !await askConfirm('Send ' + amount.value + ' ' + a.asset + ' to ' + (a.label ? a.label + ' (' + short(a.address) + ')' : short(a.address)) + ' on ' + cap(a.network) + '? Check the address carefully: crypto sent to a wrong address cannot be recovered.')) return
   const r = await act('stable_withdraw', { asset: a.asset, allow_id: a.id, amount: Number(amount.value) })
   if (r) { ok.value = ownName.value ? 'Sent. It shows below as it moves.' : 'Requested. We review it, then our custodian sends it.'; amount.value = '' }
 }
@@ -98,7 +98,7 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
     <template v-else>
       <section class="pn">
         <div class="hd">
-          <div><span class="lb">Stablecoin balance</span><b class="big">{{ usd(total) }}</b><span class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>{{ ownName ? 'Held by Bridge in ' + (staff ? 'the client\'s' : 'your') + ' own name' : 'Held for ' + (staff ? 'the client' : 'you') + ' with a regulated custodian' }}<i>·</i>{{ ownName ? '1 USDC ≈ $1' : '1 USDT or USDC ≈ $1' }}</span></div>
+          <div><span class="lb">Stablecoin balance</span><b class="big">{{ usd(total) }}</b><span class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>{{ ownName ? 'Held in ' + (staff ? 'the client\'s' : 'your') + ' own name by a licensed custodian' + (staff ? ' (' + (data?.stable?.held_by === 'bitgo' ? 'BitGo' : 'Bridge') + ')' : '') : 'Held for ' + (staff ? 'the client' : 'you') + ' with a regulated custodian' }}<i>·</i>{{ ownName ? '1 USDC ≈ $1' : '1 USDT or USDC ≈ $1' }}</span></div>
           <div v-if="modes.length" class="seg" role="tablist"><button v-for="[k, ic, l] in modes" :key="k" type="button" role="tab" :class="{ on: mode === k }" :aria-selected="mode === k" @click="mode = k; msg = ''; ok = ''">{{ ic }} {{ l }}</button></div>
         </div>
         <div class="coins">
@@ -163,7 +163,7 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
       <!-- Convert -->
       <section v-else-if="mode === 'conv'" class="pn">
         <h3>Convert</h3>
-        <p class="cvn">Naira from your naira account buys {{ coin }} through Busha. To turn {{ coin }} into naira, use Cash out.</p>
+        <p class="cvn">Naira from your naira account buys {{ coin }} through our exchange partner. To turn {{ coin }} into naira, use Cash out.</p>
         <div class="amt"><label class="ib"><input v-model="cv.amount" type="number" min="1" step="any" placeholder="Amount" aria-label="Amount" @input="cv.quote = null"><b>{{ cv.dir === 'buy' ? 'NGN' : coin }}</b></label><button class="btn secondary sm" type="button" :disabled="!!busy || !Number(cv.amount)" @click="quote">{{ busy === 'stable_quote' ? 'Getting price…' : 'Get price' }}</button></div>
         <div v-if="cv.quote" class="qt"><span>You pay <b>{{ cv.quote.pay.toLocaleString('en-US') }} {{ cv.dir === 'buy' ? 'NGN' : coin }}</b> and get <b>{{ cv.quote.get.toLocaleString('en-US', { maximumFractionDigits: 4 }) }} {{ cv.dir === 'buy' ? coin : 'NGN' }}</b> · rate {{ cv.quote.rate.toLocaleString('en-US') }}</span>
           <span class="mut">{{ left ? 'Price held for ' + left + 's' : 'Price expired; get a new one' }}</span><button class="btn sm" type="button" :disabled="!!busy || !left" @click="convert">{{ busy === 'stable_convert' ? 'Converting…' : 'Convert' }}</button></div>
@@ -171,6 +171,7 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
 
       <NairaRails v-if="mode === 'naira' && data?.ng" :api="api" :coin="coin" :ng="data.ng" :balance="st.balances?.[coin] ?? 0" :preview="preview" @changed="refresh()" />
       <BridgeCard v-if="data?.bridge" :api="api" :b="data.bridge" :staff="staff" :preview="preview" @changed="refresh()" />
+      <BitgoCard v-if="data?.caas" :api="api" :c="data.caas" :usd="Number(st?.balances?.USD ?? 0)" :usdc="Number(st?.balances?.USDC ?? 0)" :staff="staff" :preview="preview" @changed="refresh()" />
       <section class="pn">
         <h3>Activity</h3>
         <div v-for="r in rows" :key="r.t.id" class="ar">

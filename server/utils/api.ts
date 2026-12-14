@@ -39,3 +39,13 @@ export function ipOrNull(event: H3Event): string | null {
   const ip = clientIp(event)
   return /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]{2,45})$/i.test(ip) ? ip : null
 }
+
+// Customer-facing errors never name a money provider (BitGo, Bridge, Busha, Nomba, Alpaca); staff see the names.
+const PROVIDER = /\b(BitGo Express|BitGo Trust|BitGo|Bridge|Busha|Nomba|Alpaca)('s)?\b/g
+export function customerSafe(e: unknown): unknown {
+  const x = e as { data?: { error?: { code?: string; message?: string } }; message?: string; statusCode?: number }
+  const m = x?.data?.error?.message ?? x?.message
+  if (!m || !m.match(PROVIDER)) return e
+  const clean = m.replace(/^(BitGo Express|BitGo|Bridge|Busha|Nomba|Alpaca):\s*/, 'Our partner says: ').replace(PROVIDER, (_x, _p, s) => 'our partner' + (s ?? ''))
+  return apiError(x.data?.error?.code ?? 'provider_error', clean.charAt(0).toUpperCase() + clean.slice(1), x.statusCode ?? 502)
+}

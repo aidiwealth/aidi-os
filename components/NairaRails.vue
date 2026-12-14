@@ -104,7 +104,7 @@ const COIN_BG: Record<string, string> = { USDT: '#26a17b', USDC: '#2775ca' }
             <div class="row"><button class="btn sm" type="button" :disabled="!!busy || !add.name || !add.code" @click="saveBank">Save bank</button><button class="lk" type="button" @click="add.open = false">Cancel</button></div>
           </div>
         </div>
-        <div class="ac"><p>Every cash-out is approved by our team first, usually within the hour. The rate is set when your coins reach Busha.</p><button class="btn lg" type="button" :disabled="!!busy || !Number(outAmt) || !bankId" @click="cashOut">Review cash-out</button></div>
+        <div class="ac"><p>Every cash-out is approved by our team first, usually within the hour. The rate is set when your coins reach our exchange partner.</p><button class="btn lg" type="button" :disabled="!!busy || !Number(outAmt) || !bankId" @click="cashOut">Review cash-out</button></div>
       </template>
     </template>
     <p v-if="ok" class="okm">{{ ok }}</p><p v-if="msg" class="error">{{ msg }}</p>

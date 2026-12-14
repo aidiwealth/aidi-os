@@ -48,7 +48,9 @@ export async function moneyOpen(event: H3Event, finvryOrgId: string, user: { use
       c = await moneyClient(finvryOrgId)
       wmAlert(c!.id, 'opened an Aidi Money account (' + org.name + ')', [['Action', 'Approve in Wealth → client (Aidi Money)']])
     }
-    if (org.country === 'US' && (await wmSettings()).US.bridge && bridgeReady()) await bridgeStart(c!.id).catch((e) => { console.error('[money] bridge start', (e as Error).message) })
+    // US: the company's own account at its money provider. Bridge verifies a business on its own site; BitGo business
+    // verification is done with Aidi's form (next step), so nothing starts here for it.
+    if (org.country === 'US' && (await railsFor(c!.id)).bridge) await bridgeStart(c!.id).catch((e) => { console.error('[money] bridge start', (e as Error).message) })
     return moneyView(finvryOrgId)
   })
 }
@@ -90,10 +92,13 @@ export async function moneyView(finvryOrgId: string) {
   const cfgAll = await wmSettings()
   if (!c) { const org = await orgOf(finvryOrgId); const on = available(cfgAll[org.country] as unknown as Record<string, unknown>, org.country); return { open: false, available: on, country: org.country, treasury_available: on && org.country === 'NG' && !!cfgAll.NG.treasury, pricing: pricing(cfgAll)[org.country] } }
   const cfgC = cfgAll[c.country] as unknown as Record<string, unknown>, bf = bizFlags(cfgC, c.is_test ? c.flags : null)
-  const bridgeRow = c.country === 'US' ? await providerRow(c.id, 'bridge') : null
+  const prov = c.country === 'US' ? (await railsFor(c.id)).provider : null
+  const bridgeRow = prov === 'bridge' ? await providerRow(c.id, 'bridge') : null
   const steps = [
     { k: 'details', t: 'Company details', d: 'From your Finvry profile', done: true },
-    ...(c.country === 'US' ? [{ k: 'verify', t: 'Verify the company', d: bridgeRow ? (bridgeRow.status === 'active' ? 'Approved by Bridge, our US dollar partner' : 'With Bridge, our US dollar partner: accept terms and verify the business') : 'With Bridge, our US dollar partner', done: bridgeRow?.status === 'active' }] : []),
+    ...(c.country === 'US' ? [prov === 'bridge'
+      ? { k: 'verify', t: 'Verify the company', d: bridgeRow?.status === 'active' ? 'Approved by the partner that holds your account' : 'With the partner that holds your account: accept the terms and verify the business', done: bridgeRow?.status === 'active' }
+      : { k: 'verify', t: 'Verify the company', d: 'With the custodian that will hold your account. Business verification opens here soon.', done: false }] : []),
     { k: 'review', t: 'Aidi review', d: 'Our team checks and switches it on, usually within a working day', done: c.status === 'active' },
     { k: 'open', t: 'Account open', d: c.country === 'US' ? 'Your US account number appears here' : 'Naira and stablecoins appear here', done: c.status === 'active' }
   ]
@@ -109,7 +114,7 @@ export async function moneyView(finvryOrgId: string) {
 const pricing = (cfg: Awaited<ReturnType<typeof wmSettings>>) => ({ US: { addon: Number(cfg.US.money_addon ?? 0), fee: Number(cfg.US.money_fee_pct ?? 0) }, NG: { addon: Number(cfg.NG.money_addon ?? 0), fee: Number(cfg.NG.money_fee_pct ?? 0) } })
 
 // US: the balance Bridge reports for the company's own wallet. Nigeria: the ledger (Aidi Technology Limited holds it).
-const usTotals = (inv: Record<string, any>) => { const v = Number(inv.stable?.balances?.USDC ?? 0); return { by: { USDC: v }, usd: v, ngn: 0 } }
+const usTotals = (inv: Record<string, any>) => { const c = Number(inv.stable?.balances?.USDC ?? 0), d = Number(inv.stable?.balances?.USD ?? 0); return { by: { USDC: c, USD: d }, usd: c + d, ngn: 0 } }
 async function moneyTotals(clientId: string) {
   const r = (await db().query<{ currency: string; v: string }>("SELECT currency, sum(CASE WHEN kind = 'deposit' THEN amount ELSE -amount END)::text AS v FROM wm.wallet_txns WHERE client_id = $1 AND (status = 'confirmed' OR (kind = 'withdrawal' AND status IN ('requested','processing'))) GROUP BY currency", [clientId])).rows
   const by: Record<string, number> = {}; for (const x of r) by[x.currency] = Math.round(Number(x.v) * 100) / 100

@@ -80,6 +80,33 @@ export async function investAct(event: H3Event, id: string, user: { userId: stri
     }
     throw apiError('invalid', 'Unknown action.')
   }
+  // BitGo Crypto-as-a-Service (US default): identity, account details, banks for dollars out, and dollars ↔ USDC.
+  if (a.startsWith('caas_')) {
+    if (!r.caas) throw apiError('off', 'Your US account is not switched on.', 400)
+    if (a === 'caas_kyc') {
+      const k = { first: s('first', 60), middle: s('middle', 60), last: s('last', 60), birthdate: s('birthdate', 10), phone: s('phone', 30), occupation: s('occupation', 80), citizenship: s('citizenship', 2).toUpperCase(), residence: s('residence', 2).toUpperCase() || 'US', id_country: s('id_country', 2).toUpperCase() || s('citizenship', 2).toUpperCase(), tax_id: s('tax_id', 20), pep: !!b.pep, street: s('street', 120), city: s('city', 60), state: s('state', 30), zip: s('zip', 12) }
+      if (!k.first || !k.last || !/^\d{4}-\d{2}-\d{2}$/.test(k.birthdate) || !k.phone || !k.occupation || !k.citizenship || !k.street || !k.city || !k.state || !k.zip) throw apiError('invalid', 'Fill in every field.')
+      const out = await caasKyc(id, k)
+      await audit({ event, actorUserId: user.userId, action: 'wm.caas_kyc', objectType: 'wm_client', objectId: id })
+      return { ok: true, caas: out }
+    }
+    if (a === 'caas_refresh') return { ok: true, caas: await caasRefresh(id) }
+    if (a === 'caas_convert') {
+      const side = s('side') === 'sell' ? 'sell' : 'buy'
+      const out = await caasConvert(id, side, Number(b.amount), user.userId)
+      await audit({ event, actorUserId: user.userId, action: 'wm.caas_convert', objectType: 'wm_client', objectId: id, detail: { side, amount: Number(b.amount) } })
+      return out
+    }
+    if (a === 'caas_bank_add') {
+      if (!(await mfaRow(user.userId))?.enabled_at) throw apiError('mfa_required', 'Turn on two-step verification (an authenticator app) in your account first. It protects where your money can go.', 400)
+      if (!(await verifySecondFactor(user.userId, s('code', 20)))) throw apiError('invalid', 'That authenticator code is not right.')
+      const t = s('type', 10) === 'savings' ? 'savings' : 'checking'
+      const out = await caasBankAdd(id, { owner: s('owner', 120), bank: s('bank', 80), routing: s('routing', 12).replace(/\D/g, ''), account: s('account', 20).replace(/\D/g, ''), type: t, street: s('street', 120), city: s('city', 60), state: s('state', 30), zip: s('zip', 12) }, user.userId, Number((r.cfg as { stable_hold_hours?: number }).stable_hold_hours ?? 48))
+      await audit({ event, actorUserId: user.userId, action: 'wm.caas_bank_add', objectType: 'wm_client', objectId: id })
+      return out
+    }
+    throw apiError('invalid', 'Unknown action.')
+  }
   if (a === 'alpaca_open') {
     if (await providerRow(id, 'alpaca').then((x) => x?.external_id)) throw apiError('exists', 'An investment account is already open.', 409)
     if (!b.agree) throw apiError('invalid', 'Please accept the brokerage customer agreement.')

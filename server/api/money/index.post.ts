@@ -1,7 +1,10 @@
+import type { H3Event } from 'h3'
 // Finvry money account actions. Opening, Bridge checks and treasury are handled here; balance actions (receive, send,
 // convert, naira in and out, US dollars) are the same as a wealth client's (wm-invest.ts), for the company's account.
-const MOVE = /^(stable_|bridge_|nomba_|wallet_)/
-export default defineEventHandler(async (event) => {
+const MOVE = /^(stable_|bridge_|caas_|nomba_|wallet_)/
+// Errors a company sees never name a money provider.
+export default defineEventHandler(async (event) => { try { return await run(event) } catch (e) { throw customerSafe(e) } })
+async function run(event: H3Event) {
   const user = await requireRole(event, 'admin', 'gp')
   const org = (await currentOrg())!
   if (org.kind !== 'company') throw apiError('not_found', 'Not found', 404)
@@ -32,4 +35,4 @@ export default defineEventHandler(async (event) => {
     if (!MOVE.test(a)) throw apiError('invalid', 'Unknown action.')
     return investAct(event, c.id, user)
   })
-})
+}
