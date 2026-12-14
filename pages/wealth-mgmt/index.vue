@@ -85,23 +85,19 @@ const OPTS: { k: string; group: 'svc' | 'int'; where: 'both' | 'US' | 'NG'; titl
   { k: 'busha', group: 'int', where: 'NG', title: 'Busha', desc: 'Crypto buy and sell in naira, recorded to the client\'s holdings.', licence: true, key: 'busha' }]
 const banks = reactive<Record<string, Record<string, string>>>({ US: {}, NG: {} })
 watchEffect(() => { const b = (data.value?.settings as { banks?: Record<string, Record<string, string>> } | undefined)?.banks; if (b) { Object.assign(banks.US, b.US ?? {}); Object.assign(banks.NG, b.NG ?? {}) } })
-// Turning on a regulated switch needs a GP-level admin and the approval reference (licence, partner agreement or counsel
-// sign-off), asked for here and kept in the audit log with who and when.
+// A switch for a feature that needs a licence turns on after a notice; the audit log keeps who turned it on and when.
 const GATED: Record<string, string> = { bitgo_caas: 'US accounts at BitGo', advice: 'Personal investment plans', managed: 'Managed accounts', savings: 'Savings plans', treasury: 'Treasury', fund_offers: 'Fund interests for outside clients', finvry_money: 'Aidi Money for companies', usd_account: 'USD account and payouts', bridge: 'US accounts at Bridge', stable: 'Stablecoins (BitGo)', busha_rails: 'Naira in and out (Busha)', nomba: 'Naira wallet (Nomba)', busha: 'Crypto trading (Busha)', alpaca: 'Trading (Alpaca)', ng_company_track: 'Nigerian company track', naira_conversion: 'Naira conversion for companies' }
 async function saveSettings() {
   sm.value = ''
   const was = (data.value?.settings ?? {}) as Record<string, Record<string, unknown>>
+  // A feature that needs a licence or partner approval turns on straight away, after a notice (the switch is logged).
+  const turning = (['US', 'NG'] as const).flatMap((c) => Object.keys(GATED).filter((k) => (cfg.value as any)?.[c]?.[k] && !was[c]?.[k]).map((k) => GATED[k] + ' (' + (c === 'US' ? 'United States' : 'Nigeria') + ')'))
+  if (turning.length && !await askConfirm((turning.length === 1 ? turning[0] + ' needs' : turning.join(', ') + ' need') + ' a licence or partner approval before real clients rely on it. It turns on now; make sure the approval is in place, or try it with test accounts first.', { title: 'Needs a licence', ok: 'Turn on' })) return
   const approvals: Record<string, string> = {}
-  for (const c of ['US', 'NG'] as const) for (const k of Object.keys(GATED)) {
-    if (!(cfg.value as any)?.[c]?.[k] || was[c]?.[k]) continue
-    const ref = await askPrompt('You are turning on ' + GATED[k] + ' for ' + (c === 'US' ? 'the United States' : 'Nigeria') + '. Give the approval it rests on (licence number, partner agreement or counsel sign-off, and its date).', '', { title: 'Approval reference', ok: 'Turn on', placeholder: 'e.g. DFPI certificate 123456, 2027-02-01', required: true })
-    if (!ref) { sm.value = 'Not saved: ' + GATED[k] + ' needs an approval reference.'; return }
-    approvals[c + '.' + k] = ref
-  }
   try { await $fetch('/api/wm/settings', { method: 'POST', body: { fortress: fort.value ? { ...fort.value, US: fort.value.US.map((x: any) => ({ ...x, pct: Number(x.pct) })), NG: fort.value.NG.map((x: any) => ({ ...x, pct: Number(x.pct) })) } : undefined, US: { ...cfg.value!.US, busha: false }, NG: { ...cfg.value!.NG, alpaca: false },  advisory_tiers: cfg.value!.advisory_tiers, banks, approvals } }); sm.value = 'Saved.'; await refresh(); snap.value = curSnap() } catch (e) { sm.value = err(e) }
 }
 // Settings: a menu of sections; each switch keeps its own settings right under it.
-const SECT_GROUPS = [{ t: 'Offer', s: [{ k: 'services', t: 'Services' }, { k: 'products', t: 'Products' }] }, { t: 'Money', s: [{ k: 'stable', t: 'Stablecoins & dollars' }, { k: 'vaults', t: 'Vaults & keys' }, { k: 'rails', t: 'Naira' }, { k: 'trading', t: 'Trading payments' }, { k: 'finvry', t: 'Aidi Money for companies' }] }, { t: 'Pricing', s: [{ k: 'pricing', t: 'Fees & pricing' }, { k: 'savings', t: 'Savings plans' }] }, { t: 'Guidance', s: [{ k: 'fortress', t: 'Fortress balance sheet' }, { k: 'risk', t: 'Risk levels' }] }, { t: 'Admin', s: [{ k: 'entities', t: 'Operating entities' }, { k: 'bank', t: 'Bank for invoices' }] }]
+const SECT_GROUPS = [{ t: 'Offer', s: [{ k: 'services', t: 'Services' }, { k: 'products', t: 'Products' }, { k: 'accred', t: 'Accreditation' }] }, { t: 'Money', s: [{ k: 'stable', t: 'Stablecoins & dollars' }, { k: 'vaults', t: 'Vaults & keys' }, { k: 'rails', t: 'Naira' }, { k: 'trading', t: 'Trading payments' }, { k: 'finvry', t: 'Aidi Money for companies' }] }, { t: 'Pricing', s: [{ k: 'pricing', t: 'Fees & pricing' }, { k: 'savings', t: 'Savings plans' }] }, { t: 'Guidance', s: [{ k: 'fortress', t: 'Fortress balance sheet' }, { k: 'risk', t: 'Risk levels' }] }, { t: 'Admin', s: [{ k: 'entities', t: 'Operating entities' }, { k: 'bank', t: 'Bank for invoices' }] }]
 const SECT_OPTS: Record<string, string[]> = { services: ['advisor', 'self_directed', 'advice', 'managed'], products: ['plaid', 'alpaca', 'client_ai', 'busha', 'fund_offers'], stable: ['bitgo_caas', 'bridge', 'stable'], rails: ['busha_rails', 'nomba'], trading: ['trade_fund'], finvry: ['finvry_money', 'usd_account', 'ng_company_track', 'naira_conversion', 'usdt_balances', 'treasury', 'rate_display', 'wealth_invite'], savings: ['savings'] }
 const SECT_TITLE: Record<string, [string, string]> = { services: ['Services', 'How you work with clients.'], products: ['Products', 'What clients can use.'], stable: ['Stablecoins & dollars', 'US: each client\'s own account, in their name, at BitGo (default) or Bridge (backup); Aidi holds none. Nigeria: USDT and USDC held by Aidi Technology Limited in BitGo vaults.'], rails: ['Naira', 'Naira in and out for Nigerian clients and companies: Busha (default) or Nomba (backup), always converted through Busha.'], trading: ['Trading payments', 'Nigerian clients paying for trading from their balances.'], finvry: ['Aidi Money for companies', 'Aidi Money, treasury and the switches for companies. Only internal test accounts can differ, on their client page.'], savings: ['Savings plans', 'Fixed-rate savings for self-directed clients.'] }
 const sect = ref('services')
@@ -120,6 +116,7 @@ const keysMissing = computed(() => optsHere('int').filter((o) => o.key && cfg.va
 const licOn = computed(() => OPTS.filter((o) => o.licence && (o.where === 'both' || o.where === sc.value) && cfg.value?.[sc.value]?.[o.k]).length)
 const connected = computed(() => { const ks = [...new Set(OPTS.filter((o) => o.key && (o.where === 'both' || o.where === sc.value)).map((o) => o.key!))]; return { on: ks.filter((k) => data.value?.providers?.[k]).length, all: ks.length } })
 function sectNote(k: string): { t: string; warn: boolean } {
+  if (k === 'accred') { const v = cfg.value?.[sc.value]; return { t: v?.accred_enforce && v?.accred_ask ? 'Enforced' : v?.accred_ask ? 'Asked' : 'Off', warn: false } }
   if (k === 'fortress') return { t: fortSum.value === 100 ? '' : fortSum.value + '%', warn: fortSum.value !== 100 }
   const os = optsFor(k); if (!os.length) return { t: '', warn: false }
   const on = os.filter((o) => cfg.value?.[sc.value]?.[o.k])
@@ -233,6 +230,23 @@ const SW: [string, string, string][] = [['advice', 'Recommendations and trades f
             <p v-else-if="optsFor(sect).some((o) => o.key)" class="mut spad">A switch only works once the provider's keys are set in the server settings.</p>
           </section>
           <WmVaults v-if="sect === 'vaults' && isAdmin" />
+          <section v-if="sect === 'accred'" class="ssec">
+            <div class="ssh"><h2>Accreditation</h2><p>Aidi serves accredited {{ sc === 'US' ? 'US' : 'Nigerian' }} clients. The sign-up asks how they qualify; staff record the check on each client's page.</p></div>
+            <div class="srow">
+              <div class="stx"><b>Ask at sign-up</b><p>A step in the sign-up at app.joinaidi.com/aidi: how they qualify, and a confirmation that it is true. Recorded on the client's page.</p></div>
+              <label class="tg"><input v-model="cfg[sc].accred_ask" type="checkbox" :disabled="!isAdmin" aria-label="Ask at sign-up"><i /></label></div>
+            <div class="srow">
+              <div class="stx"><b>Enforce</b><p>When on, no account is made for someone who does not qualify; they see a polite note instead. Leave it off to test the step first: answers are still recorded.</p></div>
+              <label class="tg"><input v-model="cfg[sc].accred_enforce" type="checkbox" :disabled="!isAdmin || !cfg[sc].accred_ask" aria-label="Enforce"><i /></label></div>
+            <div class="srow">
+              <div class="stx"><b>Thresholds</b><p>{{ sc === 'US' ? 'The SEC accredited investor definition is the floor: $1,000,000 net worth not counting the main home, or $200,000 income ($300,000 joint). You can set higher figures, not lower.' : 'SEC Nigeria\'s high-net-worth investor is the floor: investment assets above ₦100,000,000 (counsel to confirm it is current). You can set a higher figure, not lower.' }}</p></div><span />
+              <div class="ssub">
+                <label class="fld">{{ sc === 'US' ? 'Net worth over' : 'Investment assets over' }}<span class="in"><em>{{ sc === 'US' ? '$' : '₦' }}</em><input v-model.number="cfg[sc].accred_assets" type="number" :min="sc === 'US' ? 1000000 : 100000000" step="1000" :disabled="!isAdmin"></span></label>
+                <label v-if="sc === 'US'" class="fld">Income over<span class="in"><em>$</em><input v-model.number="cfg.US.accred_income" type="number" min="200000" step="1000" :disabled="!isAdmin"></span><small>In each of the last two years.</small></label>
+                <label v-if="sc === 'US'" class="fld">Joint income over<span class="in"><em>$</em><input v-model.number="cfg.US.accred_joint" type="number" min="300000" step="1000" :disabled="!isAdmin"></span><small>With a spouse or partner.</small></label>
+                <label class="fld">House minimum with Aidi<span class="in"><em>{{ sc === 'US' ? '$' : '₦' }}</em><input v-model.number="cfg[sc].house_min" type="number" min="0" step="1000" :disabled="!isAdmin"></span><small>What they plan to invest with Aidi. 0 = not asked.</small></label>
+                <label class="fld">Check again every<span class="in"><input v-model.number="cfg[sc].accred_months" type="number" min="1" max="60" :disabled="!isAdmin"><em>months</em></span><small>After staff verify it.</small></label></div></div>
+          </section>
           <section v-if="sect === 'pricing'" class="ssec">
             <div class="ssh"><h2>Fees &amp; pricing</h2><p>What {{ sc === 'US' ? 'US' : 'Nigerian' }} clients pay.</p></div>
             <div class="srow">

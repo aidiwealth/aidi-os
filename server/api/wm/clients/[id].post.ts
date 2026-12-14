@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   // email of a client who already has portal access. Team does the rest.
   const senior = user.roles.includes('admin') || user.roles.includes('gp')
   const emailChange = a === 'update' && typeof body.email === 'string' && body.email.trim().toLowerCase() !== (c.email ?? '').toLowerCase() && !!c.user_id
-  if (!senior && (['invite', 'fee', 'advisory_invoice', 'kyc_status', 'kyc_bvn', 'view_link', 'assets_off'].includes(a) || emailChange)) throw apiError('forbidden', 'Only GPs and admins can do that.', 403)
+  if (!senior && (['invite', 'fee', 'advisory_invoice', 'kyc_status', 'kyc_bvn', 'view_link', 'assets_off', 'accred'].includes(a) || emailChange)) throw apiError('forbidden', 'Only GPs and admins can do that.', 403)
   const s = (k: string, max = 300) => (typeof body[k] === 'string' ? (body[k] as string).trim().slice(0, max) : '')
   const n = (k: string) => (body[k] === '' || body[k] == null ? null : Number(body[k]))
   // The family's own account (e.g. Aidi Family): its holdings count as Aidi Wealth's Main Fund and in family NAV.
@@ -24,6 +24,17 @@ export default defineEventHandler(async (event) => {
     await db().query('UPDATE wm.clients SET house = $2, updated_at = now() WHERE id = $1', [id, on])
     await db().query("UPDATE wealth.holdings SET section = $2, in_nav = CASE WHEN $2 = 'wealth' THEN true ELSE false END, updated_at = now() WHERE wm_client_id = $1 AND section IN ('client', 'wealth')", [id, on ? 'wealth' : 'client'])
     await audit({ event, actorUserId: user.userId, action: 'wm.house', objectType: 'wm_client', objectId: id, detail: { on } })
+    return { ok: true }
+  }
+  // Accreditation: verified (or not), how, what was checked, and when it is due again. GPs and admins.
+  if (a === 'accred') {
+    const st = s('status', 20), method = s('method', 30), due = s('reverify_on', 10)
+    if (!['verified', 'rejected', 'self_certified', 'not_met'].includes(st)) throw apiError('invalid', 'Choose a status.')
+    if (method && !ACC_METHOD_LABEL[method]) throw apiError('invalid', 'Choose how they qualify.')
+    if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) throw apiError('invalid', 'Pick a date to check again.')
+    if (st === 'verified' && (!method || method === 'none' || !s('evidence', 2000))) throw apiError('invalid', 'Say how they qualify and what you checked.')
+    await accredReview(id, user.userId, { status: st as 'verified', method: method || null, evidence: s('evidence', 2000), reverify_on: due || null, note: s('note', 1000) })
+    await audit({ event, actorUserId: user.userId, action: 'wm.accreditation', objectType: 'wm_client', objectId: id, detail: { status: st, method } })
     return { ok: true }
   }
   if (a === 'assets_off') {
