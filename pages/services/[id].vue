@@ -35,7 +35,7 @@ const order = computed(() => {
     const l = raw.trim(); let m: RegExpMatchArray | null
     if (inNotes) { o.notes.push(raw); continue }
     if (!l || /^- /.test(l)) continue
-    if ((m = l.match(/^(Logged in the services desk|Ordered in Finvry) by (.+?) \(([^()]+)\)$/))) o.by = { name: m[2]!, email: m[3]!, client: m[1]!.startsWith('Ordered') }
+    if ((m = l.match(/^(Logged in the services desk|Ordered in (?:Finvry|Aidi Business)) by (.+?) \(([^()]+)\)$/))) o.by = { name: m[2]!, email: m[3]!, client: m[1]!.startsWith('Ordered') }
     else if ((m = l.match(/^New company: (.+?) \(([^)]*)\)(.*)$/))) { const p = m[2]!.split(', '); o.company = { name: m[1]!, type: p[0] ?? '', place: p.slice(1).join(', '), check: m[3]!.match(/name check: ([^;]+)/)?.[1]?.trim() ?? '', backup: m[3]!.match(/backup name:? ([^;]+)/)?.[1]?.trim() ?? '' } }
     else if ((m = l.match(/^Owners: (.+)$/))) o.owners = m[1]!.split(', ').map((x) => { const k = x.match(/^(.*?)(?: \((\d+(?:\.\d+)?)%\))?$/); return { name: (k?.[1] ?? x).trim(), pct: k?.[2] ? Number(k[2]) : null } })
     else if ((m = l.match(/^Virtual office location: (.+?)(?: — (.+))?$/))) { o.vo = m[1]!; o.voAddr = m[2] ?? '' }
@@ -348,7 +348,7 @@ const owners = computed(() => data.value?.people ?? [])
     </div>
     <AppModal :open="ag.open" title="Send a service agreement" @close="ag.open = false">
       <form id="agf" class="agf" @submit.prevent="sendAg">
-        <p class="muted">The client signs our Service Level Agreement for this job from the request in Finvry, or from the job link if they are not on Finvry. The services on this job and their prices are filled in from the price list.</p>
+        <p class="muted">The client signs our Service Level Agreement for this job from the request in {{ $biz }}, or from the job link if they are not on {{ $biz }}. The services on this job and their prices are filled in from the price list.</p>
         <label>Agreement date<input v-model="ag.effective_date" type="date" required :max="new Date().toISOString().slice(0, 10)"><small>Back-date it to when the work started so the agreement covers the whole job.</small></label>
         <label>Extra scope (optional)<textarea v-model="ag.scope" rows="3" maxlength="5000" placeholder="e.g. Includes preparing and filing the 2025 Delaware franchise tax report." /></label>
         <label>Notes (optional)<textarea v-model="ag.notes" rows="2" maxlength="2000" placeholder="Shown in the agreement under client notes" /></label>

@@ -5,7 +5,7 @@ const token = useRoute().params.token as string
 const f = reactive({ name: '', email: '' }); const data = ref<Record<string, any> | null>(null); const msg = ref(''); const busy = ref(false); const first = ref(''); const dead = ref(false)
 onMounted(async () => { try { first.value = (await $fetch<Record<string, any>>('/api/public/wr/' + token, { method: 'POST', body: {} })).first ?? '' } catch (e) { dead.value = true; msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'This link is not valid.' } })
 async function open() { busy.value = true; msg.value = ''; try { const r = await $fetch<Record<string, any>>('/api/public/wr/' + token, { method: 'POST', body: { ...f } }); if (!r.need) data.value = r } catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not open.' } finally { busy.value = false } }
-useHead({ title: 'Financial review · Aidi Wealth', meta: [{ name: 'robots', content: 'noindex' }] })
+useHead({ title: 'Financial review · Aidi', meta: [{ name: 'robots', content: 'noindex' }] })
 </script>
 <template>
   <div v-if="!data" class="gw">

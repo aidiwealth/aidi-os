@@ -52,7 +52,7 @@ const commitmentOf = (lpId: string) => data.value?.commitments.find((c) => c.lp_
     <NuxtLink to="/funds" class="back">← Funds</NuxtLink>
     <h1>{{ data.fund.name }}</h1>
     <p class="meta">{{ data.fund.status }}<template v-if="data.fund.vintage"> · vintage {{ data.fund.vintage }}</template><template v-if="data.fund.target_size"> · target {{ money(data.fund.target_size, cur) }}</template><template v-if="data.navDate"> · NAV at {{ day(data.navDate) }}</template></p>
-    <p class="adm" :class="{ self: data.fund.administrator === 'self' }"><template v-if="data.fund.administrator !== 'self'">Administered by <b>{{ adminLabel }}</b><a v-if="data.fund.admin_portal_url" :href="webUrl(data.fund.admin_portal_url)" target="_blank" rel="noopener">Open {{ adminLabel }} →</a><span>Formation, KYC, money movement, official statements and tax sit with them. Finvry tracks and reports.</span></template><template v-else>Self-administered.</template></p>
+    <p class="adm" :class="{ self: data.fund.administrator === 'self' }"><template v-if="data.fund.administrator !== 'self'">Administered by <b>{{ adminLabel }}</b><a v-if="data.fund.admin_portal_url" :href="webUrl(data.fund.admin_portal_url)" target="_blank" rel="noopener">Open {{ adminLabel }} →</a><span>Formation, KYC, money movement, official statements and tax sit with them. {{ $biz }} tracks and reports.</span></template><template v-else>Self-administered.</template></p>
     <p v-if="fundPls.length || isGp" class="lpr">LP raise: <NuxtLink v-for="p in fundPls" :key="p.id" :to="'/funds/pipelines/' + p.id">{{ p.name }} ({{ money(p.committed, p.currency) }} committed, {{ p.lps }} LPs)</NuxtLink><button v-if="isGp" class="lnk" type="button" @click="plOpen = true">{{ fundPls.length ? '+ another pipeline' : 'Start the LP pipeline' }}</button></p>
     <LpPipelineForm :open="plOpen" :fund-id="data.fund.id" @close="plOpen = false" @saved="(pid: string) => navigateTo('/funds/pipelines/' + pid)" />
     <nav class="subnav" role="tablist"><button v-for="[k, l] in TABS" :key="k" role="tab" :aria-selected="tab === k" :class="{ on: tab === k }" @click="tab = k">{{ l }}</button></nav>
@@ -124,7 +124,7 @@ const commitmentOf = (lpId: string) => data.value?.commitments.find((c) => c.lp_
         <label class="label">Total ({{ cur }})<input v-model="cl.total_amount" inputmode="decimal" required></label>
         <label class="label">{{ cl.kind === 'call' ? 'Due date' : 'Payment date' }}<input v-model="cl.due_date" type="date" required></label>
         <label class="label wide">Purpose<input v-model="cl.purpose" maxlength="1000" :placeholder="cl.kind === 'call' ? 'e.g. Investment in Acme, management fee Q4' : 'e.g. Proceeds from the sale of Acme'"></label>
-        <p class="hint wide">It is drafted for review, then needs {{ data.required }} GP approval{{ data.required === 1 ? '' : 's' }}. Finvry tracks each LP's share and settlement; the money moves through {{ data.fund.administrator === 'self' ? 'your fund bank account' : adminLabel }}.</p>
+        <p class="hint wide">It is drafted for review, then needs {{ data.required }} GP approval{{ data.required === 1 ? '' : 's' }}. {{ $biz }} tracks each LP's share and settlement; the money moves through {{ data.fund.administrator === 'self' ? 'your fund bank account' : adminLabel }}.</p>
         <div class="row"><button class="btn" type="submit" :disabled="busy">Draft it</button></div>
       </form>
     </template>
@@ -157,7 +157,7 @@ const commitmentOf = (lpId: string) => data.value?.commitments.find((c) => c.lp_
       <label class="label">Administrator<select v-model="tm.administrator" :disabled="!isGp"><option v-for="(l, k) in ADMIN" :key="k" :value="k">{{ l }}</option></select></label>
       <label v-if="tm.administrator === 'other'" class="label">Administrator's name<input v-model="tm.administrator_name" maxlength="200" :disabled="!isGp"></label>
       <label v-if="tm.administrator !== 'self'" class="label">Administrator portal link<input v-model="tm.admin_portal_url" maxlength="500" placeholder="https://" :disabled="!isGp"></label>
-      <label class="chk wide"><input v-model="tm.notify_lps" type="checkbox" :disabled="!isGp"> Email LPs a Finvry update when a call or distribution is sent{{ tm.administrator !== 'self' ? ' (the administrator sends the official notice)' : '' }}</label>
+      <label class="chk wide"><input v-model="tm.notify_lps" type="checkbox" :disabled="!isGp"> Email LPs a {{ $biz }} update when a call or distribution is sent{{ tm.administrator !== 'self' ? ' (the administrator sends the official notice)' : '' }}</label>
       <div v-if="isGp" class="row"><button class="btn" type="submit" :disabled="busy">Save terms</button></div>
     </form>
   </section>

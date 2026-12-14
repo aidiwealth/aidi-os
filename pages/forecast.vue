@@ -123,7 +123,7 @@ function csv() {
     <div v-if="empty" class="start">
       <h2>Add {{ one.company?.name ? one.company.name + '\'s' : 'your' }} forecast</h2><p class="lead">Revenue, costs, profit and cash by month{{ scoped ? ', in ' + one.currency : '' }}. Pick a way to start; you can change anything later.</p>
       <div class="opts">
-        <div class="opt"><b>Upload a forecast</b><p>The Finvry template (Excel or CSV) or your accountant's PDF.</p><div class="oa"><button class="btn" @click="imp = true">Upload a file</button><a class="lk" :href="tplHref">Download the template</a></div></div>
+        <div class="opt"><b>Upload a forecast</b><p>The {{ $biz }} template (Excel or CSV) or your accountant's PDF.</p><div class="oa"><button class="btn" @click="imp = true">Upload a file</button><a class="lk" :href="tplHref">Download the template</a></div></div>
         <div class="opt"><b>Link a Google Sheet</b><p>A sheet in the template layout, kept in sync.</p><div class="oa"><button class="btn" :disabled="!canLink" @click="slRef?.start()">Link a sheet</button></div></div>
         <div class="opt"><b>Build from my numbers</b><p>From {{ one.has_actuals ? 'your statements' : 'your cash, revenue and costs' }}{{ one.bank?.connected ? ' and your bank' : '' }}, ready to adjust.</p><div class="oa"><button class="btn" @click="build = true">Build it</button></div></div>
       </div>

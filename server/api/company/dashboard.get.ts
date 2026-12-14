@@ -49,7 +49,7 @@ export default defineEventHandler(async (event) => {
         { key: 'co', label: 'Add your company type', desc: 'We add your usual filing deadlines to the compliance calendar, with reminders.', cta: 'Open settings', mins: 1, done: !!org.settings.entity_type, to: '/settings' },
         ...(mods.has('decks') ? [{ key: 'deck', label: 'Upload your deck', desc: 'Share it by link and see who reads it and for how long on every slide.', cta: 'Upload deck', mins: 2, done: decks > 0, to: '/decks' }] : []),
         { key: 'page', label: 'Publish your investor page', desc: 'One link that always shows where the company is, with your deck and data room.', cta: 'Set up page', mins: 5, done: !!page?.published, to: '/investor-page' },
-        ...(mods.has('updates') ? [{ key: 'upd', label: 'Send your first investor update', desc: 'Finvry AI drafts it from your numbers. Edit, then send to every investor.', cta: 'Write update', mins: 10, done: ups > 0, to: '/updates' }] : []),
+        ...(mods.has('updates') ? [{ key: 'upd', label: 'Send your first investor update', desc: (businessName() + ' AI drafts it from your numbers. Edit, then send to every investor.'), cta: 'Write update', mins: 10, done: ups > 0, to: '/updates' }] : []),
         { key: 'team', label: 'Invite a co-founder or your accountant', desc: 'Share the work. You choose what each person can see and do.', cta: 'Invite', mins: 1, done: members.n > 1, to: '/team' }
       ]
     })()

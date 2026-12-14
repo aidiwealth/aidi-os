@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdRender } from '~/shared/markdown'
+const BIZ = useNuxtApp().$biz
 // Services desk: the wording of every agreement (edit it; each save is a new version for everything signed from then
 // on) and every agreement signed or waiting: job SLAs and the Terms and Privacy Agreement each Finvry sign-up signs.
 useHead({ title: 'Agreements' })
@@ -14,7 +15,7 @@ const dirty = computed(() => !!cur.value && (ed.title !== cur.value.title || ed.
 const msg = ref(''); const ok = ref(''); const busy = ref(false)
 const err = (e: unknown) => (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.'
 async function save(reset = false) {
-  if (reset && !await askConfirm('Reset the wording of "' + cur.value?.label + '" to the Finvry default? This saves a new version.')) return
+  if (reset && !await askConfirm('Reset the wording of "' + cur.value?.label + ('" to the ' + BIZ + ' default? This saves a new version.'))) return
   busy.value = true; msg.value = ''; ok.value = ''
   try { await $fetch('/api/services/agreements/template', { method: 'POST', body: reset ? { code: code.value, reset: true } : { code: code.value, title: ed.title, body: ed.body } }); await refresh(); ok.value = (reset ? 'Reset to the default' : 'Saved') + ' — version ' + cur.value?.version + ' is used from now on. Signed agreements keep the wording they were signed with.' }
   catch (e) { msg.value = err(e) } finally { busy.value = false }
@@ -29,11 +30,11 @@ async function openPdf(id: string) { const w = window.open('', '_blank'); try { 
 <template>
   <section v-if="data">
     <CsNav />
-    <div class="hd"><div><p class="eyebrow">Services desk</p><h1>Agreements</h1><p class="lead">The Service Level Agreement clients sign with each order, and the Terms of Service and Data Privacy Agreement every Finvry sign-up signs. Nigerian clients get Nigerian-law versions; everyone else California and US federal law.</p></div></div>
+    <div class="hd"><div><p class="eyebrow">Services desk</p><h1>Agreements</h1><p class="lead">The Service Level Agreement clients sign with each order, and the Terms of Service and Data Privacy Agreement every {{ $biz }} sign-up signs. Nigerian clients get Nigerian-law versions; everyone else California and US federal law.</p></div></div>
     <div class="fx-stats">
       <StatTile icon="check" tone="g" label="Signed" :value="n.signed" :note="n.sla + ' job agreements · ' + n.signup + ' sign-up'" />
       <StatTile clickable icon="clock" :tone="n.pending ? 'a' : 'g'" label="Waiting for signature" :value="n.pending" :on="tab === 'signed' && f === 'pending'" @click="tab = 'signed'; f = 'pending'" />
-      <StatTile icon="doc" tone="b" label="SLA version" :value="'v' + (data.templates.find((t) => t.code === 'sla')?.version ?? 1)" :note="data.templates.find((t) => t.code === 'sla')?.custom ? 'Edited by your team' : 'Finvry default'" />
+      <StatTile icon="doc" tone="b" label="SLA version" :value="'v' + (data.templates.find((t) => t.code === 'sla')?.version ?? 1)" :note="data.templates.find((t) => t.code === 'sla')?.custom ? 'Edited by your team' : ($biz + ' default')" />
     </div>
     <nav class="tabs"><button :class="{ on: tab === 'signed' }" @click="tab = 'signed'">Signed and sent</button><button :class="{ on: tab === 'wording' }" @click="tab = 'wording'">Wording</button></nav>
     <p v-if="ok" class="ok">{{ ok }}</p><p v-if="msg" class="error">{{ msg }}</p>
@@ -50,14 +51,14 @@ async function openPdf(id: string) { const w = window.open('', '_blank'); try { 
     </template>
 
     <div v-else class="wd">
-      <aside class="tl"><button v-for="t in data.templates" :key="t.code" type="button" :class="{ on: code === t.code }" @click="code = t.code"><b>{{ t.label }}</b><em>v{{ t.version }} · {{ t.custom ? 'edited ' + (t.updated_at ? day(t.updated_at) : '') : 'Finvry default' }}</em></button></aside>
+      <aside class="tl"><button v-for="t in data.templates" :key="t.code" type="button" :class="{ on: code === t.code }" @click="code = t.code"><b>{{ t.label }}</b><em>v{{ t.version }} · {{ t.custom ? 'edited ' + (t.updated_at ? day(t.updated_at) : '') : ($biz + ' default') }}</em></button></aside>
       <div v-if="cur" class="card ed">
         <label class="label">Title<input v-model="ed.title" maxlength="200"></label>
         <div class="eh"><span class="label">Wording</span><button type="button" class="lk" @click="preview = !preview">{{ preview ? 'Edit' : 'Preview' }}</button></div>
         <div v-if="preview" class="pv mdb" v-html="mdRender(ed.body)" />
         <ClientOnly v-else><RichEditor v-model="ed.body" :min-height="460" :max-length="100000" /></ClientOnly>
         <p class="hint">Fields filled in when it is signed: <code v-for="x in cur.fields" :key="x" v-text="'{{' + x + '}}'" /></p>
-        <div class="row"><button type="button" class="btn" :disabled="busy || !dirty" @click="save()">{{ busy ? 'Saving…' : 'Save as version ' + (cur.version + 1) }}</button><button type="button" class="btn secondary" :disabled="busy || !dirty" @click="ed.title = cur.title; ed.body = cur.body">Discard changes</button><span class="sp" /><button type="button" class="lk" :disabled="busy" @click="save(true)">Reset to Finvry default</button></div>
+        <div class="row"><button type="button" class="btn" :disabled="busy || !dirty" @click="save()">{{ busy ? 'Saving…' : 'Save as version ' + (cur.version + 1) }}</button><button type="button" class="btn secondary" :disabled="busy || !dirty" @click="ed.title = cur.title; ed.body = cur.body">Discard changes</button><span class="sp" /><button type="button" class="lk" :disabled="busy" @click="save(true)">Reset to {{ $biz }} default</button></div>
         <p class="hint">These are templates, not legal advice. Have your counsel review them before relying on them.</p>
       </div>
     </div>

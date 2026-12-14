@@ -11,7 +11,7 @@ export const noticeEntity = (entity: string | null | undefined, country: 'US' | 
 
 export function dataNoticeTitle(country: 'US' | 'NG') { return country === 'NG' ? 'Data Protection Notice (Nigeria)' : 'Privacy and Data Protection Notice (United States)' }
 
-const contact = (n: NoticeFor) => 'Write to us through Messages in your Aidi Wealth portal, reply to any Aidi Wealth email, or write to ' + n.entity + (n.address ? ', ' + n.address : '') + '. We answer within 30 days.'
+const contact = (n: NoticeFor) => 'Write to us through Messages in your Aidi portal, reply to any Aidi email, or write to ' + n.entity + (n.address ? ', ' + n.address : '') + '. We answer within 30 days.'
 
 const common = {
   collect: [
@@ -47,7 +47,7 @@ const common = {
 export function dataNoticeMd(n: NoticeFor): string {
   const ng = n.country === 'NG'
   const lines: string[] = [
-    '**' + n.entity + '** ("Aidi Wealth", "we") is responsible for the personal information described here. Version ' + DATA_NOTICE_VERSION + '.',
+    '**' + n.entity + '** ("Aidi", "we") is responsible for the personal information described here. Version ' + DATA_NOTICE_VERSION + '.',
     '',
     ng
       ? 'This notice explains how we collect and use your personal data under the Nigeria Data Protection Act 2023 (NDPA) and the regulations and directives of the Nigeria Data Protection Commission (NDPC).'
@@ -98,7 +98,7 @@ export function dataRecordMd(n: NoticeFor, r: DataRecord): string {
     ? ['| File | Uploaded | Read by AI |', '|---|---|---|', ...r.files.map((f) => '| ' + f.name.replace(/\|/g, '/') + ' | ' + when(f.at) + ' | ' + (f.read ? 'Yes, with identity numbers removed first' : 'No: kept for your adviser to look at') + ' |')].join('\n')
     : 'You did not upload any documents.'
   return [
-    'This is the record of the information you gave us while setting up your Aidi Wealth account, completed **' + when(r.finishedAt) + '** by **' + r.name + '**. The full data protection notice follows on the next page.',
+    'This is the record of the information you gave us while setting up your Aidi account, completed **' + when(r.finishedAt) + '** by **' + r.name + '**. The full data protection notice follows on the next page.',
     '',
     '## What you told us',
     r.topics.length ? r.topics.map((t) => '- ' + t).join('\n') : '- Your contact details only.',
@@ -124,7 +124,7 @@ export function dataRecordMd(n: NoticeFor, r: DataRecord): string {
 export function dataDocs(n: NoticeFor, rec: { name: string; finishedAt: string; md: string } | null) {
   const d = (x: string) => new Date(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   return [
-    ...(rec ? [{ title: 'Your data record', md: rec.md, header: { eyebrow: 'Aidi Wealth', fields: [{ label: 'Client', value: rec.name }, { label: 'Completed', value: d(rec.finishedAt) }, { label: 'Responsible company', value: n.entity, wide: true }] } }] : []),
-    { title: dataNoticeTitle(n.country), md: dataNoticeMd(n), header: { eyebrow: 'Aidi Wealth', fields: [{ label: 'Applies to', value: n.country === 'NG' ? 'Clients in Nigeria' : 'Clients in the United States' }, { label: 'Version', value: DATA_NOTICE_VERSION }] } },
+    ...(rec ? [{ title: 'Your data record', md: rec.md, header: { eyebrow: 'Aidi', fields: [{ label: 'Client', value: rec.name }, { label: 'Completed', value: d(rec.finishedAt) }, { label: 'Responsible company', value: n.entity, wide: true }] } }] : []),
+    { title: dataNoticeTitle(n.country), md: dataNoticeMd(n), header: { eyebrow: 'Aidi', fields: [{ label: 'Applies to', value: n.country === 'NG' ? 'Clients in Nigeria' : 'Clients in the United States' }, { label: 'Version', value: DATA_NOTICE_VERSION }] } },
   ]
 }

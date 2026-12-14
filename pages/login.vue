@@ -1,6 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'plain' })
 const brand = useBrand()
+const portal = isPortalHost(useRequestURL().host), bizStart = String(useRuntimeConfig().public.businessBaseUrl) + '/start'
 useHead({ title: 'Sign in' })
 const route = useRoute()
 const email = ref(typeof useRoute().query.email === 'string' ? String(useRoute().query.email).slice(0, 254) : '')
@@ -62,7 +63,8 @@ async function verify() {
     </form>
     <HumanCheck v-show="step === 'email'" ref="hc" v-model="human" v-model:ready="humanReady" />
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="brand.key === 'finvry' && step === 'email'" class="new">New to Finvry? <NuxtLink to="/start">Create a free account</NuxtLink></p>
+    <p v-if="brand.key === 'finvry' && step === 'email'" class="new">New to {{ $biz }}? <NuxtLink to="/start">Create a free account</NuxtLink></p>
+    <p v-else-if="portal && step === 'email'" class="new">New to Aidi? <NuxtLink to="/aidi">Let's begin</NuxtLink><br>For your company: <a :href="bizStart">open Aidi Business</a></p>
   </div>
 </template>
 

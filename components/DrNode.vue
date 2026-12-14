@@ -27,7 +27,7 @@ const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./,
     <div v-if="open && !f.link_url" class="drc">
       <DrNode v-for="k in kids" :key="k.id" :f="k" :depth="depth + 1" />
       <div v-for="x in files" :key="x.id" class="fi" :class="{ over: c.over.value === 'fi:' + x.id }" draggable="true" @dragstart.stop="c.drag($event, 'file', x.id)" @dragover.prevent.stop="c.over.value = 'fi:' + x.id" @dragleave="c.over.value === 'fi:' + x.id && (c.over.value = '')" @drop.prevent.stop="c.drop($event, { file: x })">
-        <span class="grip" title="Drag to move">⋮⋮</span><FileBadge :name="x.title" :mime="x.mime_type" /><span class="ft">{{ x.title }}<em>{{ x.written ? 'Written in Finvry · ' : '' }}{{ (x.size_bytes / 1e6).toFixed(1) }} MB</em></span>
+        <span class="grip" title="Drag to move">⋮⋮</span><FileBadge :name="x.title" :mime="x.mime_type" /><span class="ft">{{ x.title }}<em>{{ x.written ? ('Written in ' + $biz + ' · ') : '' }}{{ (x.size_bytes / 1e6).toFixed(1) }} MB</em></span>
         <MoreMenu dots :label="'Actions for ' + x.title"><button @click="c.file(x, 'rename')">Rename</button><button @click="c.file(x, 'move')">Move to…</button><button v-if="x.written" @click="c.file(x, 'edit')">Edit the document</button><hr><button class="red" @click="c.file(x, 'delete')">Delete</button></MoreMenu></div>
       <p v-if="!kids.length && !files.length" class="empty">Empty. Upload files from its ⋯ menu, drop files from your computer onto its name, or drag files here.</p>
     </div>

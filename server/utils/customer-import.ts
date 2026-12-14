@@ -124,7 +124,7 @@ export async function parseCustomers(grids: Grid[], _ref: string, target = 'USD'
     const longs = picks.filter((c) => c.m.layout === 'long')
     picks = longs.length ? longs : [picks.sort((a, b) => b.m.monthCols.length * b.g.rows.length - a.m.monthCols.length * a.g.rows.length)[0]!]
   }
-  if (!picks.length) throw apiError('unreadable', 'We could not find customer revenue in that file. Use the Finvry customer revenue template (one row per customer, months across), or one row per customer per month with the headings Customer, Month and Revenue in the first row.', 422)
+  if (!picks.length) throw apiError('unreadable', ('We could not find customer revenue in that file. Use the ' + businessName() + ' customer revenue template (one row per customer, months across), or one row per customer per month with the headings Customer, Month and Revenue in the first row.'), 422)
   const rates = fileRates(grids)
   const usdRates = await fxRates().then((r) => r.rates).catch(() => new Map<string, number>())
   const perUsd = (c: string, mo: string) => (c === 'USD' ? 1 : rates.get(c)?.get(mo) ?? [...(rates.get(c)?.entries() ?? [])].sort((a, b) => Math.abs(Number(a[0].replace('-', '')) - Number(mo.replace('-', ''))) - Math.abs(Number(b[0].replace('-', '')) - Number(mo.replace('-', ''))))[0]?.[1] ?? usdRates.get(c) ?? null)

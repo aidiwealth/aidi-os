@@ -22,7 +22,7 @@ async function flows(clientId: string, start: string, end: string) {
   for (const t of (await db().query<{ kind: string; amount: string; currency: string }>("SELECT t.kind, t.amount::text, p.currency FROM wm.savings_txns t JOIN wm.savings_plans p ON p.id = t.plan_id WHERE p.client_id = $1 AND t.status = 'confirmed' AND t.txn_date BETWEEN $2 AND $3", [clientId, start, end]).catch(() => ({ rows: [] as { kind: string; amount: string; currency: string }[] }))).rows) { const v = await usd(Number(t.amount), t.currency); if (t.kind === 'deposit') deposits += v; else if (t.kind === 'withdrawal') withdrawals += v; else interest += v }
   const fees = (await db().query<{ paid_on: string; kind: string; period: string | null; amount: string; currency: string; note: string | null }>("SELECT to_char(paid_on, 'MM/DD/YYYY') AS paid_on, kind, period, amount::text, currency, note FROM wm.fees WHERE client_id = $1 AND status = 'paid' AND paid_on BETWEEN $2 AND $3 ORDER BY paid_on", [clientId, start, end])).rows
   const expenses = [] as { date: string; description: string; amount: number }[]
-  for (const f of fees) expenses.push({ date: f.paid_on, description: (f.kind === 'advisory' ? 'Advisory fee' : f.kind === 'subscription' ? 'Aidi Wealth subscription' : 'Fee') + (f.period ? ' (' + f.period + ')' : ''), amount: r2(await usd(Number(f.amount), f.currency)) })
+  for (const f of fees) expenses.push({ date: f.paid_on, description: (f.kind === 'advisory' ? 'Advisory fee' : f.kind === 'subscription' ? 'Aidi subscription' : 'Fee') + (f.period ? ' (' + f.period + ')' : ''), amount: r2(await usd(Number(f.amount), f.currency)) })
   return { deposits: r2(deposits), withdrawals: r2(withdrawals), interest: r2(interest), expenses }
 }
 export function periodFor(kind: string, ref = new Date()): { start: string; end: string } {
@@ -69,7 +69,7 @@ export async function buildStatement(clientId: string, kind: string, start: stri
 }
 const clean = (t: string) => t.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u20A6/g, 'NGN ').replace(/[^\x20-\x7E\n]/g, '')
 export async function statementPdf(d: StatementData): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create(); pdf.setTitle('Aidi Wealth statement - ' + clean(d.client.name) + ' - ' + d.period.label); pdf.setProducer('Aidi OS')
+  const pdf = await PDFDocument.create(); pdf.setTitle('Aidi statement - ' + clean(d.client.name) + ' - ' + d.period.label); pdf.setProducer('Aidi OS')
   const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold)
   const logo = await pdf.embedPng(Buffer.from(AIDI_LOGO_PNG, 'base64'))
   const W = 792, H = 612, M = 36, blue = rgb(0.24, 0.35, 0.65), ink = rgb(0.13, 0.13, 0.13), grey = rgb(0.4, 0.4, 0.4), rule = rgb(0.8, 0.8, 0.8), shade = rgb(0.95, 0.95, 0.95)
@@ -79,7 +79,7 @@ export async function statementPdf(d: StatementData): Promise<Uint8Array> {
   const wrap = (s: string, f: PDFFont, size: number, maxW: number) => { const out: string[] = []; for (const para of clean(s).split('\n')) { let line = ''; for (const wd of para.split(/\s+/)) { const t = line ? line + ' ' + wd : wd; if (f.widthOfTextAtSize(t, size) > maxW && line) { out.push(line); line = wd } else line = t } out.push(line) } return out }
   const header = (p: PDFPage) => {
     p.drawCircle({ x: M + 16, y: H - M - 14, size: 15, borderColor: blue, borderWidth: 4 })
-    T(p, 'Aidi Wealth  Account', M + 40, H - M - 10, 12, reg); T(p, 'of', M + 40 + reg.widthOfTextAtSize('Aidi Wealth  Account', 12) + 4, H - M - 10, 8); T(p, d.client.name.toUpperCase(), M + 40, H - M - 26, 8)
+    T(p, 'Aidi  Account', M + 40, H - M - 10, 12, reg); T(p, 'of', M + 40 + reg.widthOfTextAtSize('Aidi  Account', 12) + 4, H - M - 10, 8); T(p, d.client.name.toUpperCase(), M + 40, H - M - 26, 8)
     T(p, 'Statement Period', 400, H - M - 6, 8, reg, grey); T(p, d.period.label, 400, H - M - 20, 9)
     const lw = 64, lh = lw * (logo.height / logo.width); p.drawImage(logo, { x: 560, y: H - M - 26, width: lw, height: lh }); p.drawLine({ start: { x: 632, y: H - M - 30 }, end: { x: 632, y: H - M - 2 }, thickness: 0.6, color: rule }); T(p, 'W E A L T H', 642, H - M - 20, 11, reg, grey)
   }
@@ -104,7 +104,7 @@ export async function statementPdf(d: StatementData): Promise<Uint8Array> {
   // vertical client name/address
   p.drawText(clean(d.client.name.toUpperCase()), { x: 300, y: 70, size: 8.5, font: bold, color: ink, rotate: { type: 'degrees' as any, angle: 90 } as any })
   if (d.client.address) p.drawText(clean(d.client.address.toUpperCase()), { x: 312, y: 70, size: 7.5, font: reg, color: ink, rotate: { type: 'degrees' as any, angle: 90 } as any })
-  T(p, 'Online Assistance', M, 80, 8.5, bold); T(p, 'Visit your Aidi Wealth portal at app.theaidigroup.com/w', M, 66, 7.5)
+  T(p, 'Online Assistance', M, 80, 8.5, bold); T(p, 'Visit your Aidi portal at app.joinaidi.com/w', M, 66, 7.5)
   footer(p, 1)
   // page 2
   p = pdf.addPage([W, H]); header(p)
@@ -153,7 +153,7 @@ export async function statementPdf(d: StatementData): Promise<Uint8Array> {
   T(p, 'Terms and Conditions', M, H - 140, 14, bold); T(p, 'General Information', M, H - 156, 8, bold, grey)
   const colW = (W - M * 2 - 30) / 2; const lines = wrap(d.terms, reg, 7.5, colW); let col = 0; y = H - 180
   for (const l of lines) { if (y < 150) { col++; y = H - 180; if (col > 1) break } T(p, l, M + col * (colW + 30), y, 7.5, reg, ink); y -= 10 }
-  y = 120; for (const l of wrap('For inquiries, contact ' + d.contact + ' through your Aidi Wealth portal. (c) ' + new Date().getUTCFullYear() + ' ' + d.contact + '. All rights reserved.', reg, 7.5, W - M * 2)) { T(p, l, M, y, 7.5); y -= 10 }
+  y = 120; for (const l of wrap('For inquiries, contact ' + d.contact + ' through your Aidi portal. (c) ' + new Date().getUTCFullYear() + ' ' + d.contact + '. All rights reserved.', reg, 7.5, W - M * 2)) { T(p, l, M, y, 7.5); y -= 10 }
   footer(p, 3)
   return pdf.save()
 }

@@ -12,5 +12,5 @@ export default defineEventHandler(async (event) => {
   const org = await currentOrg(), cur = String((org?.settings.reporting_currency as string | undefined) || (org?.settings.currency as string | undefined) || 'USD')
   const sp = await spreadsheetProposal(buf, 'xlsx', /^[A-Z]{3}$/.test(cur) ? cur : 'USD', 'gsheet:' + b.data.url.slice(0, 80), b.data.wanted).catch((e) => { if ((e as { statusCode?: number }).statusCode === 429) throw e; console.error('[financials] gsheet read', (e as Error).message); return null })
   if (sp) return { ...sp, source: 'Google Sheets' }
-  throw apiError('unreadable', 'We read sheets by their layout, with no AI: put the months across one heading row and the line names down the first column, or use the Finvry template.', 422)
+  throw apiError('unreadable', ('We read sheets by their layout, with no AI: put the months across one heading row and the line names down the first column, or use the ' + businessName() + ' template.'), 422)
 })

@@ -23,7 +23,7 @@ export async function supportSignIn(event: H3Event, staffUserId: string, orgId: 
     `SELECT u.id AS user_id, u.email, o.kind, o.name, ${AIDI_ORG_SQL} AS aidi FROM core.organizations o JOIN core.memberships m ON m.organization_id = o.id AND m.status = 'active' JOIN core.users u ON u.id = m.user_id AND u.status = 'active'
       WHERE o.id = $1 AND ($2::uuid IS NULL AND EXISTS (SELECT 1 FROM core.user_roles r WHERE r.user_id = u.id AND r.organization_id = o.id AND r.role_code = 'admin') OR u.id = $2::uuid) ORDER BY m.created_at LIMIT 1`, [orgId, opts.userId ?? null]))).rows[0]
   if (!t) throw apiError('no_owner', opts.userId ? 'That person is not an active member of this workspace.' : 'This workspace has no owner yet and no client email to set one up. Add the client\'s email first.', 409)
-  if (t.kind !== 'company' || t.aidi) throw apiError('protected', 'Support sign-in is for Finvry customer workspaces only.', 400)
+  if (t.kind !== 'company' || t.aidi) throw apiError('protected', ('Support sign-in is for ' + businessName() + ' customer workspaces only.'), 400)
   const minutes = Math.min(240, Math.max(5, Math.round(opts.minutes)))
   const imp = (await asPlatform(() => one<{ id: string }>("INSERT INTO core.impersonations (organization_id, staff_user_id, target_user_id, reason, can_edit, expires_at, ip) VALUES ($1,$2,$3,$4,$5, now() + make_interval(mins => $6), $7) RETURNING id",
     [orgId, staffUserId, t.user_id, opts.reason.trim().slice(0, 500), opts.canEdit, minutes, ipOrNull(event) ?? null]))).id

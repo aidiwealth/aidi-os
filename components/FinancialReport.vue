@@ -151,7 +151,7 @@ function goSteps() { if (import.meta.client) document.getElementById('fr-steps')
     </section>
 
     <section v-if="history.length > 1" class="card"><h3>Your net worth so far (USD)</h3><MiniLine :values="history.map((h) => h.net_worth)" color="#3d59a6" :height="90" /><div class="ax"><span>{{ history[0]!.as_of }}</span><span>{{ usd(history[history.length - 1]!.net_worth) }}</span><span>{{ history[history.length - 1]!.as_of }}</span></div></section>
-    <p class="foot">Prepared by Aidi Wealth from the information provided. General guidance, not investment advice.</p>
+    <p class="foot">Prepared by Aidi from the information provided. General guidance, not investment advice.</p>
   </div>
 </template>
 <style scoped>

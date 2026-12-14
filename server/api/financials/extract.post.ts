@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
     const org = await currentOrg(), cur = /^[A-Z]{3}$/.test(asked) ? asked : String((org?.settings.reporting_currency as string | undefined) || (org?.settings.currency as string | undefined) || 'USD')
     const sp = await spreadsheetProposal(Buffer.from(file.data), ext as 'xlsx' | 'csv', /^[A-Z]{3}$/.test(cur) ? cur : 'USD', 'document:' + docId, wanted).catch((e) => { if ((e as { statusCode?: number }).statusCode === 429) throw e; console.error('[financials] sheet read', (e as Error).message); return null })
     if (sp) return { ...sp, document_id: docId }
-    throw apiError('unreadable', 'We read spreadsheets by their layout, with no AI: put the months across one heading row and the line names down the first column, or use the Finvry template (Download the Finvry template, below).', 422)
+    throw apiError('unreadable', ('We read spreadsheets by their layout, with no AI: put the months across one heading row and the line names down the first column, or use the ' + businessName() + ' template (Download the ' + businessName() + ' template, below).'), 422)
   }
   try {
     const out = await extractStatement(text, wanted, 'document:' + docId, pdf)

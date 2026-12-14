@@ -6,7 +6,7 @@ export async function payInvoiceFromWallet(invoiceId: string, o: { clientId?: st
   if (!inv || (o.clientId && inv.client_id !== o.clientId)) throw apiError('not_found', 'Not found', 404)
   const open = o.team ? ['sent', 'draft'] : ['sent']
   if (!open.includes(inv.status)) throw apiError('state', inv.status === 'paid' ? 'This invoice is already paid.' : 'This invoice is not open for payment.')
-  if (!inv.workspace_id) throw apiError('state', o.team ? 'This client has no Finvry account, so there is no wallet to charge.' : 'No wallet for this account.')
+  if (!inv.workspace_id) throw apiError('state', o.team ? ('This client has no ' + businessName() + ' account, so there is no wallet to charge.') : 'No wallet for this account.')
   const minor = Math.round(Number(inv.amount) * 100)
   if (minor <= 0) throw apiError('state', 'Nothing to pay on this invoice.')
   const w = await walletOf(inv.workspace_id)

@@ -1,7 +1,8 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Public API reference for the Finvry Data API.
 definePageMeta({ layout: false })
-useHead({ title: 'API reference — Finvry', htmlAttrs: { style: 'zoom: .89' } })
+useHead({ title: ('API reference — ' + BIZ), htmlAttrs: { style: 'zoom: .89' } })
 const base = useRequestURL().origin + '/api/v1'
 const lang = ref<'curl' | 'js' | 'python'>('curl')
 interface P { name: string; type: string; req?: boolean; desc: string }
@@ -73,7 +74,7 @@ async function copy(id: string, s: string) { await navigator.clipboard.writeText
 </script>
 <template>
   <div class="dv">
-    <header><a href="https://finvry.com" class="brand" aria-label="Finvry home"><img src="/brand/finvry-logo.svg" alt="Finvry"></a><span class="tag">API reference</span>
+    <header><a href="https://finvry.com" class="brand" :aria-label="$biz + ' home'"><img src="/brand/finvry-logo.svg" :alt="$biz"></a><span class="tag">API reference</span>
       <div class="srch" :class="{ open: qOpen }"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" /></svg>
         <input ref="qEl" v-model="q" type="search" placeholder="Search the docs" aria-label="Search the docs" @focus="qOpen = true" @blur="qBlur" @keydown="qKey"><kbd>⌘K</kbd>
         <div v-if="qOpen" class="hits"><button v-for="(h, i) in hits" :key="h.id" type="button" :class="{ on: i === qi }" @mousedown.prevent="go(h.id)" @mouseenter="qi = i"><span v-if="'m' in h" :class="'m ' + h.m">{{ h.m }}</span><b>{{ h.t }}</b><em>{{ h.s }}</em></button><p v-if="!hits.length" class="none">No results for “{{ q }}”</p></div></div>
@@ -82,14 +83,14 @@ async function copy(id: string, s: string) { await navigator.clipboard.writeText
       <aside><p class="sg">Getting started</p><a href="#intro">Introduction</a><a href="#capabilities">Capabilities</a><a href="#auth">Authentication</a><a href="#limits">Rate limits</a><a href="#errors">Errors</a><a href="#mcp">MCP server (AI tools)</a>
         <p class="sg">Endpoints</p><a v-for="e in EPS" :key="e.id" :href="'#' + e.id"><span :class="'m ' + e.method">{{ e.method }}</span>{{ e.title }}</a></aside>
       <main>
-        <section id="intro"><h1 class="big">Finvry API</h1><p class="lede">Build financial reporting, investor relations and compliance into your own tools. One REST API over the same data that powers your Finvry workspace: push statements as your books close, read metrics, live cash, forecasts and your cap table, keep investor contacts in sync, follow investor updates, fundraising and compliance deadlines, and connect AI tools.</p>
+        <section id="intro"><h1 class="big">{{ $biz }} API</h1><p class="lede">Build financial reporting, investor relations and compliance into your own tools. One REST API over the same data that powers your {{ $biz }} workspace: push statements as your books close, read metrics, live cash, forecasts and your cap table, keep investor contacts in sync, follow investor updates, fundraising and compliance deadlines, and connect AI tools.</p>
           <div class="qs"><div class="qsl"><h2>Developer quickstart</h2><p>Make your first API request in minutes. Send a month of figures with a single call.</p><div class="qsb"><a href="/start" class="b1">Get started</a><a href="/settings?s=api" class="b2">Create API key</a></div></div>
             <div class="qsc"><div class="qst"><div class="qtabs"><button v-for="x in QS_TABS" :key="x.k" type="button" :class="{ on: qsLang === x.k }" @click="qsLang = x.k">{{ x.l }}</button></div><button type="button" class="cp" @click="copy('qs', qsCode)">{{ copied === 'qs' ? 'Copied' : 'Copy' }}</button></div><pre>{{ qsCode }}</pre></div></div>
           <div class="bu"><b>Base URL</b><code>{{ base }}</code><span class="v">v1</span></div></section>
         <section id="capabilities"><h2 class="h2b">Capabilities</h2><p>Everything your workspace knows, over one API.</p>
           <div class="caps"><a v-for="c in CAPS" :key="c.id" :href="'#' + c.id" class="cap"><span class="cv" :class="c.g">{{ c.tag }}</span><b>{{ c.title }}</b><span class="cx">{{ c.text }}</span></a></div></section>
         <section id="auth"><h2>Authentication</h2><p>Create a key in <b>Settings → Data API</b>. Read keys can only read; write keys can also add data. Send the key as a bearer token. Keys belong to one workspace and are shown once; revoke a key at any time.</p><pre>Authorization: Bearer fv_live_…</pre></section>
-        <section id="mcp"><h2>MCP server for AI tools</h2><p>Connect Claude, ChatGPT, Cursor or any MCP client to your Finvry data, read-only. Your AI tool can then answer questions like "what is our runway?" or "which investors are in due diligence?" from live figures.</p>
+        <section id="mcp"><h2>MCP server for AI tools</h2><p>Connect Claude, ChatGPT, Cursor or any MCP client to your {{ $biz }} data, read-only. Your AI tool can then answer questions like "what is our runway?" or "which investors are in due diligence?" from live figures.</p>
           <div class="kv"><span>Server URL</span><code>{{ base.replace('/api/v1', '') }}/api/mcp</code></div><div class="kv"><span>Auth</span><code>Authorization: Bearer fv_live_… (a read key)</code></div>
           <p>Tools: <code>company_metrics</code>, <code>statements</code>, <code>forecasts</code>, <code>cap_table</code>, <code>investor_updates</code>, <code>share_link_views</code>, <code>bank_cash</code>, <code>fundraising</code>, <code>contacts</code>, <code>compliance_deadlines</code>.</p>
           <p><b>Claude Desktop</b> (Settings → Developer → Edit config):</p><pre>{ "mcpServers": { "finvry": { "command": "npx", "args": ["mcp-remote", "{{ base.replace('/api/v1', '') }}/api/mcp", "--header", "Authorization: Bearer YOUR_KEY"] } } }</pre>

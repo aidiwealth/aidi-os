@@ -121,7 +121,7 @@ const ext = (n: string) => { const e = (n.split('.').pop() ?? '').toLowerCase();
     </div>
 
     <div class="more">
-      <div class="mh"><h2>Services by Finvry</h2><p class="mut">Done for you by our team.</p></div>
+      <div class="mh"><h2>Services by {{ $biz }}</h2><p class="mut">Done for you by our team.</p></div>
       <div class="tiles"><button v-for="(t, i) in TILES" :key="t.code" type="button" class="tile" @click="open(t.code)"><span class="ti2"><AppIcon :name="['customers', 'professionals', 'compliance', 'entities'][i] ?? 'company_services'" /></span><b>{{ t.t }}</b><span class="td">{{ t.d }}</span><em>Get started →</em></button></div>
     </div>
     <AppModal :open="wizard" title="Order a service" wide @close="wizard = false"><OrderWizard :key="preset + String(wizard)" :preset="preset" /></AppModal>

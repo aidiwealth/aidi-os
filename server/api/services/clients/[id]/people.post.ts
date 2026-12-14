@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
   if (!cid.success) throw apiError('invalid', 'Client not found.')
   if (!b.success) throw apiError('invalid', b.error.issues[0]?.message && !/^(Expected|Invalid|Required)/.test(b.error.issues[0].message) ? b.error.issues[0].message : 'Check ' + (b.error.issues[0]?.path.join('.') || 'the details') + '.')
   const d = b.data
-  if (d.portal_access && !d.email) throw apiError('invalid', 'Finvry access needs an email address (sign-in is by emailed code).')
+  if (d.portal_access && !d.email) throw apiError('invalid', (businessName() + ' access needs an email address (sign-in is by emailed code).'))
   if (d.company_id && !(await db().query('SELECT 1 FROM services.companies WHERE id = $1 AND client_id = $2', [d.company_id, cid.data])).rowCount) throw apiError('invalid', 'Choose one of this client\'s companies.')
   const vals = [d.name, d.email?.toLowerCase() ?? null, d.phone || null, d.role, d.ownership_pct ?? null, d.company_id ?? null, d.address || null, d.nationality || null, d.portal_access]
   const r = d.id

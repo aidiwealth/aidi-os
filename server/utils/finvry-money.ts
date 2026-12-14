@@ -44,7 +44,7 @@ export async function moneyOpen(event: H3Event, finvryOrgId: string, user: { use
     if (!available(cfg, org.country)) throw apiError('off', 'This is not available.', 400)
     let c = await moneyClient(finvryOrgId)
     if (!c) {
-      await db().query("INSERT INTO wm.clients (name, kind, country, model, status, contact_name, email, finvry_org_id, tag) VALUES ($1,'business',$2,'self_directed','onboarding',$3,$4,$5,'Finvry')", [org.name, org.country, null, user.email ?? null, finvryOrgId])
+      await db().query("INSERT INTO wm.clients (name, kind, country, model, status, contact_name, email, finvry_org_id, tag) VALUES ($1,'business',$2,'self_directed','onboarding',$3,$4,$5,'Aidi Business')", [org.name, org.country, null, user.email ?? null, finvryOrgId])
       c = await moneyClient(finvryOrgId)
       wmAlert(c!.id, 'opened an Aidi Money account (' + org.name + ')', [['Action', 'Approve in Wealth → client (Aidi Money)']])
     }
@@ -67,7 +67,7 @@ const available = (cfg: Record<string, unknown>, country: 'US' | 'NG') => !!cfg.
 // Staff: approve, pause or close a company's money account; approving starts the monthly add-on in Finvry billing.
 export async function moneyDecide(clientId: string, action: 'approve' | 'pause' | 'close') {
   const c = (await db().query<{ finvry_org_id: string | null; country: 'US' | 'NG'; name: string }>('SELECT finvry_org_id, country, name FROM wm.clients WHERE id = $1', [clientId])).rows[0]
-  if (!c?.finvry_org_id) throw apiError('invalid', 'This is not a Finvry money account.')
+  if (!c?.finvry_org_id) throw apiError('invalid', ('This is not a ' + businessName() + ' money account.'))
   const status = action === 'approve' ? 'active' : action === 'pause' ? 'paused' : 'closed'
   if (action === 'approve') {
     const row = (await db().query<{ flags: Record<string, unknown> | null; is_test: boolean }>('SELECT flags, is_test FROM wm.clients WHERE id = $1', [clientId])).rows[0]
@@ -95,7 +95,7 @@ export async function moneyView(finvryOrgId: string) {
   const prov = c.country === 'US' ? (await railsFor(c.id)).provider : null
   const bridgeRow = prov === 'bridge' ? await providerRow(c.id, 'bridge') : null
   const steps = [
-    { k: 'details', t: 'Company details', d: 'From your Finvry profile', done: true },
+    { k: 'details', t: 'Company details', d: ('From your ' + businessName() + ' profile'), done: true },
     ...(c.country === 'US' ? [prov === 'bridge'
       ? { k: 'verify', t: 'Verify the company', d: bridgeRow?.status === 'active' ? 'Approved by the partner that holds your account' : 'With the partner that holds your account: accept the terms and verify the business', done: bridgeRow?.status === 'active' }
       : { k: 'verify', t: 'Verify the company', d: 'With the custodian that will hold your account. Business verification opens here soon.', done: false }] : []),
@@ -109,7 +109,7 @@ export async function moneyView(finvryOrgId: string) {
   const inv = await investView(c.id) as Record<string, any>
   const totals = c.country === 'US' ? usTotals(inv) : await moneyTotals(c.id)
   // Founders staff mark as eligible see the Aidi wealth side, by invitation.
-  return { ...base, ...inv, totals, treasury: c.country === 'NG' ? await treasuryView(c.id, c.country, c.is_test ? c.flags : null) : null, invite: bf.wealth_invite ? { url: 'https://app.joinaidi.com/aidi-wealth' } : null }
+  return { ...base, ...inv, totals, treasury: c.country === 'NG' ? await treasuryView(c.id, c.country, c.is_test ? c.flags : null) : null, invite: bf.wealth_invite ? { url: 'https://app.joinaidi.com/aidi' } : null }
 }
 const pricing = (cfg: Awaited<ReturnType<typeof wmSettings>>) => ({ US: { addon: Number(cfg.US.money_addon ?? 0), fee: Number(cfg.US.money_fee_pct ?? 0) }, NG: { addon: Number(cfg.NG.money_addon ?? 0), fee: Number(cfg.NG.money_fee_pct ?? 0) } })
 

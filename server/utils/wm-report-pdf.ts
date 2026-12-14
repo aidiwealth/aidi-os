@@ -10,7 +10,7 @@ const clean = (t: string) => String(t ?? '').replace(/[‘’]/g, "'").replace(/
 
 export async function planPdf(d: PlanPdfInput): Promise<Uint8Array> {
   const c = d.content, cur = /^[A-Z]{3}$/.test(c.currency) ? c.currency : 'USD'
-  const pdf = await PDFDocument.create(); pdf.setTitle('Aidi Wealth financial plan - ' + clean(d.client)); pdf.setProducer('Aidi OS')
+  const pdf = await PDFDocument.create(); pdf.setTitle('Aidi financial plan - ' + clean(d.client)); pdf.setProducer('Aidi OS')
   const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold)
   const logo = await pdf.embedPng(Buffer.from(AIDI_LOGO_PNG, 'base64'))
   const W = 792, H = 612, M = 36
@@ -30,7 +30,7 @@ export async function planPdf(d: PlanPdfInput): Promise<Uint8Array> {
   const page = () => {
     const p = pdf.addPage([W, H]); pages.push(p)
     p.drawCircle({ x: M + 16, y: H - M - 14, size: 15, borderColor: blue, borderWidth: 4 })
-    T(p, 'Aidi Wealth  Financial Plan', M + 40, H - M - 10, 12); T(p, 'for', M + 40 + reg.widthOfTextAtSize('Aidi Wealth  Financial Plan', 12) + 4, H - M - 10, 8); T(p, d.client.toUpperCase(), M + 40, H - M - 26, 8)
+    T(p, 'Aidi  Financial Plan', M + 40, H - M - 10, 12); T(p, 'for', M + 40 + reg.widthOfTextAtSize('Aidi  Financial Plan', 12) + 4, H - M - 10, 8); T(p, d.client.toUpperCase(), M + 40, H - M - 26, 8)
     T(p, 'Prepared', 400, H - M - 6, 8, reg, grey); T(p, when, 400, H - M - 20, 9)
     const lw = 64, lh = lw * (logo.height / logo.width); p.drawImage(logo, { x: 560, y: H - M - 26, width: lw, height: lh }); p.drawLine({ start: { x: 632, y: H - M - 30 }, end: { x: 632, y: H - M - 2 }, thickness: 0.6, color: rule }); T(p, 'W E A L T H', 642, H - M - 20, 11, reg, grey)
     return p
@@ -65,7 +65,7 @@ export async function planPdf(d: PlanPdfInput): Promise<Uint8Array> {
   y -= 84
   line(p, LX, LX + 225, y); T(p, 'Your Independent Investment Manager', LX, y - 14, 8.5, bold); T(p, 'and/or Advisor', LX, y - 25, 8.5, bold)
   let ay = y - 42; for (const l of [d.entity.toUpperCase(), ...wrap(d.address ?? '', reg, 7.5, 210)]) { if (l) { T(p, l, LX, ay, 7.5); ay -= 10 } }
-  T(p, 'Online Assistance', LX, 80, 8.5, bold); T(p, 'Visit your Aidi Wealth portal at app.theaidigroup.com/w', LX, 66, 7.5)
+  T(p, 'Online Assistance', LX, 80, 8.5, bold); T(p, 'Visit your Aidi portal at app.joinaidi.com/w', LX, 66, 7.5)
   // key figures, like the statement's account summary
   T(p, 'Key Figures', RX, H - 140, 13)
   p.drawRectangle({ x: RX, y: H - 200, width: RW, height: 46, color: shade })
@@ -173,7 +173,7 @@ export async function planPdf(d: PlanPdfInput): Promise<Uint8Array> {
     TERMS(d.entity, d.country)].join('\n\n')
   const colW = (W - M * 2 - 30) / 2; const lines = wrap(info, reg, 7.5, colW); let col = 0; y = H - 180
   for (const l of lines) { if (y < 150) { col++; y = H - 180; if (col > 1) break } T(p, l, M + col * (colW + 30), y, 7.5); y -= 10 }
-  y = 120; for (const l of wrap('For questions about this plan, contact ' + d.entity + ' through your Aidi Wealth portal. (c) ' + new Date().getUTCFullYear() + ' ' + d.entity + '. All rights reserved.', reg, 7.5, W - M * 2)) { T(p, l, M, y, 7.5); y -= 10 }
+  y = 120; for (const l of wrap('For questions about this plan, contact ' + d.entity + ' through your Aidi portal. (c) ' + new Date().getUTCFullYear() + ' ' + d.entity + '. All rights reserved.', reg, 7.5, W - M * 2)) { T(p, l, M, y, 7.5); y -= 10 }
 
   pages.forEach((pg, i) => R(pg, (i + 1) + ' of ' + pages.length, W - M, 18, 7, bold))
   return pdf.save()

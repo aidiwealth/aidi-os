@@ -99,7 +99,7 @@ const yrs = (m: number) => (m >= 24 ? (m / 12).toFixed(1) + ' yrs' : m + ' mo')
     <p v-if="!data && pending" class="mut ld">Loading your customers…</p>
     <div v-else-if="!cs.length" class="start card">
       <div><h2>Understand your customers</h2><p>Upload what each customer paid each month to see concentration, sectors and lifetime value.</p>
-        <ul><li><b>The Finvry customer revenue template</b>: one row per customer with its Currency, months across</li><li><b>Sector</b> for the sector view (Banking, Retail, Telecoms…)</li><li>Optional: Segment, Country, Plan, Start date, Acquisition cost</li></ul>
+        <ul><li><b>The {{ $biz }} customer revenue template</b>: one row per customer with its Currency, months across</li><li><b>Sector</b> for the sector view (Banking, Retail, Telecoms…)</li><li>Optional: Segment, Country, Plan, Start date, Acquisition cost</li></ul>
         <p class="mut">Read by its headings, with no AI.</p>
         <div class="row"><button v-if="canEdit" class="btn" type="button" @click="up = true">Add customer revenue</button><a class="btn secondary" href="/api/financials/customers/template">Download the template</a></div></div>
     </div>

@@ -50,7 +50,7 @@ const LABEL: Record<string, string> = { date: 'Date', description: 'Description'
 <template>
   <AppModal :open="open" :title="'Bring in ' + WHAT[kind]" wide @close="emit('close')">
     <div class="si">
-      <TemplateCard :title="'Start from the Finvry ' + TNAME[kind] + ' template'" :text="TTEXT[kind]!" @download="template" />
+      <TemplateCard :title="('Start from the ' + $biz + ' ') + TNAME[kind] + ' template'" :text="TTEXT[kind]!" @download="template" />
       <p class="lead">Headings are matched for you, with AI help.</p>
       <label v-if="kind === 'bank_txns' && isGroup">Company<select v-model="f.entity"><option value="">{{ companies.find((c) => c.main)?.name ?? 'Main company' }}</option><option v-for="c in companies.filter((x) => !x.main)" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
       <div v-if="kind === 'bank_txns'" class="g2"><label>Account<input v-model="f.account" maxlength="120" placeholder="e.g. GTBank current ··1234"></label><label>Currency<select v-model="f.currency"><option>NGN</option><option>USD</option><option>GBP</option><option>EUR</option><option>KES</option><option>GHS</option><option>ZAR</option></select></label></div>

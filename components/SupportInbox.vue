@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Support email (support@finvry.com): threads on the left, the conversation and a rich-text reply on the right.
 interface T { id: string; subject: string; from_email: string; from_name: string | null; status: string; unread: boolean; last_message_at: string; workspace: string | null; last: string | null; n: number }
 interface M { id: string; direction: 'in' | 'out'; from_email: string; subject: string; text_body: string | null; html_body: string | null; body_md: string | null; attachments: { doc_id: string; name: string }[]; created_at: string; sent_by: string | null }
@@ -17,9 +18,9 @@ async function openDoc(id: string) { try { const r = await $fetch<{ url: string 
 // Email set-up: a Google Apps Script in the support mailbox sends labelled mail here every few minutes (no Postmark).
 const setupOpen = ref(false), copied = ref('')
 const { data: setup } = await useLazyFetch<{ address: string; webhook: string | null; last_received: string | null }>('/api/services/support/setup', { key: 'support-setup' })
-const script = computed(() => `// Sends Gmail messages labelled "Finvry support" to the Services desk inbox. Runs every 5 minutes.
+const script = computed(() => `// Sends Gmail messages labelled "${BIZ} support" to the Services desk inbox. Runs every 5 minutes.
 const WEBHOOK = '${setup.value?.webhook ?? 'PASTE-THE-WEBHOOK-URL'}'
-const LABEL = 'Finvry support'
+const LABEL = '${BIZ} support'
 function sendSupportMail() {
   const label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL)
   const sent = GmailApp.getUserLabelByName(LABEL + '/sent') || GmailApp.createLabel(LABEL + '/sent')
@@ -32,7 +33,7 @@ function sendSupportMail() {
       const res = UrlFetchApp.fetch(WEBHOOK, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
         payload: JSON.stringify({ message_id: m.getHeader('Message-ID') || m.getId(), in_reply_to: m.getHeader('In-Reply-To'), references: m.getHeader('References'),
           from: email, from_name: name, to: '${setup.value?.address ?? 'support@finvry.com'}', subject: m.getSubject(), text: m.getPlainBody(), html: m.getBody(), attachments: files }) })
-      if (res.getResponseCode() >= 300) throw new Error('Finvry said ' + res.getResponseCode() + ': ' + res.getContentText())
+      if (res.getResponseCode() >= 300) throw new Error('${BIZ} said ' + res.getResponseCode() + ': ' + res.getContentText())
     })
     thread.removeLabel(label); thread.addLabel(sent)
   })
@@ -49,14 +50,14 @@ const when = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'numeric'
       <button v-for="t in shown" :key="t.id" class="it" :class="{ on: cur === t.id, un: t.unread }" @click="cur = t.id"><span class="r1"><b>{{ t.from_name || t.from_email }}</b><em>{{ when(t.last_message_at) }}</em></span><span class="sj">{{ t.subject }}</span><span class="pv">{{ t.last }}</span><span v-if="t.workspace" class="ws">{{ t.workspace }}</span></button>
       <p v-if="!shown.length" class="mut pad">No {{ status }} support emails. Messages to support@finvry.com appear here.</p></aside>
     <section v-if="conv && cur" class="cv">
-      <header><div><h2>{{ conv.thread.subject }}</h2><p class="mut">{{ conv.thread.from_name ? conv.thread.from_name + ' · ' : '' }}{{ conv.thread.from_email }}<template v-if="conv.thread.workspace"> · Finvry workspace: <b>{{ conv.thread.workspace }}</b></template></p></div>
+      <header><div><h2>{{ conv.thread.subject }}</h2><p class="mut">{{ conv.thread.from_name ? conv.thread.from_name + ' · ' : '' }}{{ conv.thread.from_email }}<template v-if="conv.thread.workspace"> · {{ $biz }} workspace: <b>{{ conv.thread.workspace }}</b></template></p></div>
         <button class="btn secondary sm" @click="setStatus(conv.thread.status === 'open' ? 'close' : 'open')">{{ conv.thread.status === 'open' ? 'Close' : 'Reopen' }}</button></header>
-      <div class="msgs"><article v-for="m in conv.messages" :key="m.id" class="m" :class="m.direction"><div class="mh"><b>{{ m.direction === 'in' ? m.from_email : (m.sent_by || 'Finvry Support') }}</b><em>{{ when(m.created_at) }}</em></div>
+      <div class="msgs"><article v-for="m in conv.messages" :key="m.id" class="m" :class="m.direction"><div class="mh"><b>{{ m.direction === 'in' ? m.from_email : (m.sent_by || ($biz + ' Support')) }}</b><em>{{ when(m.created_at) }}</em></div>
         <iframe v-if="m.direction === 'in' && m.html_body" class="hf" sandbox="allow-popups allow-popups-to-escape-sandbox" :srcdoc="frame(m.html_body)" referrerpolicy="no-referrer" />
         <pre v-else-if="m.direction === 'in'" class="tx">{{ m.text_body }}</pre>
         <div v-else class="md" v-html="m.html_body" />
         <div v-if="m.attachments?.length" class="att"><button v-for="a in m.attachments" :key="a.doc_id" type="button" @click="openDoc(a.doc_id)" class="fa"><FileBadge :name="a.name" :mime="(a as any).mime" size="sm" />{{ a.name }}</button></div></article></div>
-      <footer><ClientOnly><RichEditor v-model="reply" :min-height="140" compact :media="false" placeholder="Write your reply…" /></ClientOnly><div class="fr"><span class="mut sm">Sent from Finvry Support · replies come back to support@finvry.com</span><button class="btn" :disabled="busy || !reply.trim()" @click="send">{{ busy ? 'Sending…' : 'Send reply' }}</button></div><p v-if="msg" class="error">{{ msg }}</p></footer>
+      <footer><ClientOnly><RichEditor v-model="reply" :min-height="140" compact :media="false" placeholder="Write your reply…" /></ClientOnly><div class="fr"><span class="mut sm">Sent from {{ $biz }} Support · replies come back to support@finvry.com</span><button class="btn" :disabled="busy || !reply.trim()" @click="send">{{ busy ? 'Sending…' : 'Send reply' }}</button></div><p v-if="msg" class="error">{{ msg }}</p></footer>
     </section>
     <section v-else class="cv empty"><p class="mut">Choose a conversation.</p></section>
   </div>
@@ -64,11 +65,11 @@ const when = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'numeric'
     <p class="mut lead2">No Postmark needed. A small Google script inside the {{ setup?.address }} mailbox sends new emails here every 5 minutes, with what's needed to keep replies in the same conversation. Gmail keeps its copy.</p>
     <ol class="steps">
       <li><b>One-time setting:</b> <code>NUXT_INBOUND_EMAIL_TOKEN</code> must be set in DigitalOcean (the same one Notices uses). <span v-if="!setup?.webhook" class="warn">Not set yet: add it, wait for the redeploy, then reopen this.</span><span v-else class="mut"> Set.</span></li>
-      <li><b>In Gmail, signed in as {{ setup?.address }}</b>: Settings → <i>Filters and blocked addresses</i> → <i>Create a new filter</i> → To: <code>{{ setup?.address }}</code> <button class="lk" type="button" @click="copy(setup?.address ?? '', 'to')">{{ copied === 'to' ? 'Copied' : 'Copy' }}</button> → <i>Create filter</i> → tick <i>Apply the label</i> → new label <code>Finvry support</code>. Tick "Also apply to matching conversations" to bring in recent emails.</li>
+      <li><b>In Gmail, signed in as {{ setup?.address }}</b>: Settings → <i>Filters and blocked addresses</i> → <i>Create a new filter</i> → To: <code>{{ setup?.address }}</code> <button class="lk" type="button" @click="copy(setup?.address ?? '', 'to')">{{ copied === 'to' ? 'Copied' : 'Copy' }}</button> → <i>Create filter</i> → tick <i>Apply the label</i> → new label <code>{{ $biz }} support</code>. Tick "Also apply to matching conversations" to bring in recent emails.</li>
       <li><b>Add the script:</b> open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> while signed in as {{ setup?.address }}, delete what's there, paste this and save:
         <div class="code"><button class="btn secondary sm" type="button" @click="copy(script, 'script')">{{ copied === 'script' ? 'Copied' : 'Copy script' }}</button><pre>{{ script }}</pre></div></li>
       <li><b>Run it once</b> (choose <code>sendSupportMail</code> → Run) and allow access. Then <i>Triggers</i> (clock icon) → <i>Add trigger</i> → <code>sendSupportMail</code> → Time-driven → Minutes timer → Every 5 minutes.</li>
-      <li><b>Test:</b> send an email to {{ setup?.address }} from another address. It appears here within 5 minutes and is relabelled <i>Finvry support/sent</i> in Gmail.</li></ol>
+      <li><b>Test:</b> send an email to {{ setup?.address }} from another address. It appears here within 5 minutes and is relabelled <i>{{ $biz }} support/sent</i> in Gmail.</li></ol>
     <p class="mut">The mailbox must be a Google Workspace account you can sign in to (not only an alias). If you used a Postmark forward before, remove it in Gmail → Settings → Forwarding so emails don't arrive twice (duplicates are skipped either way).</p>
     <template #foot><button class="btn" @click="setupOpen = false">Done</button></template>
   </AppModal>

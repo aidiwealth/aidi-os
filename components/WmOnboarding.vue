@@ -19,7 +19,7 @@ async function act(x: Item, action: string) {
   try { const r = await $fetch<{ opened?: boolean }>('/api/wm/onboarding/' + x.id, { method: 'POST', body: { action, note: note.value } }); ok.value = action === 'approve' ? (r.opened === false ? 'Approved. The investing account did not open: see the note and retry.' : 'Approved: the client has been emailed and their dashboard is open.') : action === 'decline' ? 'Declined and emailed.' : action === 'restart' ? 'Reset: the client starts again from the first question.' : action === 'resend' ? 'Link sent again.' : r.opened ? 'Account opened.' : 'The account still did not open: see the note.'; note.value = ''; await refresh() }
   catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not do that.' } finally { busy.value = '' }
 }
-const link = computed(() => (import.meta.client ? location.origin : '') + '/aidi-wealth')
+const link = computed(() => (import.meta.client ? location.origin : '') + '/aidi')
 async function copyLink() { try { await navigator.clipboard.writeText(link.value); ok.value = 'Request link copied: ' + link.value } catch { ok.value = link.value } }
 const ago = (d: string) => { const m = Math.round((Date.now() - Date.parse(d)) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago' }
 </script>

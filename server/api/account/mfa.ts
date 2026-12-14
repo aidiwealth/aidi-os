@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const b = z.object({ action: z.enum(['start', 'enable', 'disable', 'recovery']), code: z.string().trim().max(20).optional() }).safeParse(await readBody(event))
   if (!b.success) throw apiError('invalid', 'Invalid request.')
   await rateLimit('mfa_setup', user.userId, 20, 15 * 60 * 1000)
-  const issuer = (await resolveBrand()) === 'finvry' ? 'Finvry' : 'Aidi OS'
+  const issuer = (await resolveBrand()) === 'finvry' ? businessName() : 'Aidi OS'
   if (b.data.action === 'start') {
     if (row?.enabled_at) throw apiError('state', 'Two-step verification is already on.', 409)
     const secret = newSecret()

@@ -54,7 +54,7 @@ export async function updateFigures(orgId: string, updateId: string): Promise<{ 
 // Import an update into a portfolio company (in the current Aidi OS workspace). Team overrides are kept.
 export async function importFinvryUpdate(companyId: string, updateId: string, userId: string | null): Promise<{ months: number; values: number }> {
   const c = (await db().query<{ finvry_org_id: string | null }>('SELECT finvry_org_id FROM portfolio.companies WHERE id = $1', [companyId])).rows[0]
-  if (!c?.finvry_org_id) throw apiError('not_linked', 'Link this company to its Finvry workspace first.')
+  if (!c?.finvry_org_id) throw apiError('not_linked', ('Link this company to its ' + businessName() + ' workspace first.'))
   const f = await updateFigures(c.finvry_org_id, updateId)
   if (!f) throw apiError('not_found', 'That update was not found or has not been sent.', 404)
   let values = 0
@@ -64,7 +64,7 @@ export async function importFinvryUpdate(companyId: string, updateId: string, us
     values++
   }
   const last = f.months[f.months.length - 1]?.period
-  if (f.text && last) await db().query("INSERT INTO portfolio.updates (company_id, period, highlights) VALUES ($1,$2,$3) ON CONFLICT (company_id, period) DO UPDATE SET highlights = CASE WHEN portfolio.updates.highlights IS NULL OR portfolio.updates.highlights LIKE 'From Finvry update:%' THEN EXCLUDED.highlights ELSE portfolio.updates.highlights END, submitted_at = now()", [companyId, last, ('From Finvry update: ' + f.title + '\n\n' + f.text).slice(0, 4000)])
+  if (f.text && last) await db().query(("INSERT INTO portfolio.updates (company_id, period, highlights) VALUES ($1,$2,$3) ON CONFLICT (company_id, period) DO UPDATE SET highlights = CASE WHEN portfolio.updates.highlights IS NULL OR portfolio.updates.highlights LIKE 'From Finvry update:%' OR portfolio.updates.highlights LIKE 'From Aidi Business update:%' THEN EXCLUDED.highlights ELSE portfolio.updates.highlights END, submitted_at = now()"), [companyId, last, (('From ' + businessName() + ' update: ') + f.title + '\n\n' + f.text).slice(0, 4000)])
   await db().query('INSERT INTO portfolio.finvry_imports (company_id, update_id, months, imported_by) VALUES ($1,$2,$3,$4) ON CONFLICT (company_id, update_id) DO UPDATE SET months = EXCLUDED.months, imported_by = EXCLUDED.imported_by, imported_at = now()', [companyId, updateId, f.months.length, userId])
   await db().query('UPDATE portfolio.companies SET finvry_new_update = NULL WHERE id = $1 AND finvry_new_update = $2', [companyId, updateId])
   return { months: f.months.length, values }
@@ -102,5 +102,5 @@ export async function finvryPrefill(companyId: string, period: string, months: 1
   const lastRow = inP[inP.length - 1]!, lastD = ds[ds.length - 1]!
   const values: Record<string, number | null> = { revenue: rev === null ? null : Math.round(rev), gross_margin: rev && gp !== null ? Math.round((gp / rev) * 1000) / 10 : null, net_burn: burn === null ? null : Math.round(burn / inP.length), cash: lastD.cash ?? null, customers: null, headcount: null }
   for (const [k, v] of Object.entries(lastRow.kpis ?? {})) for (const [re, key] of KPI) if (re.test(k) && values[key] === null) values[key] = num(v)
-  return Object.values(values).some((v) => v !== null) ? { values, from: 'your Finvry financials (' + (months === 3 ? from + ' to ' + end : end) + ')' } : null
+  return Object.values(values).some((v) => v !== null) ? { values, from: ('your ' + businessName() + ' financials (') + (months === 3 ? from + ' to ' + end : end) + ')' } : null
 }

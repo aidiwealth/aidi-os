@@ -424,7 +424,7 @@ const clean = (s: string) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"
 export const preparedFor = (r: MReport) => 'Prepared for ' + (r.audience === 'executive' ? 'the executive team' : r.audience === 'investor' ? 'investors' : 'the board') + (r.kind === 'Forecast' ? '. A forecast in ' + r.currency + ': estimates from the assumptions shown, not results.' : '. Management figures in ' + r.currency + ', unaudited.') + (r.business ? ' Business type: ' + r.business + '.' : '')
 export async function mgmtPdf(r: MReport, logo: { data: Buffer; ext: 'png' | 'jpeg' } | null): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
-  pdf.setTitle(r.company + ' ' + (r.kind ?? 'Monthly management report').toLowerCase() + ', ' + r.label); pdf.setProducer('Finvry'); pdf.setCreator(clean(r.company))
+  pdf.setTitle(r.company + ' ' + (r.kind ?? 'Monthly management report').toLowerCase() + ', ' + r.label); pdf.setProducer(businessName()); pdf.setCreator(clean(r.company))
   pdf.registerFontkit(fontkit)
   const reg = await pdf.embedFont(Buffer.from(INSTRUMENT_TTF.regular, 'base64'), { subset: true }), bold = await pdf.embedFont(Buffer.from(INSTRUMENT_TTF.semibold, 'base64'), { subset: true })
   let img: PDFImage | null = null

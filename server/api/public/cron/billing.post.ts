@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
     if (!billTo) continue
     const card = sub.method !== 'invoice'
     const oc = (await asPlatform(() => db().query<{ country: string | null }>("SELECT settings->>'country' AS country FROM core.organizations WHERE id = $1", [sub.organization_id]))).rows[0]
-    const tx = await applyTax([{ description: 'Finvry ' + sub.plan + ' plan (' + (months === 12 ? 'annual' : 'monthly') + ')', quantity: 1, unit_amount: Number(sub.amount_usd), amount: Number(sub.amount_usd) }], taxCountry({ currency: sub.currency, country: oc?.country }), 'platform')
+    const tx = await applyTax([{ description: (businessName() + ' ') + sub.plan + ' plan (' + (months === 12 ? 'annual' : 'monthly') + ')', quantity: 1, unit_amount: Number(sub.amount_usd), amount: Number(sub.amount_usd) }], taxCountry({ currency: sub.currency, country: oc?.country }), 'platform')
     const ins = await asPlatform(() => db().query<{ id: string }>(
       `INSERT INTO platform.invoices (number, organization_id, subscription_id, issue_date, due_date, period_start, period_end, currency, lines, amount, bill_to, status, country, subtotal, tax_label, tax_rate, tax_amount)
        VALUES ($1 || '-' || to_char(current_date, 'YYYY') || '-' || lpad(nextval('platform.invoice_number_seq')::text, 4, '0'), $2, $3, current_date, current_date + $4::int, current_date, $5, $6, $7, $8, $9, 'sent', $10, $11, $12, $13, $14)

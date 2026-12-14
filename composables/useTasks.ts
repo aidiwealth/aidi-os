@@ -3,7 +3,7 @@ export interface Task { meeting_id?: string | null; id: string; title: string; n
 export interface TaskPerson { id: string; name: string; gp: boolean }
 export const TASK_STATUS: [Task['status'], string][] = [['todo', 'To do'], ['doing', 'Doing'], ['waiting', 'Waiting'], ['done', 'Done']]
 export const TASK_PRI: [Task['priority'], string][] = [['urgent', 'Urgent'], ['high', 'High'], ['normal', 'Normal'], ['low', 'Low']]
-export const TASK_BIZ_UI: [string, string][] = [['group', 'Group'], ['ventures', 'Aidi Ventures'], ['technology', 'Aidi Technology'], ['haven', 'Aidi Haven'], ['finvry', 'Finvry'], ['wealth', 'Aidi Wealth']]
+export const TASK_BIZ_UI: [string, string][] = [['group', 'Group'], ['ventures', 'Aidi Ventures'], ['technology', 'Aidi Technology'], ['haven', 'Aidi Haven'], ['finvry', 'Aidi Business'], ['wealth', 'Aidi Wealth']]
 export const bizName = (k: string) => TASK_BIZ_UI.find((b) => b[0] === k)?.[1] ?? k
 export const priName = (k: string) => TASK_PRI.find((b) => b[0] === k)?.[1] ?? k
 // Today in the team's time zone (San Jose), the same on the server and in the browser.

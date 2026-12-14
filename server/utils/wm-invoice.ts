@@ -42,7 +42,7 @@ export async function wmInvoiceView(id: string) {
             coalesce(f.entity_id, c.entity_id) AS entity_id, e.name AS entity, e.address AS entity_address, f.invoice_doc_id, f.receipt_doc_id
        FROM wm.fees f LEFT JOIN wm.clients c ON c.id = f.client_id LEFT JOIN core.entities e ON e.id = coalesce(f.entity_id, c.entity_id) WHERE f.id = $1`, [id])).rows[0]
   if (!f) return null
-  const lines = f.lines?.length ? f.lines : [{ description: (f.kind === 'subscription' ? 'Aidi Wealth subscription' : f.kind === 'advisory' ? 'Advisory fee' : 'Referral fee') + (f.period ? ' · ' + f.period : ''), quantity: 1, unit_amount: Number(f.subtotal ?? f.amount), amount: Number(f.subtotal ?? f.amount) },
+  const lines = f.lines?.length ? f.lines : [{ description: (f.kind === 'subscription' ? 'Aidi subscription' : f.kind === 'advisory' ? 'Advisory fee' : 'Referral fee') + (f.period ? ' · ' + f.period : ''), quantity: 1, unit_amount: Number(f.subtotal ?? f.amount), amount: Number(f.subtotal ?? f.amount) },
     ...(Number(f.tax_amount) > 0 ? [{ description: (f.tax_label ?? 'VAT') + ' (' + Number(f.tax_rate) + '%)', quantity: 1, unit_amount: Number(f.tax_amount), amount: Number(f.tax_amount), kind: 'tax' }] : [])]
   const b = ((await wmSettings()) as unknown as { banks?: Record<string, Record<string, string>> }).banks?.[f.currency === 'NGN' ? 'NG' : 'US'] ?? {}
   const bank = f.method === 'transfer' ? Object.fromEntries(Object.entries({ Bank: b.bank, 'Account name': b.account_name, 'Account number': b.account_number, 'Routing (ACH)': b.routing, 'Wire / SWIFT': b.swift }).filter(([, v]) => v)) as Record<string, string> : {}
@@ -51,6 +51,6 @@ export async function wmInvoiceView(id: string) {
     pay_link: f.method === 'online' && f.status === 'due' ? clientUrl() + '/wpay/' + wmPayToken(f.id) : null,
     invoice: { number: f.number ?? 'Draft', currency: f.currency, amount: f.amount, issue_date: f.issue_date, due_date: f.due_date ?? f.issue_date, status: f.status === 'due' ? 'sent' : f.status === 'waived' ? 'void' : f.status, paid_at: f.paid_on,
       lines, bill_to: { name: f.bill_to?.name || f.client || '', email: f.bill_to?.email || f.email || '', address: f.bill_to?.address || undefined },
-      issuer: { issuer: f.entity ?? 'Aidi Wealth', address: f.entity_address ?? '', phone: '', email: '', bank }, note: f.note, brand: 'aidi' as const }
+      issuer: { issuer: f.entity ?? 'Aidi Wealth LLC', address: f.entity_address ?? '', phone: '', email: '', bank }, note: f.note, brand: 'aidi' as const }
   }
 }

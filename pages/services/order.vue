@@ -19,7 +19,7 @@ async function addClient() {
 <template>
   <section>
     <CsNav />
-    <div class="head"><div><p class="label">Client Services</p><h1>New order</h1><p class="lead">The same steps your clients see in Finvry. Pick the client, choose the services and fill in the details — or leave the details for the client. You can change prices and record a payment made by bank transfer or an older order.</p></div></div>
+    <div class="head"><div><p class="label">Client Services</p><h1>New order</h1><p class="lead">The same steps your clients see in {{ $biz }}. Pick the client, choose the services and fill in the details — or leave the details for the client. You can change prices and record a payment made by bank transfer or an older order.</p></div></div>
     <div class="card pick">
       <label class="label">Client<select v-model="clientId"><option value="">Choose a client</option><option v-for="c in clients ?? []" :key="c.id" :value="c.id">{{ c.name }} — {{ c.contact_name }}</option></select></label>
       <button type="button" class="btn secondary" @click="adding = !adding">{{ adding ? 'Cancel' : '+ New client' }}</button>
@@ -33,7 +33,7 @@ async function addClient() {
       <div class="row"><button class="btn" type="submit" :disabled="busy">{{ busy ? 'Adding…' : 'Add client' }}</button><span v-if="msg" class="error">{{ msg }}</span></div>
     </form>
     <div v-if="client" class="card wz"><OrderWizard :key="key" :client-id="client.id" @done="(id: string) => navigateTo('/services/' + id)" /></div>
-    <EmptyState v-else-if="!adding" card icon="services" title="Choose a client to start" text="Or add a new client. The order is created on the services desk exactly as if the client had placed it in Finvry." />
+    <EmptyState v-else-if="!adding" card icon="services" title="Choose a client to start" :text="'Or add a new client. The order is created on the services desk exactly as if the client had placed it in ' + $biz + '.'" />
   </section>
 </template>
 <style scoped>

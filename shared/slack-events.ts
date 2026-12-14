@@ -3,7 +3,7 @@
 export type SlackChannel = 'aidi' | 'finvry' | 'critical'
 export const SLACK_CHANNELS: { key: SlackChannel; label: string; hint: string }[] = [
   { key: 'aidi', label: 'Aidi OS', hint: 'Pitches, compliance, Aidi Wealth clients and investor engagement' },
-  { key: 'finvry', label: 'Finvry', hint: 'Access requests, sign-ups, payments, service jobs and client messages' },
+  { key: 'finvry', label: 'Aidi Business', hint: 'Access requests, sign-ups, payments, service jobs and client messages' },
   { key: 'critical', label: 'Critical', hint: 'Failed charges, broken payment or system jobs, security and access changes' }]
 export const SLACK_EVENTS: { key: string; channel: SlackChannel; label: string }[] = [
   { key: 'aidi.pitch', channel: 'aidi', label: 'New pitch submitted (with its AI score)' },
@@ -21,7 +21,7 @@ export const SLACK_EVENTS: { key: string; channel: SlackChannel; label: string }
   { key: 'finvry.job', channel: 'finvry', label: 'Service ordered' },
   { key: 'finvry.job_done', channel: 'finvry', label: 'Service job completed' },
   { key: 'finvry.message', channel: 'finvry', label: 'A client sends a message or reply' },
-  { key: 'finvry.compliance', channel: 'finvry', label: 'Client filings Finvry handles that are overdue (daily)' },
+  { key: 'finvry.compliance', channel: 'finvry', label: 'Client filings we handle that are overdue (daily)' },
   { key: 'critical.charge_failed', channel: 'critical', label: 'A charge fails or a company falls behind on payment' },
   { key: 'critical.webhook', channel: 'critical', label: 'A payment webhook fails its signature or errors' },
   { key: 'critical.keys', channel: 'critical', label: 'Money-provider keys (Nomba, Busha, BitGo…) are due for rotation' },

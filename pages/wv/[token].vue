@@ -6,10 +6,10 @@ const f = reactive({ name: '', email: '' }); const data = ref<Record<string, any
 onMounted(async () => { try { const r = await $fetch<Record<string, any>>('/api/public/wv/' + token, { method: 'POST', body: {} }); household.value = r.household } catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'This link is not valid.' } })
 async function open() { busy.value = true; msg.value = ''; try { const r = await $fetch<Record<string, any>>('/api/public/wv/' + token, { method: 'POST', body: { ...f } }); if (!r.need) data.value = r } catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not open.' } finally { busy.value = false } }
 const money = (v: number | string | null, c: string) => (v == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(Number(v)))
-useHead({ title: 'Family view · Aidi Wealth', meta: [{ name: 'robots', content: 'noindex' }] })
+useHead({ title: 'Family view · Aidi', meta: [{ name: 'robots', content: 'noindex' }] })
 </script>
 <template>
-  <div class="wrap"><p class="label">Aidi Wealth · family view</p><h1>{{ data?.household ?? household ?? '' }}</h1>
+  <div class="wrap"><p class="label">Aidi · family view</p><h1>{{ data?.household ?? household ?? '' }}</h1>
     <form v-if="!data && !msg.startsWith('This link')" class="card gate" @submit.prevent="open"><p>Enter your name and email to view. The household is told who viewed.</p><input v-model="f.name" required maxlength="120" placeholder="Your name"><input v-model="f.email" type="email" required maxlength="254" placeholder="Your email"><button class="btn" :disabled="busy">{{ busy ? 'Opening…' : 'View' }}</button></form>
     <p v-if="msg" class="error">{{ msg }}</p>
     <template v-if="data"><WealthSummary :s="data.summary" /><div class="card tc"><table class="table"><thead><tr><th>Holding</th><th>Type</th><th>Where</th><th class="n">Value</th></tr></thead><tbody><tr v-for="(h, i) in data.summary.holdings" :key="i"><td>{{ h.name }}</td><td>{{ h.category.replace('_', ' ') }}</td><td>{{ h.platform ?? '—' }}</td><td class="n">{{ money(h.current_value, h.currency) }}</td></tr></tbody></table></div><p class="disc">Read-only. Information only, not investment advice.</p></template></div>

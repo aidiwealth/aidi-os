@@ -58,13 +58,16 @@ export async function establishSession(event: H3Event, email: string): Promise<v
   // Open the workspace they used last, else their first one. On app.finvry.com only Finvry workspaces count: Aidi OS
   // people sign in at app.theaidigroup.com.
   const onFinvry = hostBrand(event) === 'finvry'
+  // On app.joinaidi.com: their Aidi client portal first, then a company (sent on to business.joinaidi.com); Aidi OS
+  // staff are sent on to their address. On business.joinaidi.com only companies count.
+  const portal = portalHost(event)
   const pick = await asPlatform(() => db().query<{ org: string | null; platform: boolean }>(
     `SELECT (SELECT m.organization_id FROM core.memberships m JOIN core.organizations o ON o.id = m.organization_id
               WHERE m.user_id = $1 AND m.status = 'active' AND o.status = ANY($3::text[]) ${onFinvry ? 'AND NOT ' + AIDI_ORG_SQL : ''}
-              ORDER BY (m.organization_id = $2) DESC NULLS LAST, m.created_at LIMIT 1) AS org,
+              ORDER BY ${portal ? '(' + AIDI_ORG_SQL + ' AND EXISTS (SELECT 1 FROM wm.clients wc WHERE wc.user_id = m.user_id)) DESC, (NOT ' + AIDI_ORG_SQL + ' OR EXISTS (SELECT 1 FROM wm.clients wc WHERE wc.user_id = m.user_id)) DESC, ' : ''}(m.organization_id = $2) DESC NULLS LAST, m.created_at LIMIT 1) AS org,
             EXISTS (SELECT 1 FROM core.platform_staff p WHERE p.user_id = $1) AS platform`, [userId, u.rows[0]!.last_org_id, LIVE_ORG_STATUSES]))
   const orgId = pick.rows[0]?.org ?? null
-  if (!orgId && onFinvry) throw apiError('aidi_only', 'This account signs in at app.theaidigroup.com, not on Finvry.', 403)
+  if (!orgId && onFinvry) throw apiError('aidi_only', bizHost(event) ? 'This account has no company on Aidi Business. Sign in at app.joinaidi.com for Aidi.' : 'This account signs in at app.theaidigroup.com, not on ' + businessName(event) + '.', 403)
   if (!orgId && !pick.rows[0]?.platform) throw apiError('no_access', 'This account does not have access to a workspace.', 403)
   await issueSession(event, userId, email, orgId)
   event.context.orgId = orgId

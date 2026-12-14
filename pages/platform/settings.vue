@@ -1,5 +1,6 @@
-<script setup lang="ts">
-useHead({ title: 'Finvry · Settings' })
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
+useHead({ title: (BIZ + ' · Settings') })
 // Fetched together, not one after another (each wait is a round trip to the server).
 const [__p41_0, __p41_1] = await Promise.all([
   useFetch<{ issuer_name: string; issuer_address: string; issuer_email: string; invoice_prefix: string; payment_terms_days: number; payment_instructions: string; ngn_per_usd: number }>('/api/platform/settings'),
@@ -33,7 +34,7 @@ async function save() {
 
 <template>
   <section>
-    <p class="label">Finvry platform</p>
+    <p class="label">{{ $biz }} platform</p>
     <h1>Settings</h1>
     <form class="card frm" @submit.prevent="save">
       <h2>Invoices</h2>
@@ -58,7 +59,7 @@ async function save() {
       <p class="hint">US banks connect through Plaid ({{ integ.plaid ? 'set up' : 'not set up' }}). Nigerian companies and subsidiaries are offered "Connect a bank" only when Mono is on.</p>
       <div class="row"><span>Mono (Nigerian banks): <b>{{ integ.mono ? 'On' : 'Off' }}</b></span><button class="btn secondary" type="button" @click="setMono(!integ.mono)">{{ integ.mono ? 'Turn off' : 'Turn on' }}</button><span v-if="imsg" class="error">{{ imsg }}</span></div>
       <div class="row"><span>Brokerage accounts through Plaid (Investments): <b>{{ integ.plaid_investments ? 'On' : 'Off' }}</b></span><button class="btn secondary" type="button" @click="setInvest(!integ.plaid_investments)">{{ integ.plaid_investments ? 'Turn off' : 'Turn on' }}</button></div>
-      <p class="hint">On: Finvry companies can connect investment accounts and see their balances (as of the last market close); Aidi OS also reads holdings into Investments &amp; AUM and Public markets. About $0.18 per connected brokerage login a month. Needs the Investments product on in the Plaid dashboard.</p>
+      <p class="hint">On: {{ $biz }} companies can connect investment accounts and see their balances (as of the last market close); Aidi OS also reads holdings into Investments &amp; AUM and Public markets. About $0.18 per connected brokerage login a month. Needs the Investments product on in the Plaid dashboard.</p>
     </div>
     <div v-if="pay" class="card frm">
       <h2>Online payments</h2>

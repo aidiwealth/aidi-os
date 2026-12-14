@@ -21,7 +21,7 @@ async function saveDocs() { saving.value = true; saved.value = ''; try { await $
     <p v-if="saved" class="okm noprint">{{ saved }}</p>
     <nav class="dtabs noprint"><button :class="{ on: tab === 'terms' }" @click="tab = 'terms'">Term sheet</button><button v-for="d in docsData?.docs ?? []" :key="d.key" :class="{ on: tab === d.key }" @click="tab = d.key">{{ TAB_NAME[d.key] }}</button></nav>
     <article v-if="tab !== 'terms' && cur" class="doc legal" v-html="mdRender(cur.md)" />
-    <p v-if="tab === 'terms'" class="note noprint">Prepared with Finvry from the terms agreed between the parties, following the standard post-money SAFE structure. This is not legal advice. Each party should have the documents reviewed by its own counsel before signing. Y Combinator also publishes its official SAFE forms for free at <a href="https://www.ycombinator.com/documents" target="_blank" rel="noopener">ycombinator.com/documents</a>.</p>
+    <p v-if="tab === 'terms'" class="note noprint">Prepared with {{ $biz }} from the terms agreed between the parties, following the standard post-money SAFE structure. This is not legal advice. Each party should have the documents reviewed by its own counsel before signing. Y Combinator also publishes its official SAFE forms for free at <a href="https://www.ycombinator.com/documents" target="_blank" rel="noopener">ycombinator.com/documents</a>.</p>
     <article v-if="tab === 'terms'" class="doc">
       <p class="lb">Term sheet</p><h1>Simple Agreement for Future Equity</h1><p class="sub">{{ data.company_name }}, a {{ data.company_state }} {{ data.company_state === 'Delaware' || data.company_state === 'Other' ? 'corporation' : 'corporation' }} · {{ day(data.safe_date) }}</p>
       <table><tbody>
@@ -41,7 +41,7 @@ async function saveDocs() { saving.value = true; saved.value = ''; try { await $
       <h2>Signatures</h2>
       <div class="sig"><div><p class="lb">Company</p><p>{{ data.company_name }}</p><span class="ln" /><p>{{ data.signatory_name }}, {{ data.signatory_title }}</p><p class="lb">Date</p><span class="ln" /></div>
         <div><p class="lb">Investor</p><p>{{ data.investor_name }}</p><span class="ln" /><p>Name and title</p><p class="lb">Date</p><span class="ln" /></div></div>
-      <p class="fine">Prepared with Finvry. Not legal advice. Execute the full post-money SAFE form; this document summarises the agreed terms.</p>
+      <p class="fine">Prepared with {{ $biz }}. Not legal advice. Execute the full post-money SAFE form; this document summarises the agreed terms.</p>
     </article>
   </section>
 </template>

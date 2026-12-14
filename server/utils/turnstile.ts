@@ -27,7 +27,7 @@ export async function verifyTurnstile(token: string | undefined, ip: string): Pr
   if (import.meta.dev) allowed.push('localhost', '127.0.0.1')
   // The app's own addresses always count (Aidi OS, Finvry and the client portal), whatever the setting says.
   const pub = useRuntimeConfig().public as unknown as Record<string, string>
-  for (const u of [pub.appBaseUrl, pub.finvryBaseUrl, pub.clientBaseUrl]) { try { if (u) allowed.push(new URL(u).host.toLowerCase()) } catch { /* not a URL */ } }
+  for (const u of [pub.appBaseUrl, pub.finvryBaseUrl, pub.clientBaseUrl, pub.businessBaseUrl]) { try { if (u) allowed.push(new URL(u).host.toLowerCase()) } catch { /* not a URL */ } }
   const host = (data.hostname || '').toLowerCase()
   if (allowed.length && !allowed.includes(host)) {
     console.warn('[turnstile] token from unexpected hostname', host)

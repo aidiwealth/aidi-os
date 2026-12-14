@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
     else if (d.partner_code && acc.mode === 'invite_only') {
       if (acc.weekly_cap && (await approvedThisWeek()) >= acc.weekly_cap) { slack('critical.capacity', 'Weekly sign-up cap reached (' + acc.weekly_cap + '): a partner-code sign-up was turned away', [['Company', d.company], ['Code', d.partner_code]]); throw apiError('full', 'We have opened all the places for this week. Request access and we will email you as soon as one opens.', 403) }
       via = 'partner'
-    } else throw apiError('invite_only', acc.mode === 'closed' ? 'Finvry is not taking new accounts just now. Request access and we will email you when we open again.' : 'Finvry is invite-only for now. Request access, or use the partner code from your VC, accelerator or community.', 403)
+    } else throw apiError('invite_only', acc.mode === 'closed' ? (businessName() + ' is not taking new accounts just now. Request access and we will email you when we open again.') : (businessName() + ' is invite-only for now. Request access, or use the partner code from your VC, accelerator or community.'), 403)
   }
   if (d.website) throw apiError('invalid', 'Please try again.')
   await verifyHuman(d.turnstile_token, clientIp(event))

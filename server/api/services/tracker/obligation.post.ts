@@ -38,12 +38,12 @@ export default defineEventHandler(async (event) => {
   setOrgContext(ws.orgId)
   try {
     const ent = await companyEntityId()
-    if (!ent) throw apiError('state', 'This client\'s Finvry account has no company record yet.')
+    if (!ent) throw apiError('state', ('This client\'s ' + businessName() + ' account has no company record yet.'))
     id = (await one<{ id: string }>('INSERT INTO compliance.obligations (entity_id, title, category, jurisdiction, recurrence, next_due, reminder_days, notes, service_code, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id',
-      [ent, title, category, 'US', recurrence, d.next_due, d.reminder_days, d.notes || 'Added by the Finvry team.', d.service_code ?? null, user.userId])).id
+      [ent, title, category, 'US', recurrence, d.next_due, d.reminder_days, d.notes || ('Added by the ' + businessName() + ' team.'), d.service_code ?? null, user.userId])).id
     // Already filed for that date: log it and move the item to the next date.
     if (d.filed_on) {
-      await db().query('INSERT INTO compliance.completions (obligation_id, due_date, completed_on, note, completed_by) VALUES ($1,$2,$3,$4,$5)', [id, d.next_due, d.filed_on, 'Filed by Finvry', user.userId])
+      await db().query('INSERT INTO compliance.completions (obligation_id, due_date, completed_on, note, completed_by) VALUES ($1,$2,$3,$4,$5)', [id, d.next_due, d.filed_on, ('Filed by ' + businessName()), user.userId])
       const next = rollForward(d.next_due, recurrence)
       if (next) await db().query('UPDATE compliance.obligations SET next_due = $2 WHERE id = $1', [id, next]); else await db().query('UPDATE compliance.obligations SET active = false WHERE id = $1', [id])
     }

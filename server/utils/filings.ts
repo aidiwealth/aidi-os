@@ -33,8 +33,8 @@ export async function filingsOrdered(clientId: string, codes: string[], opts: { 
       // An old order logged now (start date in the past): the next renewal counts from when the service really started.
       const due = opts.start && f.month === undefined ? nextChargeFrom(opts.start, monthly ? 1 : 12)
         : monthly ? new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, new Date().getUTCDate())).toISOString().slice(0, 10) : nextDue(f)
-      const note = c === 'registered_agent' ? (opts.ra_free ? 'Free for the first year with your new company. ' : '') + 'Renews automatically each year: charged from your Finvry wallet, or your card on file.'
-        : c === 'virtual_office' ? 'Renews automatically ' + (monthly ? 'every month' : 'every year') + ': charged from your Finvry wallet, or your card on file.' : 'Ordered from Aidi in Finvry. Our team handles this filing.'
+      const note = c === 'registered_agent' ? (opts.ra_free ? 'Free for the first year with your new company. ' : '') + ('Renews automatically each year: charged from your ' + businessName() + ' wallet, or your card on file.')
+        : c === 'virtual_office' ? 'Renews automatically ' + (monthly ? 'every month' : 'every year') + (': charged from your ' + businessName() + ' wallet, or your card on file.') : ('Ordered from Aidi in ' + businessName() + '. Our team handles this filing.')
       const r = await db().query("INSERT INTO compliance.obligations (entity_id, title, category, jurisdiction, recurrence, next_due, reminder_days, notes, service_code) SELECT $1,$2,$3,$4,$7,$5,$8,$6,$9 WHERE NOT EXISTS (SELECT 1 FROM compliance.obligations WHERE entity_id = $1 AND (service_code = $9 OR title = $2) AND active)", [ent, names[c] ?? f.title, f.category, f.jurisdiction, due, note, monthly ? 'monthly' : 'annual', monthly ? 5 : 30, c])
       n += r.rowCount ?? 0
     }

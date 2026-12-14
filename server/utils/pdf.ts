@@ -17,7 +17,7 @@ export async function stampPdf(bytes: Uint8Array, mark: string, footer: string):
 }
 export async function markdownPdf(title: string, md: string, company: string): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
-  pdf.setTitle(title); pdf.setProducer('Finvry'); pdf.setCreator(company)
+  pdf.setTitle(title); pdf.setProducer(businessName()); pdf.setCreator(company)
   const reg = await pdf.embedFont(StandardFonts.TimesRoman), bold = await pdf.embedFont(StandardFonts.TimesRomanBold)
   const W = 595.28, H = 841.89, M = 64, maxW = W - M * 2
   let page = pdf.addPage([W, H]), y = H - M

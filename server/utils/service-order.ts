@@ -35,14 +35,14 @@ export async function placeServiceOrder(clientId: string, actor: { name: string;
   if (d.formation) {
     const f = d.formation
     companyId = (await one<{ id: string }>("INSERT INTO services.companies (client_id, name, entity_type, jurisdiction, country, status, notes) VALUES ($1,$2,$3,$4,$5,'forming',$6) RETURNING id",
-      [clientId, f.name, f.entity_type, f.state || null, f.country, ('Proposed in Finvry.' + (f.alt_name ? ' Backup name: ' + f.alt_name + '.' : '') + (f.name_status ? ' Name check: ' + f.name_status + '.' : '')).slice(0, 3000)])).id
+      [clientId, f.name, f.entity_type, f.state || null, f.country, (('Proposed in ' + businessName() + '.') + (f.alt_name ? ' Backup name: ' + f.alt_name + '.' : '') + (f.name_status ? ' Name check: ' + f.name_status + '.' : '')).slice(0, 3000)])).id
   } else if (companyId && d.company_place) await db().query('UPDATE services.companies SET country = coalesce(country, $2), jurisdiction = coalesce(jurisdiction, nullif($3, \'\')) WHERE id = $1', [companyId, d.company_place.country, d.company_place.state])
   // The owners entered for a new company are the customer's people on that company.
   if (d.formation && companyId) for (const o of d.owners) await db().query("INSERT INTO services.people (client_id, company_id, name, email, role, ownership_pct) VALUES ($1,$2,$3,$4,'owner',$5)", [clientId, companyId, o.name, o.email ? o.email.toLowerCase() : null, o.ownership_pct])
   const ownersText = d.formation && d.owners.length ? 'Owners: ' + d.owners.map((o) => o.name + (o.ownership_pct != null ? ' (' + o.ownership_pct + '%)' : '')).join(', ') : ''
   const voText = d.virtual_office ? 'Virtual office location: ' + (/^nigeria$/i.test(d.virtual_office.country) ? 'Lagos, Nigeria' : (d.virtual_office.state || '') + ', United States') : ''
   const place = d.formation ? 'New company: ' + d.formation.name + ' (' + (d.formation.entity_type === 'llc' ? 'LLC' : 'C-Corp') + ', ' + [d.formation.state, d.formation.country].filter(Boolean).join(', ') + ')' + (d.formation.alt_name ? '; backup name ' + d.formation.alt_name : '') + (d.formation.name_status ? '; name check: ' + d.formation.name_status : '') : ''
-  const desc = [(opts.admin ? 'Logged in the services desk by ' : 'Ordered in Finvry by ') + actor.name + ' (' + actor.email + ')', ...(place ? [place] : []), ...(ownersText ? [ownersText] : []), ...(voText ? [voText] : []), ...items.map((i) => '- ' + i.name + (i.price && i.billing !== 'quoted' ? '' : ' (to be quoted)')), d.notes ? '\nNotes: ' + d.notes : ''].join('\n').slice(0, 5000)
+  const desc = [(opts.admin ? 'Logged in the services desk by ' : ('Ordered in ' + businessName() + ' by ')) + actor.name + ' (' + actor.email + ')', ...(place ? [place] : []), ...(ownersText ? [ownersText] : []), ...(voText ? [voText] : []), ...items.map((i) => '- ' + i.name + (i.price && i.billing !== 'quoted' ? '' : ' (to be quoted)')), d.notes ? '\nNotes: ' + d.notes : ''].join('\n').slice(0, 5000)
   const job = await one<{ id: string }>("INSERT INTO services.jobs (client_id, company_id, service, title, description, status, codes) VALUES ($1,$2,$3,$4,$5,'new',$6) RETURNING id", [clientId, companyId, mainService(items.map((i) => i.code)), title, desc, items.map((i) => i.code)])
   let invoice: string | null = null, invoiceId: string | null = null
   const extra = opts.extra ?? []
@@ -80,7 +80,7 @@ export async function placeServiceOrder(clientId: string, actor: { name: string;
     invoiceId = inv.id
   }
   await filingsOrdered(clientId, items.map((i) => i.code), { vo_term: d.vo_term, ra_free: forming, start: opts.issue_date }).catch((e) => console.error('[order] compliance', e))
-  if (!opts.admin) sendJobClientActivity(null, job.id, c.name, title, actor.name + ' placed an order in Finvry', desc).catch((e) => console.error('[order] alert failed', e))
+  if (!opts.admin) sendJobClientActivity(null, job.id, c.name, title, actor.name + (' placed an order in ' + businessName()), desc).catch((e) => console.error('[order] alert failed', e))
   if (!opts.admin) slack('finvry.job', c.name + ' ordered ' + items.map((i) => i.name).join(', ').slice(0, 150), [['By', actor.name], ...(priced.length ? [['To pay now', priced.map((i) => (i.currency === 'NGN' ? '₦' : '$') + Number(i.price).toLocaleString('en-US')).join(' + ')] as [string, string]] : []), ...(quoted.length ? [['To quote', quoted.map((i) => i.name).join(', ')] as [string, string]] : [])], { label: 'Open the job', path: '/services/' + job.id, brand: 'aidi' })
   return { job_id: job.id, pay_url: invoice, invoice_id: invoiceId, quoted: quoted.map((i) => i.name) }
 }
@@ -89,7 +89,7 @@ export async function placeServiceOrder(clientId: string, actor: { name: string;
 export async function checkServicesCap(): Promise<void> {
   const cap = (await accessSettings()).services_month_cap
   if (!cap) return
-  const n = (await asPlatform(() => db().query<{ n: number }>("SELECT count(*)::int AS n FROM services.jobs WHERE created_at >= date_trunc('month', now()) AND title LIKE 'Order:%' AND description LIKE 'Ordered in Finvry%'"))).rows[0]!.n
+  const n = (await asPlatform(() => db().query<{ n: number }>(("SELECT count(*)::int AS n FROM services.jobs WHERE created_at >= date_trunc('month', now()) AND title LIKE 'Order:%' AND (description LIKE 'Ordered in Finvry%' OR description LIKE 'Ordered in Aidi Business%')")))).rows[0]!.n
   if (n >= cap) {
     slack('critical.capacity', 'Services cap reached: ' + n + ' client orders this month (cap ' + cap + '); new orders are being turned away')
     const next = new Date(); next.setUTCMonth(next.getUTCMonth() + 1, 1)

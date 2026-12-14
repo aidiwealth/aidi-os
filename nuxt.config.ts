@@ -51,8 +51,9 @@ export default defineNuxtConfig({
     resendWebhookSecret: '', // signing secret of the email service's delivery webhook (whsec_…)
     emailFrom: 'Aidi OS <notifications@notifications.theaidigroup.com>',
     emailFromFinvry: '', // Finvry sender once notifications.finvry.com is verified
+    emailFromBusiness: '', // Aidi Business sender (for example "Aidi Business <hello@joinaidi.com>"); else the main sender's address
     stripeSecretKey: '', stripeWebhookSecret: '', paystackSecretKey: '',
-    public: { appName: 'Aidi OS', appBaseUrl: 'https://app.theaidigroup.com', finvryBaseUrl: 'https://app.finvry.com', clientBaseUrl: 'https://app.joinaidi.com', forceBrand: '', turnstileSiteKey: '' }
+    public: { appName: 'Aidi OS', appBaseUrl: 'https://app.theaidigroup.com', finvryBaseUrl: 'https://app.finvry.com', clientBaseUrl: 'https://app.joinaidi.com', businessBaseUrl: 'https://business.joinaidi.com', forceBrand: '', aidiBusiness: '', turnstileSiteKey: '' }
   },
   app: {
     head: {

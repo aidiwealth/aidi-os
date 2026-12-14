@@ -96,7 +96,7 @@ const last6 = computed(() => (d.value?.months ?? []).slice(-6))
       <div v-if="d.history.length > 1" class="card"><div class="ch"><h2>History</h2><span class="mut">Monthly</span></div>
         <table class="t" data-nosearch><thead><tr><th>Month</th><th>Funding</th><th>Revenue stage</th><th>Health</th><th class="r">Runway</th><th v-if="d.tier >= 2" class="r">Equity</th><th v-if="d.tier >= 2" class="r">Debt</th></tr></thead>
           <tbody><tr v-for="h in [...d.history].reverse()" :key="h.period"><td>{{ mon(h.period) }}</td><td>{{ STG[h.funding_stage] ?? h.funding_stage }}</td><td>{{ OPL[h.operating_stage] ?? h.operating_stage }}</td><td>{{ HL[h.health] ?? h.health }}</td><td class="r">{{ h.runway === null ? '—' : h.runway + ' mo' }}</td><td v-if="d.tier >= 2" class="r">{{ h.equity_score ?? '—' }}</td><td v-if="d.tier >= 2" class="r">{{ h.debt_score ?? '—' }}</td></tr></tbody></table></div>
-      <p class="fine">Indicative only — not a valuation, credit decision or investment advice. Stages and scores follow general benchmarks for {{ d.region_label }} and your own figures; investors and lenders decide on their own terms. Providers are listed for information; Finvry does not arrange or recommend funding.</p>
+      <p class="fine">Indicative only — not a valuation, credit decision or investment advice. Stages and scores follow general benchmarks for {{ d.region_label }} and your own figures; investors and lenders decide on their own terms. Providers are listed for information; {{ $biz }} does not arrange or recommend funding.</p>
     </template>
   </section>
 </template>

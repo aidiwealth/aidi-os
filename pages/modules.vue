@@ -38,7 +38,7 @@ async function toggle(m: Mod) {
         <span v-else class="sub">Always on</span>
       </div>
     </div>
-    <div v-if="con?.rows.length" class="card grp"><h2>Finvry console access</h2><p class="sub">Who can open the Finvry console (customers, billing, services desk admin). Owners can change this; sales and support can view customers, support cannot change them.</p>
+    <div v-if="con?.rows.length" class="card grp"><h2>{{ $biz }} console access</h2><p class="sub">Who can open the {{ $biz }} console (customers, billing, services desk admin). Owners can change this; sales and support can view customers, support cannot change them.</p>
       <div v-for="u in con.rows" :key="u.id" class="row"><div><b>{{ u.name }}</b><span class="sub">{{ u.email }}</span></div>
         <select :value="u.console ?? ''" :disabled="!con.canEdit || u.id === con.me" @change="setConsole(u.id, ($event.target as HTMLSelectElement).value)"><option value="">No access</option><option value="owner">Owner</option><option value="sales">Sales</option><option value="support">Support</option></select></div></div>
   </section>

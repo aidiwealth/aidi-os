@@ -9,6 +9,6 @@ export default defineEventHandler(async (event) => {
   await db().query('DELETE FROM services.job_events WHERE job_id = $1', [id])
   await db().query('DELETE FROM services.jobs WHERE id = $1', [id])
   await audit({ event, actorUserId: u.userId ?? null, action: 'portal.job_delete', objectType: 'job', objectId: id, detail: { title: j.title, by: u.email } })
-  for (const to of await orgNotifyEmails().catch(() => [] as string[])) { try { await sendEmail({ to, subject: u.client + ' deleted a request: ' + j.title, text: u.name + ' (' + u.email + ') deleted the request "' + j.title + '" in Finvry.', html: '<p>' + u.name.replace(/</g, '&lt;') + ' deleted the request <b>' + j.title.replace(/</g, '&lt;') + '</b> in Finvry.</p>' }) } catch { /* best effort */ } }
+  for (const to of await orgNotifyEmails().catch(() => [] as string[])) { try { await sendEmail({ to, subject: u.client + ' deleted a request: ' + j.title, text: u.name + ' (' + u.email + ') deleted the request "' + j.title + ('" in ' + businessName() + '.'), html: '<p>' + u.name.replace(/</g, '&lt;') + ' deleted the request <b>' + j.title.replace(/</g, '&lt;') + ('</b> in ' + businessName() + '.</p>') }) } catch { /* best effort */ } }
   return { ok: true }
 })

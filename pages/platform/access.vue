@@ -1,7 +1,8 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Finvry access: who asked for an account, approving them in batches within the weekly cap, the sign-up mode and caps,
 // and how far approved companies have got.
-useHead({ title: 'Finvry · Access requests' })
+useHead({ title: (BIZ + ' · Access requests') })
 interface R { id: string; name: string; email: string; company: string; website: string | null; country: string; stage: string; team_size: string; needs: string[]; needs_note: string | null; source: string | null; community: string | null; want_demo: boolean; flags: string[]; status: string; notes: string | null; created: string; invited: string | null; expired: boolean | null; signed_up_org: string | null; org_name: string | null; org_status: string | null; plan_code: string | null; has_figures: boolean; paying: boolean }
 interface D { settings: { mode: 'invite_only' | 'open' | 'closed'; weekly_cap: number; services_month_cap: number; demo_url: string }; week: number; items: R[]; funnel: { requests: number; pending: number; approved: number; signed_up: number; with_figures: number; paying: number } }
 const status = ref('pending')
@@ -37,7 +38,7 @@ const stageOf = (r: R) => r.paying ? 'Paying' : r.has_figures ? 'Added figures' 
 
 <template>
   <section v-if="data" class="ac">
-    <p class="label">Finvry platform</p>
+    <p class="label">{{ $biz }} platform</p>
     <h1>Access requests</h1>
     <div class="fx-stats">
       <StatTile label="Sign-up" :value="st.mode === 'invite_only' ? 'Invite-only' : st.mode === 'open' ? 'Open' : 'Closed'" :note="st.mode === 'invite_only' ? 'Request access; partner codes skip the queue' : st.mode === 'open' ? 'Anyone can sign up' : 'Requests kept, nobody new gets in'" />

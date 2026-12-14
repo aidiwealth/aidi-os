@@ -349,7 +349,7 @@ export async function sendSupportReply(to: string, subject: string, bodyHtml: st
   const support = (useRuntimeConfig() as unknown as { supportInbox?: string }).supportInbox || 'support@finvry.com'
   const headers: Record<string, string> = {}
   if (inReplyTo) { headers['In-Reply-To'] = inReplyTo; headers.References = [references, inReplyTo].filter(Boolean).join(' ') }
-  await sendEmail({ to, subject, text: bodyText, html: shell(bodyHtml, bodyText.slice(0, 120)), fromName: 'Finvry Support', replyTo: support, headers, brand: 'finvry' })
+  await sendEmail({ to, subject, text: bodyText, html: shell(bodyHtml, bodyText.slice(0, 120)), fromName: (businessName() + ' Support'), replyTo: support, headers, brand: 'finvry' })
 }
 
 // A linked portfolio company sent an investor update on Finvry (to the Aidi OS team holding it).
@@ -364,15 +364,15 @@ export async function sendRaNoticeEmail(input: { to: string; company: string; ag
   const html = shell(`<p style="margin:0 0 8px;"><span style="display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;background:#fdecef;color:#b4234a;">Legal notice</span></p>` + h1(esc(head)) +
     para('Payment of <b>' + esc(input.amount) + '</b> for the Registered Agent service for <b>' + esc(input.company) + '</b> was due on ' + esc(input.due) + ' and remains unpaid.') +
     para('This is a formal notice that ' + esc(input.agent) + ', the registered agent for ' + esc(input.company) + ', intends to resign as registered agent. Without a registered agent, the status and/or standing of ' + esc(input.company) + ' may be adversely affected.') +
-    para('<b>Please pay by ' + esc(input.payBy) + '.</b> The notice is attached. If you have recently submitted payment, please disregard this notice.') + button(input.portal ? 'Open in Finvry →' : 'Pay now →', input.link), head)
+    para('<b>Please pay by ' + esc(input.payBy) + '.</b> The notice is attached. If you have recently submitted payment, please disregard this notice.') + button(input.portal ? ('Open in ' + businessName() + ' →') : 'Pay now →', input.link), head)
   await sendEmail({ to: input.to, subject: 'Legal notice: ' + head + ' — ' + input.company, brand: 'finvry', text: head + '\n\nPayment of ' + input.amount + ' for the Registered Agent service for ' + input.company + ' was due on ' + input.due + ' and remains unpaid. This is a formal notice that ' + input.agent + ', the registered agent for ' + input.company + ', intends to resign as registered agent. Please pay by ' + input.payBy + '. The notice is attached. If you have recently submitted payment, please disregard this notice.\n\n' + input.link, html, attachments: [input.file] })
 }
 
 // A signed agreement: a copy (PDF attached) to the signer, and to the services team.
 export async function sendAgreementCopy(input: { to: string; title: string; who: string; company: string; files: { filename: string; content: Uint8Array }[]; link?: string; team: boolean }): Promise<void> {
   const head = input.team ? input.who + ' (' + input.company + ') signed the ' + input.title : 'Your signed ' + input.title
-  const body = input.team ? (input.files.length > 1 ? 'Signed copies are' : 'A signed copy is') + ' attached and saved with the client\'s records.' : 'Thank you, ' + input.who + '. ' + (input.files.length > 1 ? 'Signed copies are' : 'A signed copy is') + ' attached for your records, and saved in your Finvry account.'
-  const html = shell(h1(esc(head)) + para(esc(body)) + (input.link ? button(input.team ? 'Open in Finvry →' : 'View in Finvry →', input.link) : ''), head)
+  const body = input.team ? (input.files.length > 1 ? 'Signed copies are' : 'A signed copy is') + ' attached and saved with the client\'s records.' : 'Thank you, ' + input.who + '. ' + (input.files.length > 1 ? 'Signed copies are' : 'A signed copy is') + (' attached for your records, and saved in your ' + businessName() + ' account.')
+  const html = shell(h1(esc(head)) + para(esc(body)) + (input.link ? button(input.team ? ('Open in ' + businessName() + ' →') : ('View in ' + businessName() + ' →'), input.link) : ''), head)
   await sendEmail({ to: input.to, subject: head, text: head + '\n\n' + body + (input.link ? '\n\n' + input.link : ''), html, brand: 'finvry', attachments: input.files })
 }
 
@@ -398,21 +398,21 @@ export async function sendSignedCopyEmail(to: string, company: string, title: st
 // Finvry access (invite-only sign-up): the request received, the invitation, and (if the team sends it) a not-right-now.
 export async function sendAccessReceived(to: string, name: string): Promise<void> {
   const first = esc(name.split(' ')[0] ?? name)
-  const html = shell(h1('Thanks, ' + first) + para('We have your request to join Finvry. We open new accounts in small groups so every company gets set up properly, and we will email you as soon as yours is ready.') +
+  const html = shell(h1('Thanks, ' + first) + para(('We have your request to join ' + businessName() + '. We open new accounts in small groups so every company gets set up properly, and we will email you as soon as yours is ready.')) +
     para('You do not need to do anything else for now.'), 'We have your request')
-  await sendEmail({ brand: 'finvry', to, subject: 'We have your request to join Finvry', text: 'Thanks, ' + first + '. We have your request to join Finvry. We open new accounts in small groups and will email you as soon as yours is ready.', html })
+  await sendEmail({ brand: 'finvry', to, subject: ('We have your request to join ' + businessName()), text: 'Thanks, ' + first + ('. We have your request to join ' + businessName() + '. We open new accounts in small groups and will email you as soon as yours is ready.'), html })
 }
 export async function sendAccessInvite(to: string, name: string, link: string, days: number, demoUrl: string | null): Promise<void> {
   const first = esc(name.split(' ')[0] ?? name)
-  const html = shell(h1('Your Finvry account is ready, ' + first) + para('Create your account with the link below; your details are filled in. Every plan starts with a 14-day free trial.') +
+  const html = shell(h1(('Your ' + businessName() + ' account is ready, ') + first) + para('Create your account with the link below; your details are filled in. Every plan starts with a 14-day free trial.') +
     button('Create your account →', link) + para('The link works once and is valid for ' + days + ' days.') +
-    (demoUrl ? divider() + para('You asked for a walkthrough. <a href="' + esc(demoUrl) + '" style="color:' + BRAND.blue + ';">Book a time that suits you</a>.') : ''), 'Your Finvry account is ready')
-  await sendEmail({ brand: 'finvry', to, subject: 'Your Finvry account is ready', text: 'Your Finvry account is ready, ' + first + '. Create it here (valid for ' + days + ' days, works once): ' + link + (demoUrl ? '\nBook a walkthrough: ' + demoUrl : ''), html })
+    (demoUrl ? divider() + para('You asked for a walkthrough. <a href="' + esc(demoUrl) + '" style="color:' + BRAND.blue + ';">Book a time that suits you</a>.') : ''), ('Your ' + businessName() + ' account is ready'))
+  await sendEmail({ brand: 'finvry', to, subject: ('Your ' + businessName() + ' account is ready'), text: ('Your ' + businessName() + ' account is ready, ') + first + '. Create it here (valid for ' + days + ' days, works once): ' + link + (demoUrl ? '\nBook a walkthrough: ' + demoUrl : ''), html })
 }
 export async function sendAccessDeclined(to: string, name: string): Promise<void> {
   const first = esc(name.split(' ')[0] ?? name)
-  const html = shell(h1('Thank you, ' + first) + para('We are opening Finvry to a small number of companies at a time and cannot offer you an account just now. We will keep your request and get in touch when we can.'), 'About your Finvry request')
-  await sendEmail({ brand: 'finvry', to, subject: 'About your Finvry request', text: 'Thank you, ' + first + '. We cannot offer you a Finvry account just now; we will keep your request and get in touch when we can.', html })
+  const html = shell(h1('Thank you, ' + first) + para(('We are opening ' + businessName() + ' to a small number of companies at a time and cannot offer you an account just now. We will keep your request and get in touch when we can.')), ('About your ' + businessName() + ' request'))
+  await sendEmail({ brand: 'finvry', to, subject: ('About your ' + businessName() + ' request'), text: 'Thank you, ' + first + ('. We cannot offer you a ' + businessName() + ' account just now; we will keep your request and get in touch when we can.'), html })
 }
 
 // A large export is ready: a link to download it (sign-in needed; it expires).
@@ -442,31 +442,31 @@ export async function sendApprovalCode(to: string, code: string, what: string): 
 export async function sendWealthStart(to: string, name: string, invitedBy: string | null): Promise<void> {
   const first = esc(name.split(' ')[0] ?? name), link = clientUrl() + '/login?email=' + encodeURIComponent(to)
   const html = shell(
-    h1(invitedBy ? esc(invitedBy) + ' invited you to Aidi Wealth' : 'Welcome to Aidi Wealth, ' + first) +
+    h1(invitedBy ? esc(invitedBy) + ' invited you to Aidi' : 'Welcome to Aidi, ' + first) +
     para('Hi ' + first + ', we\'ll set up your financial plan' + ' and your account together in a short conversation, about 8 minutes. No long forms: just answer as you would to your adviser, and you can stop and pick up where you left off.') +
     para('The link opens the sign-in page with this email address. We\'ll send you a one-time code; there is no password.') +
     button('Start the conversation →', link) + divider() +
     `<p style="color:${BRAND.inkMute};font-size:12.5px;line-height:1.5;margin:0;">If you were not expecting this, you can ignore this email.</p>`,
-    'Set up your Aidi Wealth account')
-  await sendEmail({ to, subject: invitedBy ? invitedBy + ' invited you to Aidi Wealth' : 'Set up your Aidi Wealth account', text: 'Hi ' + first + ', set up your Aidi Wealth financial plan and account in a short conversation (about 8 minutes): ' + link + ' — sign in with this email address; we will send you a one-time code.', html })
+    'Set up your Aidi account')
+  await sendEmail({ to, subject: invitedBy ? invitedBy + ' invited you to Aidi' : 'Set up your Aidi account', text: 'Hi ' + first + ', set up your Aidi financial plan and account in a short conversation (about 8 minutes): ' + link + ' — sign in with this email address; we will send you a one-time code.', html })
 }
 export async function sendWealthReviewing(to: string, first: string): Promise<void> {
   const html = shell(h1('Thanks, ' + esc(first)) + para('We have your answers. An adviser will look them over, usually within one working day, and we\'ll email you as soon as your dashboard opens.') + para('You can still change your answers until then by signing in.'), 'We\'re reviewing your answers')
-  await sendEmail({ to, subject: 'We\'re reviewing your Aidi Wealth answers', text: 'Thanks, ' + first + '. An adviser will look over your answers, usually within one working day, and we will email you as soon as your dashboard opens.', html })
+  await sendEmail({ to, subject: 'We\'re reviewing your Aidi answers', text: 'Thanks, ' + first + '. An adviser will look over your answers, usually within one working day, and we will email you as soon as your dashboard opens.', html })
 }
 export async function sendWealthOpen(to: string, first: string): Promise<void> {
   const link = clientUrl() + '/login?email=' + encodeURIComponent(to)
-  const html = shell(h1('Your dashboard is open') + para('Hi ' + esc(first) + ', your Aidi Wealth account is approved. Your financial plan is ready to see, and your account details are on your dashboard.') + button('Go to my dashboard →', link), 'Your Aidi Wealth dashboard is open')
-  await sendEmail({ to, subject: 'Your Aidi Wealth dashboard is open', text: 'Hi ' + first + ', your Aidi Wealth account is approved. Sign in at ' + link + ' to see your plan and dashboard.', html })
+  const html = shell(h1('Your dashboard is open') + para('Hi ' + esc(first) + ', your Aidi account is approved. Your financial plan is ready to see, and your account details are on your dashboard.') + button('Go to my dashboard →', link), 'Your Aidi dashboard is open')
+  await sendEmail({ to, subject: 'Your Aidi dashboard is open', text: 'Hi ' + first + ', your Aidi account is approved. Sign in at ' + link + ' to see your plan and dashboard.', html })
 }
 export async function sendWealthDecline(to: string, first: string, note: string): Promise<void> {
-  const html = shell(h1('Thank you, ' + esc(first)) + para('Thank you for your interest in Aidi Wealth. After looking at your answers, we don\'t think we\'re the right fit for you just now.') + (note ? para(esc(note)) : '') + para('We have deleted the identity details you gave us. If your situation changes, you are welcome to ask again.'), 'About your Aidi Wealth request')
-  await sendEmail({ to, subject: 'About your Aidi Wealth request', text: 'Thank you for your interest in Aidi Wealth. After looking at your answers, we don\'t think we\'re the right fit for you just now.' + (note ? ' ' + note : '') + ' We have deleted the identity details you gave us.', html })
+  const html = shell(h1('Thank you, ' + esc(first)) + para('Thank you for your interest in Aidi. After looking at your answers, we don\'t think we\'re the right fit for you just now.') + (note ? para(esc(note)) : '') + para('We have deleted the identity details you gave us. If your situation changes, you are welcome to ask again.'), 'About your Aidi request')
+  await sendEmail({ to, subject: 'About your Aidi request', text: 'Thank you for your interest in Aidi. After looking at your answers, we don\'t think we\'re the right fit for you just now.' + (note ? ' ' + note : '') + ' We have deleted the identity details you gave us.', html })
 }
 export async function sendWealthIdentity(to: string, first: string, what: string): Promise<void> {
   const link = clientUrl() + '/login?email=' + encodeURIComponent(to)
-  const html = shell(h1('Your identity check') + para('Hi ' + esc(first) + ', ' + esc(what)) + button('Open my portal →', link) + divider() + `<p style="color:${BRAND.inkMute};font-size:12.5px;line-height:1.5;margin:0;">We check who you are once, as the law requires. Your documents are encrypted and seen only by our compliance team.</p>`, 'Your Aidi Wealth identity check')
-  await sendEmail({ to, subject: 'Aidi Wealth: your identity check', text: 'Hi ' + first + ', ' + what + ' Sign in: ' + link, html })
+  const html = shell(h1('Your identity check') + para('Hi ' + esc(first) + ', ' + esc(what)) + button('Open my portal →', link) + divider() + `<p style="color:${BRAND.inkMute};font-size:12.5px;line-height:1.5;margin:0;">We check who you are once, as the law requires. Your documents are encrypted and seen only by our compliance team.</p>`, 'Your Aidi identity check')
+  await sendEmail({ to, subject: 'Aidi: your identity check', text: 'Hi ' + first + ', ' + what + ' Sign in: ' + link, html })
 }
 // Tasks: someone gave you a task.
 export async function sendTaskAssigned(to: string, first: string, by: string, t: { id: string; title: string; due: string | null; notes: string | null }): Promise<void> {
@@ -485,7 +485,7 @@ export async function sendTaskDue(to: string, first: string, t: { id: string; ti
 }
 // A wallet statement for a longer period (more than 31 days), built in the background and sent as a CSV.
 export async function sendWalletStatement(input: { to: string; company: string; from: string; till: string; file: { filename: string; content: Uint8Array } }): Promise<void> {
-  const head = 'Your Finvry wallet statement'
+  const head = ('Your ' + businessName() + ' wallet statement')
   const body = 'Attached is the wallet statement for ' + input.company + ', ' + input.from + ' to ' + input.till + ' (CSV, opens in Excel, Numbers or Google Sheets).'
   await sendEmail({ to: input.to, subject: head + ' · ' + input.from + ' to ' + input.till, text: head + '\n\n' + body, html: shell(h1(esc(head)) + para(esc(body)), body), brand: 'finvry', attachments: [input.file] })
 }

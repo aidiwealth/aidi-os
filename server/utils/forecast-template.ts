@@ -6,7 +6,7 @@ import type { ReadSheet } from './forecast-import'
 import { PART_PARENT_KEYS } from '~/shared/forecast'
 type PartOf = NonNullable<ReadSheet['lines'][number]['part_of']>
 
-export const FORECAST_MARK = 'Finvry forecast template'
+export const FORECAST_MARK = (businessName() + ' forecast template')
 type Row = { head: string } | { label: string; key?: string; f?: (c: string, at: Record<string, number>, prev: string | null) => string; note?: string }
 // key: where the row goes in a forecast (cash_balance is the check against the closing cash; opening is the cash at the start).
 export const FORECAST_ROWS: Row[] = [
@@ -37,7 +37,7 @@ const COSTS = new Set(['cogs', 'payroll', 'marketing', 'rnd', 'ga', 'other', 'ta
 
 export async function forecastTemplateWorkbook(o: { currency?: string; start?: string; months?: number; values?: Record<string, Record<string, number>>; opening_cash?: number | null; title?: string; note?: string; guide?: string[] } = {}): Promise<Buffer> {
   const { default: Excel } = await import('exceljs')
-  const wb = new Excel.Workbook(); wb.creator = 'Finvry'
+  const wb = new Excel.Workbook(); wb.creator = businessName()
   const F = { name: 'Instrument Sans', size: 10.5 }, NAVY = 'FF0C1A2E', MUT = 'FF6E737B', SOFT = 'FFF4F6FA'
   const now = new Date(), start = o.start ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 7)
   const n = o.months ?? 24, months = Array.from({ length: n }, (_, k) => { const d = new Date(Date.UTC(Number(start.slice(0, 4)), Number(start.slice(5, 7)) - 1 + k, 1)); return d })
@@ -70,14 +70,14 @@ export async function forecastTemplateWorkbook(o: { currency?: string; start?: s
   }
   const g = wb.addWorksheet('How to use', { views: [{ showGridLines: false }] }); g.getColumn(1).width = 4; g.getColumn(2).width = 100
   const line = (t: string, s: { bold?: boolean; size?: number; color?: string } = {}) => { const q = g.addRow(['', t]); q.getCell(2).font = { ...F, bold: s.bold, size: s.size ?? 10.5, color: s.color ? { argb: s.color } : undefined }; q.getCell(2).alignment = { wrapText: true, vertical: 'top' } }
-  g.addRow([]); line(o.title ?? 'Finvry forecast template', { bold: true, size: 16, color: NAVY })
-  line('Finvry reads this layout exactly, with no AI, so your forecast comes in the same way every time.', { color: MUT }); g.addRow([])
+  g.addRow([]); line(o.title ?? (businessName() + ' forecast template'), { bold: true, size: 16, color: NAVY })
+  line((businessName() + ' reads this layout exactly, with no AI, so your forecast comes in the same way every time.'), { color: MUT }); g.addRow([])
   for (const [h, t] of [
     ['1. Start next month', 'The first column is the first forecast month; months you have already closed belong in Financials. Add columns to the right for a longer forecast (up to 60 months).'],
     ['2. Fill the white rows', 'Revenue and each cost line for every month, costs as positive numbers. Grey rows (gross profit, totals, EBITDA, net income, net cash flow, closing cash) work themselves out.'],
     ['3. Cash', 'Put the cash in the bank at the start in the first month of "Opening cash". Funding goes in the month the money arrives; one-off items keep their sign (+ money in, − money out).'],
-    ['4. Keep the line names', 'Finvry knows each line by its name. Several of your own lines (for example Consultants and Rent) can be added into one line here (General & admin) before you upload.'],
-    ['5. Upload or link it', 'Forecast → Import from a file, or Link a sheet to keep a Google Sheet in step. After the last month you give, the forecast continues with assumptions you can change in Finvry.'],
+    ['4. Keep the line names', (businessName() + ' knows each line by its name. Several of your own lines (for example Consultants and Rent) can be added into one line here (General & admin) before you upload.')],
+    ['5. Upload or link it', ('Forecast → Import from a file, or Link a sheet to keep a Google Sheet in step. After the last month you give, the forecast continues with assumptions you can change in ' + businessName() + '.')],
     ...(o.guide ?? []).map((t, i) => [i ? '' : 'About these figures', t])]) { if (h) line(h, { bold: true }); line(t); g.addRow([]) }
   return Buffer.from(await wb.xlsx.writeBuffer())
 }
@@ -153,7 +153,7 @@ export function forecastFromGrids(grids: Grid[], currency = 'USD'): ReadSheet | 
   if (own.length) notes.push('Your own cost lines, kept as their own lines in the forecast: ' + own.join(', ') + '. Change any of them to an existing line if you prefer.')
   const parts = lines.filter((l) => l.part_of).length
   if (detail) notes.push(detail + ' line' + (detail === 1 ? '' : 's') + ' of detail (such as "Subscriptions (in Revenue)")' + (parts ? ' are kept as your own lines under their totals (products, carriers, costs), shown in the forecast and to investors' : ' are counted in their totals') + ', not counted again.')
-  notes.push((pick.t ? 'Read from the Finvry forecast template' : 'Read from "' + pick.l.sheet + '" by line names') + ', with no AI.' + (pick.t || !unknown ? '' : ' Lines with other names are left out: check each line below.'))
+  notes.push((pick.t ? ('Read from the ' + businessName() + ' forecast template') : 'Read from "' + pick.l.sheet + '" by line names') + ', with no AI.' + (pick.t || !unknown ? '' : ' Lines with other names are left out: check each line below.'))
   if (opening === null) notes.push('No opening cash in the file: the cash at the start is taken from your figures; change it on the forecast if needed.')
   return { currency, start, opening_cash: opening, lines, notes }
 }

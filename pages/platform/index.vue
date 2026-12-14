@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { shortAmount } from '~/shared/compact'
-useHead({ title: 'Finvry · Overview' })
+const BIZ = useNuxtApp().$biz
+useHead({ title: (BIZ + ' · Overview') })
 interface O { kpis: { total: number; active: number; trial: number; past_due: number; suspended: number; new30: number; seats: number; mrr: number; arr: number; newMrr: number; churnMrr: number; pipelineOpen: number; pipeline: number; weighted: number; overdueCount: number; overdue: number }
   mrrSeries: { period: string; value: number }[]; renewals: { id: string; customer: string; organization_id: string; renews: string; amount_usd: string; billing: string }[]
   requests: { pending: number; week: number; items: Req[] }
@@ -21,7 +22,7 @@ const day = (d: string | null) => (d ? new Date(d.slice(0, 10) + 'T00:00:00Z').t
 
 <template>
   <section v-if="data">
-    <p class="label">Finvry platform</p>
+    <p class="label">{{ $biz }} platform</p>
     <div class="head"><h1>Overview</h1><div class="tools"><NuxtLink to="/platform/pipeline?new=1" class="btn secondary">New lead</NuxtLink><NuxtLink to="/platform/customers?new=1" class="btn">New customer</NuxtLink></div></div>
     <div class="fx-stats">
       <StatTile label="MRR" :value="usd(data.kpis.mrr)" :note="'ARR ' + usd(data.kpis.arr)" icon="money" tone="n" />

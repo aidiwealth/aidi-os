@@ -8,11 +8,11 @@ function save(all = false) { if (all) Object.assign(c, { preferences: true, anal
 </script>
 <template>
   <transition name="cc"><div v-if="show" class="cc" role="dialog" aria-label="Cookie settings">
-    <p><b>We use cookies</b> to keep you signed in, remember your preferences and understand how Finvry is used. <a href="/legal/privacy" target="_blank">Privacy policy</a></p>
+    <p><b>We use cookies</b> to keep you signed in, remember your preferences and understand how {{ $biz }} is used. <a href="/legal/privacy" target="_blank">Privacy policy</a></p>
     <div v-if="open" class="opts">
       <label><span><b>Essential</b><em>Sign-in, security and core features. Always on.</em></span><input type="checkbox" checked disabled></label>
       <label><span><b>Preferences</b><em>Remember settings such as your workspace and layout.</em></span><input v-model="c.preferences" type="checkbox"></label>
-      <label><span><b>Analytics</b><em>Help us understand how Finvry is used, so we can improve it.</em></span><input v-model="c.analytics" type="checkbox"></label>
+      <label><span><b>Analytics</b><em>Help us understand how {{ $biz }} is used, so we can improve it.</em></span><input v-model="c.analytics" type="checkbox"></label>
     </div>
     <div class="act"><button type="button" class="ln" @click="open ? save() : (open = true)">{{ open ? 'Save choices' : 'Cookie settings' }}</button><button type="button" class="ok" @click="save(true)">Accept all</button></div>
   </div></transition>

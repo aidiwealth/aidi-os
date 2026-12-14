@@ -1,6 +1,7 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Console: the investors and grants founders search under Fundraising → Find investors and grants.
-useHead({ title: 'Finvry · Investors & grants' })
+useHead({ title: (BIZ + ' · Investors & grants') })
 interface P { id: string; kind: 'investor' | 'grant'; name: string; type: string; regions: string[]; stages: string[]; sectors: string[]; min_usd: number | null; max_usd: number | null; website: string | null; description: string | null; how_to_apply: string | null; deadline: string | null; active: boolean; updated_at: string }
 const { data, refresh } = await useFetch<{ items: P[]; stages: Record<string, string>; sectors: Record<string, string>; types: Record<string, string> }>('/api/platform/prospects')
 const kind = ref<'' | 'investor' | 'grant'>('')
@@ -19,7 +20,7 @@ const money = (n: number | null) => (n == null ? '' : '$' + n.toLocaleString('en
 </script>
 <template>
   <section v-if="data">
-    <div class="hd"><div><p class="label">Finvry console</p><h1>Investors &amp; grants</h1><p class="lead">The list founders search under Fundraising → Find investors and grants. They are ranked by location, stage, sector and amount, so tag each entry carefully. Keep descriptions factual and link the official site.</p></div><button class="btn" @click="edit()">+ Add</button></div>
+    <div class="hd"><div><p class="label">{{ $biz }} console</p><h1>Investors &amp; grants</h1><p class="lead">The list founders search under Fundraising → Find investors and grants. They are ranked by location, stage, sector and amount, so tag each entry carefully. Keep descriptions factual and link the official site.</p></div><button class="btn" @click="edit()">+ Add</button></div>
     <div class="fx-stats"><StatTile icon="users" tone="b" label="Investors" :value="data.items.filter((p) => p.kind === 'investor').length" clickable :on="kind === 'investor'" @click="kind = kind === 'investor' ? '' : 'investor'" /><StatTile icon="money" tone="g" label="Grants & programs" :value="data.items.filter((p) => p.kind === 'grant').length" clickable :on="kind === 'grant'" @click="kind = kind === 'grant' ? '' : 'grant'" /><StatTile icon="alert" tone="a" label="Hidden" :value="data.items.filter((p) => !p.active).length" note="not shown to founders" /></div>
     <div class="box"><table><thead><tr><th>Name</th><th>Type</th><th>Where</th><th>Stages</th><th>Cheque / award</th><th /></tr></thead>
       <tbody><tr v-for="p in list" :key="p.id" :class="{ off: !p.active }"><td><b>{{ p.name }}</b><span class="sub">{{ p.kind === 'grant' ? 'Grant' : 'Investor' }}<template v-if="p.website"> · <a :href="webUrl(p.website)" target="_blank" rel="noopener">{{ p.website.replace(/^https?:\/\//, '') }}</a></template></span></td>

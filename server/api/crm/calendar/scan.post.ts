@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   const url = c?.source_url ? calendarUrlOk(c.source_url) : null
   if (!url) throw apiError('invalid', 'Add your calendar address first.')
   let text = ''
-  try { const r = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'Finvry calendar sync' } }); if (!r.ok) throw new Error(String(r.status)); text = (await r.text()).slice(0, 15_000_000) }
+  try { const r = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(15000), headers: { 'user-agent': (businessName() + ' calendar sync') } }); if (!r.ok) throw new Error(String(r.status)); text = (await r.text()).slice(0, 15_000_000) }
   catch { throw apiError('fetch_failed', 'Could not read your calendar. Check that the address is the private (secret) iCal link and try again.', 502) }
   const from = Date.now() - 30 * 86400e3, to = Date.now() + 90 * 86400e3
   const evs = parseIcs(text, 20000).filter((e) => { const t = new Date(e.starts_at).getTime(); return t >= from && t <= to })

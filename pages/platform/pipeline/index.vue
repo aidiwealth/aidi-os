@@ -1,5 +1,6 @@
-<script setup lang="ts">
-useHead({ title: 'Finvry · Pipeline' })
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
+useHead({ title: (BIZ + ' · Pipeline') })
 interface Lead { id: string; company: string; contact_name: string | null; kind: string; country: string | null; source: string; stage: string; plan: string | null; value_monthly_usd: string | null; billing: string; owner: string | null; expected_close: string | null; stage_changed_at: string; organization_id: string | null }
 const route = useRoute()
 // Fetched together, not one after another (each wait is a round trip to the server).
@@ -29,7 +30,7 @@ void refresh
 
 <template>
   <section v-if="data">
-    <p class="label">Finvry platform</p>
+    <p class="label">{{ $biz }} platform</p>
     <div class="head"><h1>Pipeline</h1><button class="btn" type="button" @click="adding = !adding">{{ adding ? 'Close' : 'New lead' }}</button></div>
     <div class="fx-stats">
       <StatTile label="Open deals" :value="data.kpis.open" icon="briefcase" tone="n" />

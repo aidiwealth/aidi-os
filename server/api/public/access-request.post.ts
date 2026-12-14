@@ -9,7 +9,7 @@ const Body = z.object({ website_hp: z.string().max(0).optional(), turnstile_toke
 export default defineEventHandler(async (event) => {
   await rateLimit('access_ip', clientIp(event), 5, 60 * 60 * 1000)
   const b = Body.safeParse(await readBody(event))
-  if (!b.success) throw apiError('invalid', 'Fill in your name, work email, company, country, stage, team size and what you need Finvry for.')
+  if (!b.success) throw apiError('invalid', ('Fill in your name, work email, company, country, stage, team size and what you need ' + businessName() + ' for.'))
   const d = b.data
   if (d.website_hp) throw apiError('invalid', 'Please try again.')
   await verifyHuman(d.turnstile_token, clientIp(event))

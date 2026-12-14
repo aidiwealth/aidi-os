@@ -200,7 +200,7 @@ export async function issueCertificate(issuanceId: string, officer?: { name: str
   if (/vest|repurchase/i.test(i.notes ?? '')) legends.push('THE SHARES ARE SUBJECT TO VESTING AND A REPURCHASE OPTION IN FAVOR OF THE COMPANY UNDER A STOCK PURCHASE AGREEMENT, A COPY OF WHICH IS ON FILE WITH THE COMPANY.')
   let ly = 96
   for (const lg of legends) { const ws = lg.split(' '); let l = ''; for (const w of ws) { const t = l ? l + ' ' + w : w; if (reg.widthOfTextAtSize(t, 6.8) > W - 130 && l) { p.drawText(l, { x: 56, y: ly, size: 6.8, font: reg, color: mute }); ly -= 9; l = w } else l = t } if (l) { p.drawText(l, { x: 56, y: ly, size: 6.8, font: reg, color: mute }); ly -= 12 } }
-  p.drawText('Electronic certificate issued with Finvry', { x: 56, y: 42, size: 7, font: reg, color: mute })
+  p.drawText(('Electronic certificate issued with ' + businessName()), { x: 56, y: 42, size: 7, font: reg, color: mute })
   const bytes = await pdf.save(), id = randomUUID(), key = 'documents/' + id + '.pdf'
   await putObject({ key, body: bytes, contentType: 'application/pdf' })
   await db().query("INSERT INTO core.documents (id, entity_id, title, kind, sensitivity, storage_key, mime_type, size_bytes, sha256) VALUES ($1,$2,$3,'other','normal',$4,'application/pdf',$5,$6)", [id, await companyEntityId(), ('Share certificate ' + no + ' - ' + i.holder).replace(/[^A-Za-z0-9 ._()&,-]/g, '').slice(0, 200), key, bytes.length, createHash('sha256').update(bytes).digest('hex')])

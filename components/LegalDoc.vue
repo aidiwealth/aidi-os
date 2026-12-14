@@ -15,7 +15,7 @@ onMounted(() => {
 <template>
   <div class="lg">
     <header class="top"><div class="in">
-      <a :href="home" class="brand" :aria-label="brand.name + ' home'"><img v-if="brand.key === 'finvry'" src="/brand/finvry-logo.svg" alt="Finvry"><span v-else class="aw"><AidiWordmark /></span></a>
+      <a :href="home" class="brand" :aria-label="brand.name + ' home'"><img v-if="brand.key === 'finvry'" src="/brand/finvry-logo.svg" :alt="$biz"><span v-else class="aw"><AidiWordmark /></span></a>
       <nav><NuxtLink to="/legal/privacy" :class="{ on: kind === 'privacy' }">Privacy</NuxtLink><NuxtLink to="/legal/terms" :class="{ on: kind === 'terms' }">Terms</NuxtLink><a :href="home" class="bk">{{ brand.key === 'finvry' ? 'finvry.com' : 'theaidigroup.com' }} ↗</a></nav>
     </div></header>
     <div class="hero"><div class="in">

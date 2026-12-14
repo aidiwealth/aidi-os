@@ -1,5 +1,6 @@
-<script setup lang="ts">
-useHead({ title: 'Finvry · Customers' })
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
+useHead({ title: (BIZ + ' · Customers') })
 interface Org { id: string; name: string; slug: string; kind: string; status: string; plan_code: string; plan: string; trial_ends: string | null; created_at: string; seats: number; seat_limit: number | null; last_activity: string | null; brand: string }
 const route = useRoute()
 // Fetched together, not one after another (each wait is a round trip to the server).
@@ -30,7 +31,7 @@ void refresh
 
 <template>
   <section>
-    <p class="label">Finvry platform</p>
+    <p class="label">{{ $biz }} platform</p>
     <div class="head"><h1>Customers</h1><button v-if="me?.platform" class="btn" type="button" @click="adding = !adding">{{ adding ? 'Close' : 'New customer' }}</button></div>
     <form v-if="adding" class="card frm" @submit.prevent="create">
       <label class="label">Company<input v-model="f.name" required maxlength="200" placeholder="e.g. Acme Capital"></label>
@@ -41,7 +42,7 @@ void refresh
       <label v-if="f.status === 'trial'" class="label">Trial days<input v-model.number="f.trial_days" type="number" min="1" max="90"></label>
       <label class="label">First admin's name<input v-model="f.admin_name" required maxlength="200"></label>
       <label class="label">First admin's email<input v-model="f.admin_email" type="email" required maxlength="254"></label>
-      <p class="hint">Creates an empty, isolated workspace on the Finvry brand with a first fund or holding entity, and emails the admin an invitation to app.finvry.com.</p>
+      <p class="hint">Creates an empty, isolated workspace on the {{ $biz }} brand with a first fund or holding entity, and emails the admin an invitation to app.finvry.com.</p>
       <div class="actions"><button class="btn" type="submit">Create workspace</button><span v-if="msg" class="error">{{ msg }}</span></div>
     </form>
     <div class="tools"><input v-model="q" placeholder="Search customers" aria-label="Search"><select v-model="status" aria-label="Status"><option value="">All statuses</option><option value="trial">Trial</option><option value="active">Active</option><option value="past_due">Past due</option><option value="suspended">Suspended</option><option value="closed">Closed</option></select></div>

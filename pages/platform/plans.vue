@@ -1,5 +1,6 @@
-<script setup lang="ts">
-useHead({ title: 'Finvry · Plans & pricing' })
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
+useHead({ title: (BIZ + ' · Plans & pricing') })
 interface Plan { code: string; name: string; description: string | null; modules: string[]; seat_limit: number | null; storage_gb: number | null; ai_runs_month: number | null; price_monthly: string | null; price_annual: string | null; price_monthly_ngn: string | null; price_annual_ngn: string | null; public: boolean; active: boolean; sort: number; customers: number }
 const { data, refresh } = await useFetch<{ plans: Plan[]; modules: { code: string; label: string; group: string }[] }>('/api/platform/plans')
 const editing = ref<string | null>(null)
@@ -30,7 +31,7 @@ const ex = computed(() => { const m = 29.99, y = Math.round(m * 12 * (100 - (bf.
 
 <template>
   <section v-if="data">
-    <p class="label">Finvry platform</p>
+    <p class="label">{{ $biz }} platform</p>
     <div class="head"><h1>Plans &amp; pricing</h1><button class="btn" type="button" @click="edit()">New plan</button></div>
     <p class="lead">Each plan sets the modules a workspace gets and its limits. Changes apply straight away to every workspace on the plan.</p>
     <form v-if="pb" class="card bil" @submit.prevent="saveBilling">

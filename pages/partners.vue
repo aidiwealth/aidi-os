@@ -1,8 +1,9 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Public: VCs, incubators, accelerators and communities whose startups get a discount on Finvry, how to redeem it,
 // and a form for organisations to apply.
 definePageMeta({ layout: 'public' })
-useHead({ title: 'Finvry partners — startup discounts', meta: [{ name: 'description', content: 'Startups backed by our partner VCs, incubators and accelerators get a discount on Finvry. See the list and how to redeem.' }] })
+useHead({ title: (BIZ + ' partners — startup discounts'), meta: [{ name: 'description', content: ('Startups backed by our partner VCs, incubators and accelerators get a discount on ' + BIZ + '. See the list and how to redeem.') }] })
 interface Pt { id: string; name: string; kind: string; kind_label: string; website: string | null; logo_url: string | null; discount_pct: number; months: number | null }
 const { data } = await useFetch<{ partners: Pt[] }>('/api/public/partners', { default: () => ({ partners: [] }) })
 const kind = ref('')
@@ -14,8 +15,8 @@ async function apply() { ap.busy = true; ap.err = ''; try { const { busy, ok, er
 </script>
 <template>
   <div class="pp">
-    <header class="hero"><p class="eb">Finvry partners</p><h1>Startup discounts from the people who back you.</h1><p class="lead">VCs, incubators, accelerators and startup communities on this list give their founders a discount on Finvry: investor updates, fundraising pipeline and data room, board reporting and compliance in one place.</p></header>
-    <ol class="how"><li><b>1</b><span><strong>Get your code</strong>Ask your partner for their Finvry code. Codes are private to each partner's founders.</span></li><li><b>2</b><span><strong>Redeem it</strong>Enter it when you <NuxtLink to="/start">sign up</NuxtLink>, or later in Settings → Plan.</span></li><li><b>3</b><span><strong>Save on your plan</strong>The discount applies to your monthly plan for the period shown.</span></li></ol>
+    <header class="hero"><p class="eb">{{ $biz }} partners</p><h1>Startup discounts from the people who back you.</h1><p class="lead">VCs, incubators, accelerators and startup communities on this list give their founders a discount on {{ $biz }}: investor updates, fundraising pipeline and data room, board reporting and compliance in one place.</p></header>
+    <ol class="how"><li><b>1</b><span><strong>Get your code</strong>Ask your partner for their {{ $biz }} code. Codes are private to each partner's founders.</span></li><li><b>2</b><span><strong>Redeem it</strong>Enter it when you <NuxtLink to="/start">sign up</NuxtLink>, or later in Settings → Plan.</span></li><li><b>3</b><span><strong>Save on your plan</strong>The discount applies to your monthly plan for the period shown.</span></li></ol>
     <div v-if="kinds.length > 1" class="chips"><button :class="{ on: !kind }" @click="kind = ''">All</button><button v-for="k in kinds" :key="k" :class="{ on: kind === k }" @click="kind = k">{{ k }}</button></div>
     <div v-if="list.length" class="grid">
       <a v-for="p in list" :key="p.id" class="pc" :href="webUrl(p.website)" target="_blank" rel="noopener">
@@ -24,7 +25,7 @@ async function apply() { ap.busy = true; ap.err = ''; try { const { busy, ok, er
         <span class="off"><strong>{{ p.discount_pct }}%</strong> off{{ p.months ? ' for ' + p.months + ' months' : '' }}</span></a>
     </div>
     <div v-else class="empty">Our first partners are joining now. Back a portfolio of startups? Apply below.</div>
-    <section class="apply"><div class="at"><h2>Become a partner</h2><p>Run a fund, incubator, accelerator or founder community? Give your startups a Finvry discount and see them stay investor-ready. We review every application and send you a code.</p></div>
+    <section class="apply"><div class="at"><h2>Become a partner</h2><p>Run a fund, incubator, accelerator or founder community? Give your startups a {{ $biz }} discount and see them stay investor-ready. We review every application and send you a code.</p></div>
       <form v-if="!ap.ok" class="af" @submit.prevent="apply"><input v-model="ap.website2" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
         <label>Organisation<input v-model="ap.name" required maxlength="200"></label>
         <label>Type<select v-model="ap.kind"><option value="vc">Venture capital</option><option value="incubator">Incubator</option><option value="accelerator">Accelerator</option><option value="community">Startup community</option><option value="university">University</option><option value="startup">Startup</option><option value="other">Other</option></select></label>

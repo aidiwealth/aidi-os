@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { US_STATES } from '~/shared/countries'
+const BIZ = useNuxtApp().$biz
 const id = useRoute().params.id as string
 interface Co { id: string; name: string; entity_type: string; jurisdiction: string | null; country: string; registration_number: string | null; ein: string | null; formation_date: string | null; fiscal_year_end: string | null; address: string | null; registered_agent: string; agent_resigned_on?: string | null; agent_renewal: string | null; virtual_office: boolean; mailbox: boolean; status: string; notes: string | null }
 interface Pe { id: string; name: string; email: string | null; phone: string | null; role: string; ownership_pct: string | null; company_id: string | null; company: string | null; address: string | null; nationality: string | null; portal_access: boolean }
@@ -46,11 +47,11 @@ async function cancelRen(r: Rn) { if (await askConfirm('Cancel ' + r.name + ' re
 function fromStart(r: Rn) { const x = rd[r.code]!; if (!x.started_on) return; const m = (r.sub ? r.sub.interval === 'month' : r.obligation?.recurrence === 'monthly') ? 1 : 12; const b = new Date(x.started_on + 'T00:00:00Z'); for (let k = 1; k < 1200; k++) { const d = new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth() + m * k, Math.min(b.getUTCDate(), 28))); const iso = d.toISOString().slice(0, 10); if (iso >= todayIso) { x.next_date = iso; break } } }
 const signing = ref(false)
 async function signInAs() {
-  if (!await askConfirm('Sign in to ' + (data.value?.client.name ?? 'this client') + '\'s Finvry account as the owner? Their account is set up if needed, without emailing them. You act as them until you return to the console. This is recorded.')) return
+  if (!await askConfirm('Sign in to ' + (data.value?.client.name ?? 'this client') + ('\'s ' + BIZ + ' account as the owner? Their account is set up if needed, without emailing them. You act as them until you return to the console. This is recorded.'))) return
   signing.value = true
   try { const r = await $fetch<{ redirect?: string }>('/api/services/clients/' + id + '/signin', { method: 'POST' }); window.location.href = r.redirect || '/' } catch (e) { msg.value = err(e); signing.value = false }
 }
-const invite = (p: Pe, send: boolean) => run(() => $fetch('/api/services/clients/' + id + '/finvry', { method: 'POST', body: { person_id: p.id, send } }), send ? p.name + ' has a Finvry account and was emailed.' : p.name + ' can now sign in to Finvry with their email.')
+const invite = (p: Pe, send: boolean) => run(() => $fetch('/api/services/clients/' + id + '/finvry', { method: 'POST', body: { person_id: p.id, send } }), send ? p.name + (' has a ' + BIZ + ' account and was emailed.') : p.name + (' can now sign in to ' + BIZ + ' with their email.'))
 const { data: msgs, refresh: rmsgs } = await useFetch<{ id: string; from_team: boolean; body: string | null; created_at: string; author: string | null; read_by_client: string | null; doc_id: string | null; doc_name: string | null; doc_size: number | null }[]>('/api/services/clients/' + id + '/messages')
 const reply = ref('')
 const msgKey = ref(0)
@@ -66,8 +67,8 @@ const inits = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) 
     <CsNav />
     <div class="dh"><div class="who"><span class="mono">{{ inits(data.client.name) }}</span><div><h1>{{ data.client.name }}</h1>
         <p class="muted"><b>{{ data.client.contact_name }}</b> · <a :href="'mailto:' + data.client.email">{{ data.client.email }}</a>{{ data.client.phone ? ' · ' + data.client.phone : '' }}{{ data.client.country ? ' · ' + data.client.country : '' }}</p>
-        <div class="tagl"><span class="tg" :class="data.client.status">{{ data.client.status }}</span><span class="tg" :class="{ on: data.client.on_finvry }">{{ data.client.on_finvry ? 'On Finvry' : 'No Finvry account' }}</span><button type="button" class="tg sw" :class="{ off: data.client.emails_muted }" :title="data.client.emails_muted ? 'Turn emails back on' : 'Stop emailing this client'" @click="toggleEmails">{{ data.client.emails_muted ? 'Emails off' : 'Emails on' }}</button></div></div></div>
-      <div class="row"><button v-if="me?.platform" type="button" class="btn secondary" :disabled="signing" :title="'Set up ' + data.client.name + '\'s Finvry account without emailing them, and sign in as the owner'" @click="signInAs">{{ signing ? 'Opening…' : 'Sign in as owner' }}</button><NuxtLink :to="'/services/order?client=' + id" class="btn">New order</NuxtLink><NuxtLink :to="'/services/invoices/new?client=' + id" class="btn secondary">New invoice</NuxtLink><DeleteButton type="client" :id="id" :name="data.client.name" to="/services/clients" /></div></div>
+        <div class="tagl"><span class="tg" :class="data.client.status">{{ data.client.status }}</span><span class="tg" :class="{ on: data.client.on_finvry }">{{ data.client.on_finvry ? ('On ' + $biz) : ('No ' + $biz + ' account') }}</span><button type="button" class="tg sw" :class="{ off: data.client.emails_muted }" :title="data.client.emails_muted ? 'Turn emails back on' : 'Stop emailing this client'" @click="toggleEmails">{{ data.client.emails_muted ? 'Emails off' : 'Emails on' }}</button></div></div></div>
+      <div class="row"><button v-if="me?.platform" type="button" class="btn secondary" :disabled="signing" :title="'Set up ' + data.client.name + ('\'s ' + $biz + ' account without emailing them, and sign in as the owner')" @click="signInAs">{{ signing ? 'Opening…' : 'Sign in as owner' }}</button><NuxtLink :to="'/services/order?client=' + id" class="btn">New order</NuxtLink><NuxtLink :to="'/services/invoices/new?client=' + id" class="btn secondary">New invoice</NuxtLink><DeleteButton type="client" :id="id" :name="data.client.name" to="/services/clients" /></div></div>
     <p v-if="ok" class="ok" role="status">{{ ok }}</p><p v-if="msg" class="error" role="alert">{{ msg }}</p>
     <div class="fx-stats">
       <StatTile clickable icon="briefcase" tone="n" label="Open jobs" :value="openJobs" :on="tab === 'jobs'" @click="tab = 'jobs'" />
@@ -117,7 +118,7 @@ const inits = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) 
     <template v-else-if="tab === 'people'">
       <table v-if="data.people.length" class="table"><thead><tr><th>Name</th><th>Role</th><th>Company</th><th>Portal</th><th /></tr></thead>
         <tbody><tr v-for="p in data.people" :key="p.id"><td><b class="co">{{ p.name }}</b><span class="sub">{{ [p.email, p.phone].filter(Boolean).join(' · ') }}</span></td>
-          <td>{{ ROLES[p.role] }}<span v-if="p.ownership_pct" class="sub">{{ Number(p.ownership_pct) }}% ownership</span></td><td>{{ p.company ?? '—' }}</td><td class="sm">{{ p.portal_access ? 'Finvry access' : '—' }}<template v-if="p.email"><br><button class="link" @click="invite(p, true)">{{ p.portal_access ? 'Email them again' : 'Give Finvry access + email' }}</button><template v-if="!p.portal_access"> · <button class="link" @click="invite(p, false)">Give access quietly</button></template></template></td>
+          <td>{{ ROLES[p.role] }}<span v-if="p.ownership_pct" class="sub">{{ Number(p.ownership_pct) }}% ownership</span></td><td>{{ p.company ?? '—' }}</td><td class="sm">{{ p.portal_access ? ($biz + ' access') : '—' }}<template v-if="p.email"><br><button class="link" @click="invite(p, true)">{{ p.portal_access ? 'Email them again' : ('Give ' + $biz + ' access + email') }}</button><template v-if="!p.portal_access"> · <button class="link" @click="invite(p, false)">Give access quietly</button></template></template></td>
           <td class="acts"><button class="link" @click="editPe(p)">Edit</button><DeleteButton type="cs_person" :id="p.id" :name="p.name" link @deleted="refresh()" /></td></tr></tbody></table>
       <EmptyState v-else compact icon="services" title="No people yet" />
       <button v-if="!editingPe" class="btn secondary" @click="editPe()">Add person</button>
@@ -135,7 +136,7 @@ const inits = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) 
     </template>
 
     <template v-else-if="tab === 'messages'">
-      <div class="mhd"><p class="muted">{{ data.client.on_finvry ? 'They see these under Messages in Finvry' : 'They get these by email (no Finvry account yet)' }}{{ data.client.emails_muted ? ' — emails are off, so nothing is emailed right now.' : ' and get an email for each one.' }} Each topic is its own conversation with a subject and a type.</p><button v-if="msgs?.length" type="button" class="lk red" @click="delMsgs">Delete all conversations</button></div>
+      <div class="mhd"><p class="muted">{{ data.client.on_finvry ? ('They see these under Messages in ' + $biz) : ('They get these by email (no ' + $biz + ' account yet)') }}{{ data.client.emails_muted ? ' — emails are off, so nothing is emailed right now.' : ' and get an email for each one.' }} Each topic is its own conversation with a subject and a type.</p><button v-if="msgs?.length" type="button" class="lk red" @click="delMsgs">Delete all conversations</button></div>
       <DeskThreads :key="msgKey" :client-id="id" :client-name="data.client.name" @changed="rmsgs" />
     </template>
     <template v-else-if="tab === 'jobs'">
@@ -146,7 +147,7 @@ const inits = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) 
 
     <template v-else-if="tab === 'renewals'">
       <p class="muted rh">Recurring services renew automatically from the client's wallet (or card) and appear on their compliance calendar. For an old order you logged today, set when the service really started — the next renewal is worked out from it.</p>
-      <p v-if="ren && !ren.workspace" class="muted">This client has no Finvry account yet, so there are no renewals. Use "Sign in as owner" to set one up quietly.</p>
+      <p v-if="ren && !ren.workspace" class="muted">This client has no {{ $biz }} account yet, so there are no renewals. Use "Sign in as owner" to set one up quietly.</p>
       <div v-else-if="ren?.items.length" class="rens">
         <RenewalCard v-for="r in ren.items" :key="r.code" editable :r="{ code: r.code, name: r.name, amount_minor: r.sub?.amount_minor, currency: r.sub?.currency, interval: r.sub?.interval ?? (r.obligation?.recurrence === 'monthly' ? 'month' : 'year'), status: r.sub?.status ?? null, next: r.sub?.next_charge_at ?? r.obligation?.next_due ?? null, started: r.sub?.started_on ?? null, details: r.sub?.details ?? null, calendarOnly: !r.sub }"
           @save="(v) => saveRen2(r, v)" @status="async (st) => { if (st !== 'cancelled' || await confirmCancel(r)) saveRen(r.code, { status: st }) }" />

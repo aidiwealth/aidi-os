@@ -4,7 +4,7 @@ import { lendersFor } from '~/shared/wm-lenders'
 // sets up the account. Answer in your own words or with the quick answers under each question. Invited clients end
 // on their dashboard; website requests wait for an adviser.
 definePageMeta({ layout: false })
-useHead({ title: 'Set up your account · Aidi Wealth' })
+useHead({ title: 'Set up your account · Aidi' })
 interface Field { key: string; label: string; type: string; options?: [string, string][]; placeholder?: string; value?: string | number; suggest?: string }
 interface Widget { kind: string; hint?: string; fields?: Field[]; columns?: Field[]; quick?: { label: string; row: Record<string, unknown> }[]; rows?: Record<string, unknown>[]; options?: { value: string; label: string; note?: string }[]; suggested?: string; items?: { key: string; label: string; required: boolean; href?: string }[]; submit?: string; skip?: string; upload?: string }
 interface View { status: string; source: string; country: string; first: string; phases: string[]; phase: number; step: string | null; can_back: boolean; widget: Widget | null; messages: { role: 'ai' | 'me'; text: string }[]; plan: Record<string, any>; account_status: string | null }
@@ -56,7 +56,7 @@ const acctLine = computed(() => ({ opened: 'Investing account open', waiting: 'I
 </script>
 <template>
   <div class="ob">
-    <header class="top"><b>Aidi Wealth</b><span><span v-if="data?.status === 'in_progress'" class="mut">Setting up · {{ data.phases[data.phase] }}</span><button class="lk" @click="signOut">Sign out</button></span></header>
+    <header class="top"><b>Aidi</b><span><span v-if="data?.status === 'in_progress'" class="mut">Setting up · {{ data.phases[data.phase] }}</span><button class="lk" @click="signOut">Sign out</button></span></header>
     <p v-if="error" class="pad mut">We couldn't load your account. Please sign in again.</p>
     <main v-else-if="data && data.status === 'in_progress'" class="lay">
       <aside class="card rail">

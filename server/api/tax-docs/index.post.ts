@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
     n++
   }
   if (n && who.email && v('notify') !== '0') {
-    const where = kind === 'lp' ? 'your Aidi LP portal (use the portal link the fund team sent you, or reply to this email for a new one)' : 'your Aidi Wealth portal: ' + clientUrl() + '/w'
+    const where = kind === 'lp' ? 'your Aidi LP portal (use the portal link the fund team sent you, or reply to this email for a new one)' : 'your Aidi portal: ' + clientUrl() + '/w'
     try { await sendEmail({ to: who.email, subject: 'Tax document' + (n > 1 ? 's' : '') + ' available: ' + year + ' ' + form, text: 'Hello ' + who.name + ',\n\nYour ' + year + ' ' + form + (n > 1 ? ' (' + n + ' files)' : '') + ' ' + (n > 1 ? 'are' : 'is') + ' now available in ' + where + '.\n\nKeep it for your tax filing.', html: '<p>Hello ' + who.name.replace(/</g, '&lt;') + ',</p><p>Your <b>' + year + ' ' + form + '</b>' + (n > 1 ? ' (' + n + ' files)' : '') + ' ' + (n > 1 ? 'are' : 'is') + ' now available in ' + where.replace(/</g, '&lt;') + '.</p><p>Keep it for your tax filing.</p>' }) } catch { /* ignore */ }
   }
   await audit({ event, actorUserId: user.userId, action: 'tax_doc.upload', objectType: internal ? 'entity' : kind === 'lp' ? 'lp' : 'wm_client', objectId: internal ? ent || undefined : rid, detail: { year, form, files: n } })

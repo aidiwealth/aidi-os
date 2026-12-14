@@ -1,5 +1,6 @@
-<script setup lang="ts">
-useHead({ title: 'Finvry · Fund services' })
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
+useHead({ title: (BIZ + ' · Fund services') })
 interface Pro { id: string; name: string; firm: string | null; title: string | null; services: string[]; jurisdictions: string[]; bio: string | null; email: string; phone: string | null; website: string | null; photo_url: string | null; featured: boolean; active: boolean; intros: number; intros30: number }
 const { data, refresh } = await useFetch<{ professionals: Pro[]; services: Record<string, string> }>('/api/platform/professionals')
 const editing = ref<string | null>(null)

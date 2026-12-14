@@ -97,7 +97,7 @@ export async function statementsXlsx(s: Statements, logo: { data: Buffer; ext: '
 
 export async function statementsPdf(s: Statements, logo: { data: Buffer; ext: 'png' | 'jpeg' } | null): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
-  pdf.setTitle(s.company + ' financial statements'); pdf.setProducer('Finvry'); pdf.setCreator(clean(s.company))
+  pdf.setTitle(s.company + ' financial statements'); pdf.setProducer(businessName()); pdf.setCreator(clean(s.company))
   pdf.registerFontkit(fontkit)
   const reg = await pdf.embedFont(Buffer.from(INSTRUMENT_TTF.regular, 'base64'), { subset: true }), bold = await pdf.embedFont(Buffer.from(INSTRUMENT_TTF.semibold, 'base64'), { subset: true }), ital = await pdf.embedFont(Buffer.from(INSTRUMENT_TTF.italic, 'base64'), { subset: true })
   let img: PDFImage | null = null
@@ -112,7 +112,7 @@ export async function statementsPdf(s: Statements, logo: { data: Buffer; ext: 'p
     page.drawText(right, { x: W - M - reg.widthOfTextAtSize(right, 8.5), y: y - 18, size: 8.5, font: reg, color: mut })
     y -= 44; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: rule }); y -= 26
     page.drawText(clean(title), { x: M, y, size: 17, font: bold, color: navy }); y -= 22
-    page.drawText(pageNo + '', { x: W - M - 10, y: 22, size: 8, font: reg, color: mut }); page.drawText('Prepared ' + new Date().toISOString().slice(0, 10) + ' with Finvry', { x: M, y: 22, size: 8, font: reg, color: mut })
+    page.drawText(pageNo + '', { x: W - M - 10, y: 22, size: 8, font: reg, color: mut }); page.drawText('Prepared ' + new Date().toISOString().slice(0, 10) + (' with ' + businessName()), { x: M, y: 22, size: 8, font: reg, color: mut })
   }
   // A label shortened with an ellipsis when it would run into the figures.
   const fit = (t: string, f: PDFFont, size: number, w: number) => { if (f.widthOfTextAtSize(t, size) <= w) return t; let x = t; while (x.length > 1 && f.widthOfTextAtSize(x + '...', size) > w) x = x.slice(0, -1); return x.trimEnd() + '...' }

@@ -39,7 +39,7 @@ const mon = (m: string) => (m ? new Date(m + '-01T00:00:00Z').toLocaleDateString
 <template>
   <AppModal :open="open" :title="st.prev ? 'Check your customer data' : 'Upload customer revenue'" wide @close="emit('close')">
     <div v-if="!st.prev" class="cu">
-      <div class="tpl"><div><b>Start from the Finvry customer revenue template</b><span class="mut">One row per customer, months across. Read exactly, with no AI.</span></div><a href="/api/financials/customers/template" class="btn secondary sm">Download template</a></div>
+      <div class="tpl"><div><b>Start from the {{ $biz }} customer revenue template</b><span class="mut">One row per customer, months across. Read exactly, with no AI.</span></div><a href="/api/financials/customers/template" class="btn secondary sm">Download template</a></div>
       <div class="need">
         <div><h4>What goes in it</h4>
           <table><tbody>

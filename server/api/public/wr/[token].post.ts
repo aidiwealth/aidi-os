@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   if (!b.success) return { need: true, first }
   await asPlatform(() => db().query("INSERT INTO wm.views (organization_id, client_id, name, email, kind) VALUES ($1,$2,$3,$4,'report')", [l.organization_id, l.client_id, b.data.name, b.data.email.toLowerCase()]))
   const seen = (await asPlatform(() => db().query("SELECT 1 FROM wm.views WHERE client_id = $1 AND lower(email) = $2 AND viewed_at > now() - interval '1 day' OFFSET 1", [l.client_id, b.data.email.toLowerCase()]))).rowCount
-  if (c?.email && !seen) { try { await sendEmail({ to: c.email, subject: b.data.name + ' viewed your financial plan', text: b.data.name + ' (' + b.data.email + ') opened the shared financial plan for ' + c.name + '. You can turn the link off in your Aidi Wealth portal.', html: '<p><b>' + b.data.name.replace(/</g, '&lt;') + '</b> (' + b.data.email.replace(/</g, '&lt;') + ') opened the shared financial plan for ' + c.name.replace(/</g, '&lt;') + '.</p>' }) } catch { /* ignore */ } }
+  if (c?.email && !seen) { try { await sendEmail({ to: c.email, subject: b.data.name + ' viewed your financial plan', text: b.data.name + ' (' + b.data.email + ') opened the shared financial plan for ' + c.name + '. You can turn the link off in your Aidi portal.', html: '<p><b>' + b.data.name.replace(/</g, '&lt;') + '</b> (' + b.data.email.replace(/</g, '&lt;') + ') opened the shared financial plan for ' + c.name.replace(/</g, '&lt;') + '.</p>' }) } catch { /* ignore */ } }
   const p = await asPlatform(() => planGet(l.client_id))
   return { need: false, first, household: c?.name ?? '', report: p.report, history: p.history }
 })

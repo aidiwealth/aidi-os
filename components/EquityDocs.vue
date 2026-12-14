@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Documents out for signature on this cap table: who has signed, board approval, and what reached the cap table.
 interface S { id: string; role: string; name: string; email: string; title: string | null; sent_at: string | null; viewed_at: string | null; signed_at: string | null }
 export interface EDoc { id: string; kind: string; title: string; status: string; applied_id: string | null; consent_id: string | null; consent_outside: boolean; document_id: string | null; created_at: string; completed_at: string | null; signers: S[] }
@@ -13,7 +14,7 @@ async function openDoc(id: string) { try { const r = await $fetch<{ url: string 
 const consentOf = (d: EDoc) => props.docs.find((x) => x.id === d.consent_id)
 function approval(d: EDoc) {
   if (d.kind === 'safe' || d.kind === 'consent') return ''
-  if (d.consent_outside) return 'Approved outside Finvry'
+  if (d.consent_outside) return ('Approved outside ' + BIZ)
   const c = consentOf(d); if (!c) return 'Needs board approval'
   return c.status === 'signed' ? 'Board approved' : 'Board consent waiting for signatures'
 }
@@ -32,7 +33,7 @@ function state(d: EDoc) {
       <div v-for="d in docs" :key="d.id" class="dc" :class="{ off: d.status === 'void' }">
         <div class="dh"><span class="dt"><b>{{ d.title }}</b><em>{{ KIND[d.kind] }} · sent {{ day(d.created_at) }} · {{ state(d) }}</em><em v-if="approval(d)" :class="{ warn: approval(d) === 'Needs board approval' }">{{ approval(d) }}</em></span>
           <span class="da"><button v-if="d.document_id" class="lk" @click="openDoc(d.document_id)">Signed PDF</button>
-            <template v-if="approval(d) === 'Needs board approval' && d.status !== 'void'"><button class="lk" @click="emit('consent', [d.id])">Draft board consent</button><button class="lk" :disabled="busy === d.id" @click="act({ action: 'approve', id: d.id, outside: true }, d.id)">Approved outside Finvry</button></template>
+            <template v-if="approval(d) === 'Needs board approval' && d.status !== 'void'"><button class="lk" @click="emit('consent', [d.id])">Draft board consent</button><button class="lk" :disabled="busy === d.id" @click="act({ action: 'approve', id: d.id, outside: true }, d.id)">Approved outside {{ $biz }}</button></template>
             <button v-if="d.status === 'sent'" class="lk red" :disabled="busy === d.id" @click="act({ action: 'void', id: d.id }, d.id)">Withdraw</button></span></div>
         <div class="sg"><span v-for="s in d.signers" :key="s.id" :class="{ ok: s.signed_at }"><b>{{ s.name }}</b><em>{{ s.role === 'company' ? 'Company' : s.role === 'holder' ? 'Holder' : 'Director' }} · {{ s.signed_at ? 'signed ' + day(s.signed_at) : s.viewed_at ? 'opened, not signed' : 'not opened' }}</em><button v-if="!s.signed_at && d.status === 'sent'" class="lk" :disabled="busy === s.id" @click="act({ action: 'remind', signer_id: s.id }, s.id)">Remind</button></span></div>
       </div>

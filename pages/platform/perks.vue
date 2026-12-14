@@ -1,7 +1,8 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Console: perks for Finvry companies (partner offers). Public ones show on app.finvry.com/rewards; companies claim
 // them on their Perks page, where the code, link and how to redeem are revealed.
-useHead({ title: 'Finvry · Perks' })
+useHead({ title: (BIZ + ' · Perks') })
 interface Pk { id: string; partner: string; logo_url: string | null; website: string | null; category: string; headline: string; summary: string; details: string | null; redeem: string | null; code: string | null; claim_url: string | null; value_usd: number | null; audience: 'all' | 'paid'; public: boolean; featured: boolean; active: boolean; expires_on: string | null; sort: number; claims: number }
 const { data, refresh } = await useFetch<{ categories: Record<string, string>; perks: Pk[]; recent: { partner: string; company: string; claimed_at: string }[] }>('/api/platform/perks')
 const blank = () => ({ id: '', partner: '', logo_url: '', website: '', category: 'software', headline: '', summary: '', details: '', redeem: '', code: '', claim_url: '', value_usd: '' as string | number, audience: 'all' as 'all' | 'paid', public: true, featured: false, active: true, expires_on: '', sort: 0 as number | string })
@@ -19,7 +20,7 @@ const day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numer
 </script>
 <template>
   <section v-if="data">
-    <div class="hd"><div><p class="label">Finvry console</p><h1>Perks</h1><p class="lead">Partner offers for companies on Finvry. Public perks show on <a href="https://app.finvry.com/rewards" target="_blank">app.finvry.com/rewards</a>; companies claim them on their Perks page, where the code and how to redeem are shown.</p></div><button class="btn" @click="edit()">Add a perk</button></div>
+    <div class="hd"><div><p class="label">{{ $biz }} console</p><h1>Perks</h1><p class="lead">Partner offers for companies on {{ $biz }}. Public perks show on <a href="https://app.finvry.com/rewards" target="_blank">app.finvry.com/rewards</a>; companies claim them on their Perks page, where the code and how to redeem are shown.</p></div><button class="btn" @click="edit()">Add a perk</button></div>
     <div class="fx-stats"><StatTile icon="check" tone="g" label="Live perks" :value="n.live" /><StatTile icon="link" label="On the public page" :value="n.pub" /><StatTile icon="users" tone="b" label="Claims" :value="n.claims" /><StatTile icon="money" label="Total value" :value="'$' + n.value.toLocaleString('en-US')" /></div>
     <p v-if="ok" class="ok">{{ ok }}</p>
     <div class="box"><table data-nosearch><thead><tr><th>Partner</th><th>Offer</th><th>Who</th><th>Claims</th><th>Status</th><th /></tr></thead>
@@ -40,7 +41,7 @@ const day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numer
         <label class="label">Details (optional, Markdown: terms, eligibility)<textarea v-model="f.details" rows="3" maxlength="6000" /></label>
         <div class="g3"><label class="label">Code (shown after claiming)<input v-model="f.code" maxlength="80"></label><label class="label w2">Claim link (shown after claiming)<input v-model="f.claim_url" maxlength="1000" placeholder="https://"></label></div>
         <label class="label">How to redeem (shown after claiming, Markdown)<textarea v-model="f.redeem" rows="3" maxlength="4000" placeholder="1. Open the link&#10;2. Enter the code at checkout" /></label>
-        <div class="g3"><label class="label">Who can claim<select v-model="f.audience"><option value="all">Every Finvry company</option><option value="paid">Companies on a paid plan</option></select></label><label class="label">Offer ends (optional)<input v-model="f.expires_on" type="date"></label><label class="label">Order<input v-model="f.sort" type="number" min="0" max="9999"></label></div>
+        <div class="g3"><label class="label">Who can claim<select v-model="f.audience"><option value="all">Every {{ $biz }} company</option><option value="paid">Companies on a paid plan</option></select></label><label class="label">Offer ends (optional)<input v-model="f.expires_on" type="date"></label><label class="label">Order<input v-model="f.sort" type="number" min="0" max="9999"></label></div>
         <div class="tg"><label class="chk"><input v-model="f.active" type="checkbox"> Live</label><label class="chk"><input v-model="f.public" type="checkbox"> List on the public rewards page</label><label class="chk"><input v-model="f.featured" type="checkbox"> Featured (shown first, larger)</label></div>
         <p v-if="msg" class="error">{{ msg }}</p></div>
       <template #foot><button v-if="f.id" class="btn secondary danger" :disabled="busy" @click="save(true)">Remove</button><span class="sp" /><button class="btn secondary" @click="f.open = false">Cancel</button><button class="btn" :disabled="busy || !f.partner || !f.headline || !f.summary" @click="save()">{{ busy ? 'Saving…' : 'Save' }}</button></template>

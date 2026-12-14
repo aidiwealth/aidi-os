@@ -35,7 +35,7 @@ export async function createWorkspace(event: H3Event, staffUserId: string | null
   await platformAudit(event, staffUserId, staffUserId ? 'workspace_create' : 'workspace_signup', orgId, { name: d.name, plan: d.plan_code, status: d.status, admin: email })
   setOrgContext(orgId)
   let emailed = false
-  if (opts.invite !== false) { try { await sendInviteEmail(email, d.admin_name, 'the Finvry team'); emailed = true } catch (err) { console.error('[platform] invite failed for ' + email, err) } }
+  if (opts.invite !== false) { try { await sendInviteEmail(email, d.admin_name, ('the ' + businessName() + ' team')); emailed = true } catch (err) { console.error('[platform] invite failed for ' + email, err) } }
   setOrgContext(null)
   return { id: orgId, emailed }
 }

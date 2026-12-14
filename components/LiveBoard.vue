@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // The group live board: a header with a live pulse and the clock, the big numbers, the panels (where the wealth is,
 // net worth over 12 months, revenue by business, this week) and the market ticker. "tv" fills the screen and scales
 // everything to it; "editing" lets you drag numbers and panels into a new order and hide or show each.
@@ -11,7 +12,7 @@ export interface LbData { at: string; year_change_pct: number | null
 export interface LbLayout { numbers: { key: string; on: boolean }[]; panels: { key: string; on: boolean }[]; ticker: boolean }
 const props = defineProps<{ data: LbData; layout: LbLayout; tv?: boolean; editing?: boolean; name?: string; numbers?: Record<string, string>; panels?: Record<string, string> }>()
 const emit = defineEmits<{ 'update:layout': [l: LbLayout] }>()
-const NUM: Record<string, string> = props.numbers ?? { net_worth: 'Group net worth', revenue: 'Revenue this year', profit: 'Profit this year', cash: 'Cash', client_assets: 'Client assets', venture: 'Portfolio allocation', gold: 'Gold and silver', stocks: 'Stocks and ETFs', occupancy: 'Aidi Haven occupancy', tasks: 'Tasks done this week', finvry: 'New Finvry companies' }
+const NUM: Record<string, string> = props.numbers ?? { net_worth: 'Group net worth', revenue: 'Revenue this year', profit: 'Profit this year', cash: 'Cash', client_assets: 'Client assets', venture: 'Portfolio allocation', gold: 'Gold and silver', stocks: 'Stocks and ETFs', occupancy: 'Aidi Haven occupancy', tasks: 'Tasks done this week', finvry: ('New ' + BIZ + ' companies') }
 const PAN: Record<string, string> = props.panels ?? { mix: 'Where the wealth is', trend: 'Net worth · 12 months', revenue_by: 'Revenue by business', revenue_mix: 'Revenue by company', week: 'This week' }
 
 // Money, in full or short ($1.26M, $486k).
@@ -160,7 +161,7 @@ const toggle = (zone: 'numbers' | 'panels', key: string) => emit('update:layout'
           <div v-for="b in data.books.by" :key="b.name" class="bz"><span>{{ b.name }}</span><div class="bb"><i :style="{ width: (b.revenue / byMax) * 100 + '%' }" /></div><b>{{ short(b.revenue) }}</b></div>
           <p v-if="!data.books.by.length" class="mut">No figures in the books yet this year.</p><p v-else-if="data.books.books_to" class="mut sm">Books to {{ monthName(data.books.books_to) }}</p></template>
         <template v-else-if="p.key === 'week'"><h3>{{ PAN.week }}</h3>
-          <div class="wk"><div><span>Tasks done</span><b>{{ data.week.tasks_done }} of {{ data.week.tasks_total }}</b></div><div><span>New Finvry companies</span><b>{{ data.week.finvry_new }}</b><em>this month</em></div>
+          <div class="wk"><div><span>Tasks done</span><b>{{ data.week.tasks_done }} of {{ data.week.tasks_total }}</b></div><div><span>New {{ $biz }} companies</span><b>{{ data.week.finvry_new }}</b><em>this month</em></div>
             <div><span>Aidi Haven occupancy</span><b>{{ data.week.occupancy !== null ? data.week.occupancy + '%' : '—' }}</b><em>this month</em></div><div><span>Gold held</span><b>{{ data.live.gold.oz }} oz</b><em :class="sign(data.live.gold.today)">{{ arrow(data.live.gold.today) }}{{ short(Math.abs(data.live.gold.today)) }} today</em></div></div></template>
       </section>
     </div>

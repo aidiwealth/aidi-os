@@ -3,11 +3,11 @@
 import { AGREEMENTS } from '~/shared/wm-agreements'
 definePageMeta({ layout: false })
 const a = computed(() => AGREEMENTS[String(useRoute().params.code ?? '')] ?? null)
-useHead({ title: () => (a.value?.title ?? 'Agreement') + ' · Aidi Wealth' })
+useHead({ title: () => (a.value?.title ?? 'Agreement') + ' · Aidi' })
 </script>
 <template>
   <div class="dn">
-    <header class="top"><b>Aidi Wealth</b><a href="#" class="lk" @click.prevent="$router.back()">← Back</a></header>
+    <header class="top"><b>Aidi</b><a href="#" class="lk" @click.prevent="$router.back()">← Back</a></header>
     <article v-if="a" class="doc">
       <span class="ey">Summary · what you're agreeing to</span><h1>{{ a.title }}</h1>
       <p class="in">{{ a.intro }}</p>

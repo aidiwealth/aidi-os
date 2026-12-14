@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 const id = useRoute().params.id as string
 interface Lead { id: string; company: string; contact_name: string | null; contact_email: string | null; contact_phone: string | null; kind: string; country: string | null; source: string; stage: string; plan_code: string | null; seats: number | null; value_monthly_usd: string | null; billing: string; owner_id: string | null; owner: string | null; expected_close: string | null; lost_reason: string | null; notes: string | null; organization_id: string | null; organization_name: string | null }
 interface Ev { id: string; kind: string; body: string | null; from_stage: string | null; to_stage: string | null; created_at: string; by_name: string | null }
@@ -10,7 +11,7 @@ const [__p700_0, __p700_1, __p700_2] = await Promise.all([
 const { data, refresh } = __p700_0
 const { data: plans } = __p700_1
 const { data: staff } = __p700_2
-useHead({ title: () => 'Finvry · ' + (data.value?.lead.company ?? 'Lead') })
+useHead({ title: () => (BIZ + ' · ') + (data.value?.lead.company ?? 'Lead') })
 const STAGES = [['lead', 'Lead'], ['qualified', 'Qualified'], ['demo', 'Demo'], ['proposal', 'Proposal'], ['negotiation', 'Negotiation'], ['won', 'Won'], ['lost', 'Lost']] as const
 const label = (s: string | null) => STAGES.find(([k]) => k === s)?.[1] ?? s ?? ''
 const busy = ref(false); const msg = ref(''); const ok = ref('')
@@ -53,7 +54,7 @@ const EV: Record<string, string> = { note: 'Note', call: 'Call', email: 'Email',
         <div v-if="data.lead.organization_id" class="card cust"><b>Customer</b><NuxtLink :to="'/platform/customers/' + data.lead.organization_id">{{ data.lead.organization_name }} →</NuxtLink></div>
         <form v-else-if="data.lead.stage !== 'lost'" class="card frm2" @submit.prevent="convert">
           <h2>Convert to customer</h2>
-          <p class="hint">Creates their isolated Finvry workspace, invites the first admin, and marks this deal won.</p>
+          <p class="hint">Creates their isolated {{ $biz }} workspace, invites the first admin, and marks this deal won.</p>
           <label class="label">Link name<input v-model="cv.slug" required pattern="[a-z0-9][a-z0-9-]{1,40}"></label>
           <label class="label">Plan<select v-model="cv.plan_code"><option v-for="p in (plans?.plans ?? []).filter((x) => x.active && (x.code.startsWith('company_')))" :key="p.code" :value="p.code">{{ p.name }}</option></select></label>
           <label class="label">Start as<select v-model="cv.status"><option value="trial">Trial</option><option value="active">Active</option></select></label>

@@ -2,12 +2,12 @@
 // The data protection notice for the client's country: what we keep, what the AI reads, what we never collect.
 import { mdRender } from '~/shared/markdown'
 definePageMeta({ layout: false })
-useHead({ title: 'Data protection notice · Aidi Wealth' })
+useHead({ title: 'Data protection notice · Aidi' })
 const { data, error } = await useFetch<{ title: string; md: string }>('/api/w/data-notice')
 </script>
 <template>
   <div class="dn">
-    <header class="top"><b>Aidi Wealth</b><NuxtLink to="/w/start" class="lk">← Back</NuxtLink></header>
+    <header class="top"><b>Aidi</b><NuxtLink to="/w/start" class="lk">← Back</NuxtLink></header>
     <p v-if="error" class="pad">We couldn't load the notice. Please sign in again.</p>
     <article v-else-if="data" class="doc"><h1>{{ data.title }}</h1><div class="md" v-html="mdRender(data.md)" /></article>
   </div>

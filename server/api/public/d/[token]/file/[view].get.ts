@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   if (!v) throw apiError('expired', 'This view has expired. Open the file again.', 410)
   const day = new Date().toISOString().slice(0, 10)
   const src = await getObject(v.storage_key)
-  const out = await tryStampPdf(src, (v.viewer_email || 'Confidential') + ' · ' + day, 'Confidential. Shared by ' + v.company + ' with ' + (v.viewer_email || 'a viewer') + ' on ' + day + ' via Finvry. Do not forward.')
+  const out = await tryStampPdf(src, (v.viewer_email || 'Confidential') + ' · ' + day, 'Confidential. Shared by ' + v.company + ' with ' + (v.viewer_email || 'a viewer') + ' on ' + day + (' via ' + businessName() + '. Do not forward.'))
   const dl = getQuery(event).dl === '1' && l.allow_download
   // A protected PDF can't be stamped: it is sent as it is and the viewer shows the mark over each page.
   if (!out) setHeader(event, 'x-unstamped', '1')

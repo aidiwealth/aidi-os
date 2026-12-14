@@ -120,9 +120,9 @@ async function markDone() { if (!doneFor.value) return; err.value = ''; try { aw
     <AppModal :open="adding" title="Add a reminder" @close="adding = false">
       <form id="addf" class="frm" @submit.prevent="add">
         <label class="label wide">Start from a common filing<select v-model="tpl"><option value="">— Blank —</option>
-          <optgroup v-if="svcTemplates.length" label="Finvry services"><option v-for="(t, i) in svcTemplates" :key="'s' + i" :value="'s' + i">{{ t.label }}</option></optgroup>
+          <optgroup v-if="svcTemplates.length" :label="$biz + ' services'"><option v-for="(t, i) in svcTemplates" :key="'s' + i" :value="'s' + i">{{ t.label }}</option></optgroup>
           <optgroup :label="svcTemplates.length ? 'Other deadlines' : 'Common filings'"><option v-for="(t, i) in TEMPLATES" v-show="(showNg || !t.jurisdiction.startsWith('NG')) && (!svcTemplates.length || !t.jurisdiction.startsWith('US') || t.title.startsWith('Form 1099'))" :key="i" :value="String(i)">{{ t.label }}</option></optgroup></select></label>
-        <div v-if="pickedSvc" class="svh wide"><span>{{ pickedSvc.description }}</span><span>Finvry can file this: <b>{{ svcPrice(pickedSvc) }}</b>. <NuxtLink :to="{ path: '/client/order', query: { service: pickedSvc.code } }">Order it →</NuxtLink></span></div>
+        <div v-if="pickedSvc" class="svh wide"><span>{{ pickedSvc.description }}</span><span>{{ $biz }} can file this: <b>{{ svcPrice(pickedSvc) }}</b>. <NuxtLink :to="{ path: '/client/order', query: { service: pickedSvc.code } }">Order it →</NuxtLink></span></div>
         <label v-if="!company" class="label wide">Entity<select v-model="form.entity_id" required><option v-for="e in entities ?? []" :key="e.id" :value="e.id">{{ e.name }}</option></select></label>
         <label class="label wide">Title<input v-model="form.title" required maxlength="200"></label>
         <label class="label">Type<select v-model="form.category"><option v-for="(l, k) in CAT" :key="k" :value="k">{{ l }}</option></select></label>

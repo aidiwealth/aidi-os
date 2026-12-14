@@ -8,6 +8,6 @@ export default defineEventHandler(async (event) => {
   const was = await accessSettings()
   await asPlatform(() => db().query("INSERT INTO platform.settings (key, value, updated_by, updated_at) VALUES ('access', $1, $2, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()", [JSON.stringify(b.data), staff.userId]))
   await platformAudit(event, staff.userId, 'access_settings', null, { from: was, to: b.data })
-  if (was.mode !== b.data.mode) slack('critical.security', 'Finvry sign-up changed from ' + was.mode.replace('_', '-') + ' to ' + b.data.mode.replace('_', '-'), [['By', staff.email]])
+  if (was.mode !== b.data.mode) slack('critical.security', (businessName() + ' sign-up changed from ') + was.mode.replace('_', '-') + ' to ' + b.data.mode.replace('_', '-'), [['By', staff.email]])
   return { ok: true }
 })

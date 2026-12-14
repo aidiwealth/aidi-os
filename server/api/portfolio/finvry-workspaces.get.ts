@@ -2,6 +2,6 @@
 // to the whole group only.
 export default defineEventHandler(async (event) => {
   await requireRole(event, 'gp')
-  if (String(event.context.entityScope ?? '')) throw apiError('forbidden', 'Linking Finvry workspaces needs access to the whole group.', 403)
+  if (String(event.context.entityScope ?? '')) throw apiError('forbidden', ('Linking ' + businessName() + ' workspaces needs access to the whole group.'), 403)
   return finvryWorkspaces(String(getQuery(event).q ?? ''))
 })

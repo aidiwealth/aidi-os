@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { PLAN_FEATS } from '~/shared/plans'
 import { currencyForCountry, isNigeria } from '~/shared/countries'
+const BIZ = useNuxtApp().$biz
 // Company settings with a side menu: Company, Notifications, Plan & billing, Team.
 interface P { code: string; name: string; description: string; seat_limit: number | null; usd: number | null; ngn: number | null; ai_s?: number | null; ai_w?: number | null; usd_year?: number | null; ngn_year?: number | null }
 interface D { reporting_currency?: string; name: string; website: string; country: string; currency: string; entity_type: string; state: string; notify_emails: string[]; plan: string; price?: { list: number; interval: string; free: boolean; override: unknown } | null; billing?: { cycles: 'monthly' | 'annual' | 'both'; annual_discount_pct: number }; cycle?: 'month' | 'year'; status: string; trial_ends_at: string | null; trial_used: boolean; plans: P[]; members: number; types: Record<string, string>; states: string[] }
 const { data, refresh } = await useFetch<D>('/api/company/profile', { key: 'company-profile' })
 useHead({ title: 'Settings' })
 const route = useRoute(); const router = useRouter()
-const SECTIONS = [['company', 'Company', 'Name, legal form, country and currency'], ['sharing', 'Branding & sharing', 'Logo, colours, address, watermark, NDA'], ['ai', 'AI usage', 'Session and weekly limits, credits'], ['api', 'Data API', 'Keys to connect your own systems'], ['notifications', 'Notifications', 'Who gets emails from Finvry'], ['plan', 'Plan & billing', 'Plan, wallet and invoices']] as const
+const SECTIONS = [['company', 'Company', 'Name, legal form, country and currency'], ['sharing', 'Branding & sharing', 'Logo, colours, address, watermark, NDA'], ['ai', 'AI usage', 'Session and weekly limits, credits'], ['api', 'Data API', 'Keys to connect your own systems'], ['notifications', 'Notifications', ('Who gets emails from ' + BIZ)], ['plan', 'Plan & billing', 'Plan, wallet and invoices']] as const
 const sec = computed(() => (SECTIONS.find(([k]) => k === route.query.s)?.[0] ?? 'company'))
 const go = (k: string) => router.replace({ query: { s: k } })
 // Plan & billing: the plan, the wallet and Finvry's invoices, each a tab (?b=).
@@ -61,7 +62,7 @@ const ORD = ['company_free', 'company_startup', 'company_medium', 'company_scale
         <div v-else-if="sec === 'api'"><ApiKeys /></div>
         <div v-else-if="sec === 'notifications'" class="card frm">
           <h2>Notifications</h2>
-          <p class="muted wide">Where Finvry sends emails. Leave empty to email your admins.</p>
+          <p class="muted wide">Where {{ $biz }} sends emails. Leave empty to email your admins.</p>
           <div class="wide chips"><span v-for="(e, i) in emails" :key="e" class="chip">{{ e }}<button type="button" aria-label="Remove" @click="emails.splice(i, 1)">×</button></span><span v-if="!emails.length" class="muted">Your admins</span></div>
           <div class="wide add"><input v-model="newEmail" type="email" placeholder="name@company.com" @keydown.enter.prevent="addEmail"><button type="button" class="btn secondary" @click="addEmail">Add</button></div>
           <div class="wide"><button class="btn" type="button" :disabled="busy" @click="saveEmails">Save</button></div>

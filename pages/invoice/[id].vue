@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // A Finvry subscription invoice, laid out like the Telroi invoice. For Aidi platform staff and admins of the invoiced workspace.
-import { legalFooter, FINVRY_TAGLINE, finvryEmail, finvryAddress } from '~/shared/invoice-brand'
+import { legalFooter, bizTagline, finvryEmail, finvryAddress } from '~/shared/invoice-brand'
+// Aidi Business invoices once renamed: the Aidi mark with "Business", and the seller's own details.
+const rn = useNuxtApp().$biz === 'Aidi Business'
 definePageMeta({ layout: false })
-const legal = legalFooter(null)
+const legal = legalFooter(null, rn)
 const id = useRoute().params.id as string
 interface I { number: string; customer: string; issue_date: string; due_date: string; period_start: string | null; period_end: string | null; currency: string; lines: { description: string; quantity: number; unit_amount: number; amount: number }[]; amount: string; status: string; overdue: boolean; paid_at: string | null; bill_to: { name: string; email: string; address?: string } }
 const { data, error } = await useFetch<{ invoice: I; issuer: { issuer_name: string; issuer_address: string; issuer_email: string; payment_instructions: string }; payUrl: string | null }>('/api/billing/invoices/' + id)
@@ -21,7 +23,7 @@ const back = () => (history.length > 1 ? history.back() : navigateTo('/settings'
       <div class="bar noprint"><button type="button" class="btn secondary" @click="back">← Back</button><span /><button type="button" class="btn secondary" @click="doPrint">Download PDF</button><a v-if="data.payUrl && data.invoice.status !== 'paid'" :href="data.payUrl" class="btn">Pay now</a></div>
       <article class="ti">
         <header class="hd">
-          <div><div class="logo"><img src="/brand/finvry-logo.svg" alt="Finvry" class="fvimg"></div><h1>{{ FINVRY_TAGLINE }}</h1><p class="pre">{{ finvryAddress(data.issuer.issuer_address) }}</p><p>{{ finvryEmail(data.issuer.issuer_email) }}</p><p>finvry.com</p></div>
+          <div><div class="logo"><span v-if="rn" class="aw bzl" aria-label="Aidi Business"><AidiWordmark /><b>Business</b></span><img v-else src="/brand/finvry-logo.svg" :alt="$biz" class="fvimg"></div><h1>{{ bizTagline(rn) }}</h1><p class="pre">{{ finvryAddress(data.issuer.issuer_address, rn) }}</p><p>{{ finvryEmail(data.issuer.issuer_email, rn) }}</p><p v-if="!rn">finvry.com</p></div>
           <div class="rt"><span class="lb">Invoice</span><b class="no">{{ data.invoice.number }}</b>
             <span class="chip" :class="data.invoice.overdue ? 'over' : data.invoice.status">{{ data.invoice.status === 'paid' ? 'Paid ' + short(data.invoice.paid_at) : data.invoice.status === 'void' ? 'Void' : (data.invoice.overdue ? 'Overdue · ' : 'Due ') + short(data.invoice.due_date) }}</span></div>
         </header>
@@ -62,4 +64,5 @@ const back = () => (history.length > 1 ? history.back() : navigateTo('/settings'
 @media (max-width: 760px) { .ti { padding: 26px 20px; } .hd { flex-direction: column; } .rt { align-items: flex-start; text-align: left; } .info { grid-template-columns: 1fr; } .tot { width: 100%; } }
 @media print { .page { background: #fff; padding: 0; } .ti { border: 0; padding: 0; } .noprint { display: none; } }
 .legal { margin: 30px 0 0; padding-top: 16px; border-top: 1px solid var(--c-rule); font-size: 12px; color: var(--c-muted); text-align: center; }
+.bzl { display: inline-flex !important; align-items: center; gap: 7px; width: auto !important; } .bzl :deep(svg) { width: 80px; height: auto; } .bzl b { font-size: 1.2rem; font-weight: 600; color: var(--c-navy); letter-spacing: -0.01em; }
 </style>

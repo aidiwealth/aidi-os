@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 const id = useRoute().params.id as string
 interface D { call: { id: string; fund_id: string; fund: string; currency: string; kind: string; number: number; purpose: string | null; total_amount: string; due_date: string; status: string; required_approvals: number; created_by: string | null; sent_at: string | null }
   lines: { id: string; lp_id: string; name: string; email: string | null; amount: string; paid_amount: string; paid_on: string | null }[]; approvals: { user_id: string; name: string; decided_at: string }[]; iAmGp: boolean; iApproved: boolean }
@@ -9,10 +10,10 @@ useHead({ title: () => title.value || 'Notice' })
 const msg = ref(''); const ok = ref(''); const busy = ref(false)
 function err(e: unknown) { return (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Something went wrong.' }
 async function act(action: string) {
-  if (action === 'send' && !await askConfirm('Mark ' + title.value + ' as sent? LPs get a Finvry update if that is switched on for this fund.')) return
+  if (action === 'send' && !await askConfirm('Mark ' + title.value + (' as sent? LPs get a ' + BIZ + ' update if that is switched on for this fund.'))) return
   if (action === 'cancel' && !await askConfirm('Cancel ' + title.value + '?')) return
   busy.value = true; msg.value = ''; ok.value = ''
-  try { const r = await $fetch<{ notices?: number; lps?: number }>('/api/funds/calls/' + id + '/action', { method: 'POST', body: { action } }); ok.value = action === 'send' ? 'Marked as sent. ' + r.notices + ' of ' + r.lps + ' LPs were emailed a Finvry update.' : 'Done.'; await refresh() }
+  try { const r = await $fetch<{ notices?: number; lps?: number }>('/api/funds/calls/' + id + '/action', { method: 'POST', body: { action } }); ok.value = action === 'send' ? 'Marked as sent. ' + r.notices + ' of ' + r.lps + (' LPs were emailed a ' + BIZ + ' update.') : 'Done.'; await refresh() }
   catch (e) { msg.value = err(e) } finally { busy.value = false }
 }
 const pay = reactive<Record<string, { amount: string; on: string }>>({})

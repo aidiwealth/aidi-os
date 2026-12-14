@@ -29,7 +29,7 @@ This Service Level Agreement (the **"Agreement"**) is made on **{{effective_date
 
 ## 1. The services
 
-We will provide the services below (the **"Services"**) for **{{company}}**, as ordered through Finvry:
+We will provide the services below (the **"Services"**) for **{{company}}**, as ordered through ${businessName()}:
 
 {{services}}
 
@@ -39,18 +39,18 @@ Total due now: **{{total}}**. Client notes: {{notes}}
 
 - **Acknowledgement:** we confirm every new order within one (1) business day.
 - **Start of work:** we start within two (2) business days after the later of payment and receipt of all information and documents we ask for.
-- **Updates:** every status change, message and document is posted on the request in Finvry, and we email you when it moves.
+- **Updates:** every status change, message and document is posted on the request in ${businessName()}, and we email you when it moves.
 - **Messages:** we reply to messages within one (1) business day.
 - **Filings with deadlines:** we submit before the official deadline when we receive complete information at least ten (10) business days before it. Information received later is filed as soon as reasonably possible, and we tell you about any late-filing risk.
 - **Government and third-party timing:** processing times of government agencies, registered agents, banks and other third parties are outside our control and are not covered by these service levels.
 
 ## 3. Your responsibilities
 
-You will (a) give us complete, accurate and timely information and documents; (b) tell us promptly about any change that affects the Services; (c) review drafts and filings we share and raise any correction within five (5) business days; and (d) keep your Finvry account secure. We rely on the information you give us and are not responsible for errors caused by inaccurate or late information.
+You will (a) give us complete, accurate and timely information and documents; (b) tell us promptly about any change that affects the Services; (c) review drafts and filings we share and raise any correction within five (5) business days; and (d) keep your ${businessName()} account secure. We rely on the information you give us and are not responsible for errors caused by inaccurate or late information.
 
 ## 4. Fees, renewals and refunds
 
-Fees are as shown above and on your invoice; taxes apply where required. Recurring services (such as a registered agent or virtual office) renew automatically each period from your Finvry wallet or saved card until you cancel before the renewal date. You may cancel an order for a full refund before work starts, less any government or third-party fees already paid. Once a filing has been submitted, or a third-party fee has been paid, that part of the fee is non-refundable.
+Fees are as shown above and on your invoice; taxes apply where required. Recurring services (such as a registered agent or virtual office) renew automatically each period from your ${businessName()} wallet or saved card until you cancel before the renewal date. You may cancel an order for a full refund before work starts, less any government or third-party fees already paid. Once a filing has been submitted, or a third-party fee has been paid, that part of the fee is non-refundable.
 
 ## 5. Scope
 
@@ -58,7 +58,7 @@ We provide filing, formation, compliance and administrative services. Unless a l
 
 ## 6. Confidentiality and data
 
-Each party keeps the other's confidential information confidential and uses it only for this Agreement. We handle personal data as set out in the Finvry Data Privacy Agreement, which forms part of this Agreement.
+Each party keeps the other's confidential information confidential and uses it only for this Agreement. We handle personal data as set out in the ${businessName()} Data Privacy Agreement, which forms part of this Agreement.
 
 ## 7. Liability
 
@@ -74,23 +74,23 @@ This Agreement starts on the Effective Date and continues until the Services are
 
 ## 10. Electronic signature
 
-The parties agree that this Agreement may be signed electronically under {{esign_law}}, and that an electronic signature (typed, drawn or uploaded) is as binding as a handwritten one. This Agreement, the order and the Finvry Terms of Service are the entire agreement on its subject matter.
+The parties agree that this Agreement may be signed electronically under {{esign_law}}, and that an electronic signature (typed, drawn or uploaded) is as binding as a handwritten one. This Agreement, the order and the ${businessName()} Terms of Service are the entire agreement on its subject matter.
 
-**For {{provider}}** — accepted on placing this order through Finvry.
+**For {{provider}}** — accepted on placing this order through ${businessName()}.
 
 **For {{client}}** — {{signer_name}}, signed electronically (see the signature certificate).`
 
-const TERMS = (ng: boolean) => `# Finvry Terms of Service
+const TERMS = (ng: boolean) => `# ${businessName()} Terms of Service
 
-These Terms of Service (the **"Terms"**) are an agreement made on **{{effective_date}}** between **{{provider}}**, {{provider_address}} (**"Finvry"**, **"we"** or **"us"**), and **{{client}}** (the **"Customer"**), accepted by **{{signer_name}}** ({{signer_email}}), who confirms they are at least eighteen (18) years old and authorised to bind the Customer.
+These Terms of Service (the **"Terms"**) are an agreement made on **{{effective_date}}** between **{{provider}}**, {{provider_address}} (**"${businessName()}"**, **"we"** or **"us"**), and **{{client}}** (the **"Customer"**), accepted by **{{signer_name}}** ({{signer_email}}), who confirms they are at least eighteen (18) years old and authorised to bind the Customer.
 
 ## 1. The service
 
-Finvry is software for companies and founders: financial reporting, investor updates and pages, decks, data rooms, compliance calendars, documents, and optional services (company formation, filings, registered agent, virtual office and managed fundraising) delivered by our team. Some features depend on your plan.
+${businessName()} is software for companies and founders: financial reporting, investor updates and pages, decks, data rooms, compliance calendars, documents, and optional services (company formation, filings, registered agent, virtual office and managed fundraising) delivered by our team. Some features depend on your plan.
 
 ## 2. Your account
 
-You are responsible for the accuracy of your account details, for keeping sign-in codes and devices secure, and for everything done under your account. Tell us at once at {{provider_email}} if you suspect unauthorised use. You may invite team members; you are responsible for their use of Finvry.
+You are responsible for the accuracy of your account details, for keeping sign-in codes and devices secure, and for everything done under your account. Tell us at once at {{provider_email}} if you suspect unauthorised use. You may invite team members; you are responsible for their use of ${businessName()}.
 
 ## 3. Plans, billing and renewals
 
@@ -98,11 +98,11 @@ Paid plans are billed ${ng ? 'in Nigerian naira' : 'in US dollars'} monthly or y
 
 ## 4. Your data
 
-You own the data and files you put into Finvry (**"Customer Data"**). You grant us a limited licence to host, process and display Customer Data only to provide and improve the service, as set out in the Data Privacy Agreement. You are responsible for having the right to upload Customer Data and for anything you choose to publish, such as an investor page, deck link or update.
+You own the data and files you put into ${businessName()} (**"Customer Data"**). You grant us a limited licence to host, process and display Customer Data only to provide and improve the service, as set out in the Data Privacy Agreement. You are responsible for having the right to upload Customer Data and for anything you choose to publish, such as an investor page, deck link or update.
 
 ## 5. Acceptable use
 
-You will not use Finvry to break the law; upload malware; infringe others' rights; send spam; mislead investors; probe, scrape or overload the service; or resell it without our written permission. We may suspend accounts that do, after notice where reasonable.
+You will not use ${businessName()} to break the law; upload malware; infringe others' rights; send spam; mislead investors; probe, scrape or overload the service; or resell it without our written permission. We may suspend accounts that do, after notice where reasonable.
 
 ## 6. AI features
 
@@ -114,7 +114,7 @@ Payments, email delivery, bank connections and similar functions are provided by
 
 ## 8. Intellectual property
 
-Finvry, its software, design and content belong to us and our licensors. These Terms give you a right to use the service during your subscription; they do not transfer ownership. Feedback you give us may be used freely.
+${businessName()}, its software, design and content belong to us and our licensors. These Terms give you a right to use the service during your subscription; they do not transfer ownership. Feedback you give us may be used freely.
 
 ## 9. Confidentiality
 
@@ -122,7 +122,7 @@ Each party keeps the other's non-public information confidential, uses it only u
 
 ## 10. Warranties and disclaimers
 
-We will provide the service with reasonable skill and care. Otherwise, and to the extent the law allows, Finvry is provided "as is" without other warranties. Finvry does not give legal, tax, accounting or investment advice, and nothing in the service is an offer of securities.
+We will provide the service with reasonable skill and care. Otherwise, and to the extent the law allows, ${businessName()} is provided "as is" without other warranties. ${businessName()} does not give legal, tax, accounting or investment advice, and nothing in the service is an offer of securities.
 
 ## 11. Limitation of liability
 
@@ -138,7 +138,7 @@ You may close your account at any time. We may suspend or end access for materia
 
 ## 14. Changes
 
-We may update these Terms. We will give at least thirty (30) days' notice of material changes by email or in the app; continuing to use Finvry after that means you accept them.
+We may update these Terms. We will give at least thirty (30) days' notice of material changes by email or in the app; continuing to use ${businessName()} after that means you accept them.
 
 ## 15. Governing law and disputes
 
@@ -148,9 +148,9 @@ ${ng ? NG_LAW.replace('This Agreement', 'These Terms') : US_LAW.replace('This Ag
 
 You agree that accepting these Terms electronically under ${ng ? NG_ESIGN : US_ESIGN} is as binding as a handwritten signature. Notices to us go to {{provider_email}}; notices to you go to the email on your account.`
 
-const PRIVACY_US = `# Finvry Data Privacy Agreement
+const PRIVACY_US = `# ${businessName()} Data Privacy Agreement
 
-This Data Privacy Agreement (the **"Privacy Agreement"**) is made on **{{effective_date}}** between **{{provider}}**, {{provider_address}} (**"Finvry"**, **"we"** or **"us"**), and **{{client}}** (the **"Customer"**), accepted by **{{signer_name}}** ({{signer_email}}). It explains how we collect, use, share and protect personal information, and your rights under the California Consumer Privacy Act as amended by the California Privacy Rights Act (**"CCPA"**), other applicable US state privacy laws, and US federal law.
+This Data Privacy Agreement (the **"Privacy Agreement"**) is made on **{{effective_date}}** between **{{provider}}**, {{provider_address}} (**"${businessName()}"**, **"we"** or **"us"**), and **{{client}}** (the **"Customer"**), accepted by **{{signer_name}}** ({{signer_email}}). It explains how we collect, use, share and protect personal information, and your rights under the California Consumer Privacy Act as amended by the California Privacy Rights Act (**"CCPA"**), other applicable US state privacy laws, and US federal law.
 
 ## 1. Information we collect
 
@@ -162,7 +162,7 @@ This Data Privacy Agreement (the **"Privacy Agreement"**) is made on **{{effecti
 
 ## 2. How we use it
 
-To provide and secure Finvry and the services you order; to bill you; to send service, security and account messages; to provide support; to improve the product; and to meet legal obligations. We send marketing email only with your permission and you can unsubscribe at any time.
+To provide and secure ${businessName()} and the services you order; to bill you; to send service, security and account messages; to provide support; to improve the product; and to meet legal obligations. We send marketing email only with your permission and you can unsubscribe at any time.
 
 ## 3. Sharing
 
@@ -190,7 +190,7 @@ We operate in the United States and Nigeria and may process information in eithe
 
 ## 9. Children
 
-Finvry is for businesses and is not directed to children under sixteen (16). We do not knowingly collect their information.
+${businessName()} is for businesses and is not directed to children under sixteen (16). We do not knowingly collect their information.
 
 ## 10. Your role as a business customer
 
@@ -198,11 +198,11 @@ For personal information about your investors, employees or contacts that you up
 
 ## 11. Changes and contact
 
-We will give at least thirty (30) days' notice of material changes. Questions or complaints: {{provider_email}}, {{provider_address}}. This Privacy Agreement is governed by the laws of the State of California and applicable US federal law, and forms part of the Finvry Terms of Service. You accept it electronically under ${US_ESIGN}.`
+We will give at least thirty (30) days' notice of material changes. Questions or complaints: {{provider_email}}, {{provider_address}}. This Privacy Agreement is governed by the laws of the State of California and applicable US federal law, and forms part of the ${businessName()} Terms of Service. You accept it electronically under ${US_ESIGN}.`
 
-const PRIVACY_NG = `# Finvry Data Privacy Agreement (Nigeria)
+const PRIVACY_NG = `# ${businessName()} Data Privacy Agreement (Nigeria)
 
-This Data Privacy Agreement (the **"Privacy Agreement"**) is made on **{{effective_date}}** between **{{provider}}**, {{provider_address}} (**"Finvry"**, **"we"** or **"us"**), the data controller, and **{{client}}** (the **"Customer"**), accepted by **{{signer_name}}** ({{signer_email}}). It is made under the Nigeria Data Protection Act 2023 (**"NDPA"**) and the regulations and guidance of the Nigeria Data Protection Commission (**"NDPC"**).
+This Data Privacy Agreement (the **"Privacy Agreement"**) is made on **{{effective_date}}** between **{{provider}}**, {{provider_address}} (**"${businessName()}"**, **"we"** or **"us"**), the data controller, and **{{client}}** (the **"Customer"**), accepted by **{{signer_name}}** ({{signer_email}}). It is made under the Nigeria Data Protection Act 2023 (**"NDPA"**) and the regulations and guidance of the Nigeria Data Protection Commission (**"NDPC"**).
 
 ## 1. Personal data we process
 
@@ -214,7 +214,7 @@ This Data Privacy Agreement (the **"Privacy Agreement"**) is made on **{{effecti
 
 ## 2. Lawful bases and purposes
 
-We process personal data (a) to perform our contract with you and deliver the services you order; (b) to comply with legal obligations, including tax and record-keeping; (c) for our legitimate interests in securing and improving Finvry, where those interests are not overridden by your rights; and (d) with your consent, for marketing, which you may withdraw at any time without affecting earlier processing.
+We process personal data (a) to perform our contract with you and deliver the services you order; (b) to comply with legal obligations, including tax and record-keeping; (c) for our legitimate interests in securing and improving ${businessName()}, where those interests are not overridden by your rights; and (d) with your consent, for marketing, which you may withdraw at any time without affecting earlier processing.
 
 ## 3. Sharing
 
@@ -242,18 +242,18 @@ For personal data about your investors, employees or contacts that you upload, y
 
 ## 9. Children
 
-Finvry is for businesses and is not directed to children. We do not knowingly process children's personal data.
+${businessName()} is for businesses and is not directed to children. We do not knowingly process children's personal data.
 
 ## 10. Changes, law and contact
 
-We will give at least thirty (30) days' notice of material changes. This Privacy Agreement is governed by the laws of the Federal Republic of Nigeria and forms part of the Finvry Terms of Service. Questions or complaints: {{provider_email}}, {{provider_address}}. You accept it electronically under ${NG_ESIGN}.`
+We will give at least thirty (30) days' notice of material changes. This Privacy Agreement is governed by the laws of the Federal Republic of Nigeria and forms part of the ${businessName()} Terms of Service. Questions or complaints: {{provider_email}}, {{provider_address}}. You accept it electronically under ${NG_ESIGN}.`
 
 export const AGREEMENT_DEFAULTS: Record<AgreementCode, { title: string; body: string }> = {
   sla: { title: 'Service Level Agreement', body: SLA },
-  terms_us: { title: 'Finvry Terms of Service', body: TERMS(false) },
-  terms_ng: { title: 'Finvry Terms of Service (Nigeria)', body: TERMS(true) },
-  privacy_us: { title: 'Finvry Data Privacy Agreement', body: PRIVACY_US },
-  privacy_ng: { title: 'Finvry Data Privacy Agreement (Nigeria)', body: PRIVACY_NG }
+  terms_us: { title: (businessName() + ' Terms of Service'), body: TERMS(false) },
+  terms_ng: { title: (businessName() + ' Terms of Service (Nigeria)'), body: TERMS(true) },
+  privacy_us: { title: (businessName() + ' Data Privacy Agreement'), body: PRIVACY_US },
+  privacy_ng: { title: (businessName() + ' Data Privacy Agreement (Nigeria)'), body: PRIVACY_NG }
 }
 
 export async function agreementTemplate(code: AgreementCode): Promise<{ code: AgreementCode; title: string; body: string; version: number; custom: boolean; updated_at: string | null }> {
@@ -277,7 +277,7 @@ export async function agreementProvider(ng: boolean): Promise<{ provider: string
   const op = await operatorOrgId()
   const s = (await asPlatform(() => db().query<{ name: string; b: Record<string, { issuer?: string; address?: string; email?: string }> | null }>("SELECT name, settings->'cs_billing' AS b FROM core.organizations WHERE id = $1", [op]))).rows[0]
   const r = (ng ? s?.b?.ng : s?.b?.us) ?? {}
-  return { provider: r.issuer || 'Finvry, a product of TAGroup', provider_address: (r.address || 'San Jose, California, United States').replace(/\s*,?\s*\n\s*/g, ', ').replace(/,(\s*,)+/g, ','), provider_email: r.email || 'hello@finvry.com' }
+  return { provider: r.issuer || (businessName() + ', a product of TAGroup'), provider_address: (r.address || 'San Jose, California, United States').replace(/\s*,?\s*\n\s*/g, ', ').replace(/,(\s*,)+/g, ','), provider_email: r.email || 'hello@finvry.com' }
 }
 
 const fmtDay = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -325,9 +325,10 @@ export async function signedAgreementPdf(input: { title: string; md: string; com
   const base = await legalPdf(input.company, [{ title: input.title, md: input.md }, ...(input.extra ?? [])])
   const hash = createHash('sha256').update(base).digest('hex')
   const pdf = await PDFDocument.load(base), reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold)
-  // Finvry logo at the top of every page.
-  const lg = LOGO_PNG.finvry, logo = await pdf.embedPng(Buffer.from(lg.b64, 'base64')), lh = 18, lw = lh * lg.w / lg.h
-  const stamp = (pg: ReturnType<typeof pdf.addPage>) => pg.drawImage(logo, { x: 72, y: 792 - 50, width: lw, height: lh })
+  // The product logo at the top of every page: Finvry, or the Aidi mark with "Business".
+  const rn = businessRenamed()
+  const lg = LOGO_PNG[rn ? 'aidi' : 'finvry'], logo = await pdf.embedPng(Buffer.from(lg.b64, 'base64')), lh = 18, lw = lh * lg.w / lg.h
+  const stamp = (pg: ReturnType<typeof pdf.addPage>) => { pg.drawImage(logo, { x: 72, y: 792 - 50, width: lw, height: lh }); if (rn) pg.drawText('Business', { x: 72 + lw + 5, y: 792 - 45, size: 10, font: bold, color: rgb(0.05, 0.1, 0.18) }) }
   for (const pg of pdf.getPages()) stamp(pg)
   const p = pdf.addPage([612, 792]), ink = rgb(0.1, 0.1, 0.12), clean = (s: string) => s.replace(/[^\x20-\x7E]/g, '')
   stamp(p)

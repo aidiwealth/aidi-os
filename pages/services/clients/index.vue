@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 useHead({ title: 'Clients' })
 interface C { id: string; name: string; kind: string; contact_name: string; email: string; country: string | null; status: string; companies: number; open_jobs: number; unpaid: number }
 const { data } = await useFetch<C[]>('/api/services/clients/list')
@@ -17,7 +18,7 @@ const isAdmin = computed(() => !!meM.value?.roles.includes('admin'))
 const preview = ref<{ client: string; already: boolean; users: string[] }[] | null>(null); const moveMsg = ref('')
 async function move(dry: boolean) {
   moveMsg.value = ''
-  try { const r = await $fetch<{ clients: { client: string; already: boolean; users: string[] }[] }>('/api/services/finvry-move', { method: 'POST', body: { dry_run: dry } }); preview.value = dry ? r.clients : null; if (!dry) moveMsg.value = 'Moved. ' + r.clients.filter((c) => !c.already).length + ' client(s) now have a Finvry account.' }
+  try { const r = await $fetch<{ clients: { client: string; already: boolean; users: string[] }[] }>('/api/services/finvry-move', { method: 'POST', body: { dry_run: dry } }); preview.value = dry ? r.clients : null; if (!dry) moveMsg.value = 'Moved. ' + r.clients.filter((c) => !c.already).length + (' client(s) now have a ' + BIZ + ' account.') }
   catch (e) { moveMsg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not move clients.' }
 }
 </script>
@@ -25,9 +26,9 @@ async function move(dry: boolean) {
 <template>
   <section v-if="data">
     <CsNav />
-    <div v-if="isAdmin" class="card move"><div><b>Move clients to Finvry</b><span>Each client gets a free Finvry company account and its contacts become users. No emails are sent; they sign in at app.finvry.com with their email.</span></div>
+    <div v-if="isAdmin" class="card move"><div><b>Move clients to {{ $biz }}</b><span>Each client gets a free {{ $biz }} company account and its contacts become users. No emails are sent; they sign in at app.finvry.com with their email.</span></div>
       <div class="row"><button class="btn secondary" type="button" @click="move(true)">Preview</button><button class="btn" type="button" :disabled="!preview" @click="move(false)">Move {{ preview ? preview.filter((c) => !c.already).length : '' }}</button></div>
-      <ul v-if="preview" class="mv"><li v-for="c in preview" :key="c.client">{{ c.client }} — {{ c.already ? 'already on Finvry' : c.users.join(', ') }}</li></ul><p v-if="moveMsg" class="ok">{{ moveMsg }}</p></div>
+      <ul v-if="preview" class="mv"><li v-for="c in preview" :key="c.client">{{ c.client }} — {{ c.already ? ('already on ' + $biz) : c.users.join(', ') }}</li></ul><p v-if="moveMsg" class="ok">{{ moveMsg }}</p></div>
     <div class="head"><h1>Clients</h1><div class="row"><input v-model="q" placeholder="Search clients" aria-label="Search"><button class="btn" type="button" @click="adding = !adding">{{ adding ? 'Close' : 'Add client' }}</button></div></div>
     <form v-if="adding" class="card frm" @submit.prevent="add">
       <label class="label">Client name<input v-model="f.name" required maxlength="200" placeholder="Company or person"></label>

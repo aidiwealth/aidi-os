@@ -29,7 +29,7 @@ function hide() { hidden.value = true; try { localStorage.setItem('finvry-setup-
       <div class="qa"><NuxtLink v-if="fin" to="/financials" class="btn">Add financials</NuxtLink><NuxtLink v-if="canPath('/client/order')" to="/client/order" class="btn secondary">Order a service</NuxtLink></div></div>
 
     <div v-if="steps.length && nextStep && !hidden" class="onb">
-      <div class="orow"><div class="ohead"><b>Set up Finvry</b><span>{{ done }} of {{ steps.length }} done</span><div class="obar"><i :style="{ width: Math.round((done / steps.length) * 100) + '%' }" /></div></div>
+      <div class="orow"><div class="ohead"><b>Set up {{ $biz }}</b><span>{{ done }} of {{ steps.length }} done</span><div class="obar"><i :style="{ width: Math.round((done / steps.length) * 100) + '%' }" /></div></div>
         <div class="onext"><span class="ol">Next</span><b>{{ nextStep.label }}</b><p v-if="nextStep.desc">{{ nextStep.desc }}</p></div>
         <div class="oacts"><NuxtLink :to="nextStep.to" class="btn sm">{{ nextStep.cta ?? 'Start' }} →</NuxtLink><button type="button" class="lk" :aria-expanded="allSteps" @click="allSteps = !allSteps">{{ allSteps ? 'Fewer' : 'All steps' }}</button><button type="button" class="lk" @click="hide">Hide</button></div></div>
       <ol v-if="allSteps" class="olist"><li v-for="st in steps" :key="st.label" :class="{ ok: st.done }"><span>{{ st.done ? '✓' : '' }}</span><NuxtLink v-if="!st.done" :to="st.to">{{ st.label }}</NuxtLink><template v-else>{{ st.label }}</template></li></ol>

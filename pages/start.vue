@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { isNigeria, MARKETS, localCardCountry, LOCAL_CARD_NOTE } from '~/shared/countries'
 import { PLAN_FEATS } from '~/shared/plans'
+const BIZ = useNuxtApp().$biz
 // Finvry sign-up: you, your company and country, a plan (naira for Nigeria, dollars elsewhere), then the emailed code.
 // While sign-up is by invitation, this page is the request-access form, unless the link carries an invitation or the
 // person has a partner or community code.
 definePageMeta({ layout: false })
-useHead({ title: 'Create your Finvry account' })
+useHead({ title: ('Create your ' + BIZ + ' account') })
 const brand = useBrand()
 interface Plan { code: string; name: string; description: string; seat_limit: number | null; usd: number | null; ngn: number | null; usd_year: number | null; ngn_year: number | null }
 const inviteTok = String(useRoute().query.invite ?? '')
@@ -20,7 +21,7 @@ const market = ref<string>('United States')
 watch(market, (m) => { if (m !== 'Other') f.country = m; else if (MARKETS.some((x) => x.name === f.country)) f.country = '' })
 const cardNote = computed(() => localCardCountry(f.country))
 const setup = computed(() => isNigeria(f.country)
-  ? ['Billed in naira (₦), with card, transfer or your Finvry wallet', 'Nigerian company services and filings, priced in naira, plus US company formation', 'Filing reminders for Nigerian companies']
+  ? [('Billed in naira (₦), with card, transfer or your ' + BIZ + ' wallet'), 'Nigerian company services and filings, priced in naira, plus US company formation', 'Filing reminders for Nigerian companies']
   : /^united states$/i.test(f.country)
     ? ['Billed in US dollars', 'US company services: formation, EIN, registered agent and state filings', 'Delaware and state filing reminders']
     : ['Billed in US dollars — pay with your local card; our payment processor converts', 'US company services: form a Delaware or Wyoming company, EIN, registered agent', 'Investor tools work the same in every country'])
@@ -84,7 +85,7 @@ const gated = computed(() => (data.value?.mode ?? 'open') !== 'open' && !inv.val
       <p class="legal"><a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="https://finvry.com">finvry.com</a></p>
     </aside>
     <main class="pane">
-      <div v-if="brand.key !== 'finvry'" class="form"><h1>Create an account</h1><p class="hint">Sign-up is on Finvry. <a href="https://app.finvry.com/start">Go to app.finvry.com/start →</a></p></div>
+      <div v-if="brand.key !== 'finvry'" class="form"><h1>Create an account</h1><p class="hint">Sign-up is on {{ $biz }}. <a href="https://app.finvry.com/start">Go to app.finvry.com/start →</a></p></div>
       <div v-else class="form">
         <div class="prog"><span>Step {{ step }} of 4</span><i><b :style="{ width: Math.max(6, pct) + '%' }" /></i></div>
         <form v-if="step === 1" id="st1" :class="{ gate: !humanReady }" @submit.prevent="next"><h1>Create your account</h1><p class="hint">{{ inv ? 'Welcome, ' + inv.name.split(' ')[0] + '. Your details are filled in from your request.' : 'Every plan starts with a 14-day free trial.' }}</p>
@@ -111,12 +112,12 @@ const gated = computed(() => (data.value?.mode ?? 'open') !== 'open' && !inv.val
             <template v-else><label class="fl">Partner code<span class="pcr"><input v-model="pc.code" maxlength="40" placeholder="e.g. ACME-7KQ2" @input="pc.ok = null; pc.err = ''"><button type="button" class="pcbtn" :disabled="pc.busy || pc.code.trim().length < 4" @click="checkCode">{{ pc.busy ? 'Checking…' : 'Apply' }}</button></span></label>
               <p v-if="pc.ok" class="pcok">✓ {{ pc.ok.pct }}% off your plan{{ pc.ok.months ? ' for ' + pc.ok.months + ' months' : '' }} from {{ pc.ok.partner }}.</p><p v-else-if="pc.err" class="error">{{ pc.err }}</p>
               <p class="hint sm">See partners at <a href="/partners" target="_blank">app.finvry.com/partners</a>. Ask your partner for the code.</p></template></div>
-          <div class="agb"><b>Sign our agreements</b><p class="hint">Our Terms of Service and Data Privacy Agreement{{ isNigeria(f.country) ? ' under Nigerian law' : ' under California and US federal law' }}. A signed copy goes to your email and your Finvry Documents.</p>
+          <div class="agb"><b>Sign our agreements</b><p class="hint">Our Terms of Service and Data Privacy Agreement{{ isNigeria(f.country) ? ' under Nigerian law' : ' under California and US federal law' }}. A signed copy goes to your email and your {{ $biz }} Documents.</p>
             <ClientOnly><AgreementSign v-if="agDocs.length" v-model="agree" compact title="" md="" :docs="agDocs" /></ClientOnly><p v-if="!agDocs.length" class="hint">Loading the agreements…</p></div>
           <button class="go" type="submit" :disabled="busy || !agreed">{{ busy ? 'Creating your account…' : 'Create account' }}</button><button class="back" type="button" @click="step--">← Back</button></form>
         <form v-else @submit.prevent="verify"><h1>Check your email</h1><p class="hint">We sent a 6-digit code to <b>{{ f.email }}</b>. It expires in 10 minutes.</p>
           <div class="otp" @paste="onPaste"><input v-for="(d, i) in digits" :key="i" :ref="(el) => { if (el) boxes[i] = el as HTMLInputElement }" :value="d" inputmode="numeric" autocomplete="one-time-code" maxlength="6" :aria-label="'Digit ' + (i + 1)" @input="onDigit(i, $event)" @keydown="onKey(i, $event)"></div>
-          <button class="go" type="submit" :disabled="busy || f.code.length !== 6">{{ busy ? 'Checking…' : 'Open Finvry' }}</button>
+          <button class="go" type="submit" :disabled="busy || f.code.length !== 6">{{ busy ? 'Checking…' : ('Open ' + $biz) }}</button>
           <p class="hint sm">Didn't get it? Check spam, or <button type="button" class="lnk" :disabled="cool > 0" @click="resend">{{ cool > 0 ? 'resend in ' + cool + 's' : 'send a new code' }}</button>. <button type="button" class="lnk" @click="step = 1">Use a different email</button></p></form>
         <!-- The human check sits above Continue on the first step only (it has passed by step 2). -->
         <HumanCheck v-show="step === 1 || (step < 4 && !humanReady)" ref="hc" v-model="human" v-model:ready="humanReady" />

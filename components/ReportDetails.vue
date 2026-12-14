@@ -110,7 +110,7 @@ const secMiss = (s: string) => ({ company: ['legal_name', 'incorporated_on', 'ju
           <div v-for="(a, i) in f.accountants" :key="i" class="ac"><input v-model="a.name" placeholder="Firm name" maxlength="200"><textarea v-model="a.address" rows="2" maxlength="600" placeholder="Address" /><button type="button" class="x" aria-label="Remove" @click="f.accountants.splice(i, 1)">×</button></div>
           <button v-if="f.accountants.length < 4" type="button" class="link" @click="f.accountants.push({ name: '', address: '' })">+ Add a firm (e.g. one per country)</button></div>
         <label v-if="f.engagement === 'reviewed' || f.engagement === 'audited'" class="label" :class="{ m: miss('accountants_report') }">{{ f.engagement === 'audited' ? 'The auditors\' report' : 'The accountants\' review report' }}, in their words
-          <textarea v-model="f.accountants_report" rows="7" maxlength="20000" placeholder="Paste the signed report from your accountants. Finvry never writes an opinion for them." /></label>
+          <textarea v-model="f.accountants_report" rows="7" maxlength="20000" :placeholder="'Paste the signed report from your accountants. ' + $biz + ' never writes an opinion for them.'" /></label>
       </div>
 
       <div v-show="sec === 'notes'" class="g1">

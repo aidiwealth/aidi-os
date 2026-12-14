@@ -100,7 +100,7 @@ const errOf = (e: unknown) => (e as { data?: { data?: { error?: { message?: stri
     <p v-if="!data && pending" class="mut ld">Loading your customers…</p>
     <div v-else-if="!cs.length" class="start card">
       <div><h2>Measure retention and churn</h2><p>Upload what each customer paid each month to see retention, churn and cohorts.</p>
-        <ul><li><b>The Finvry customer revenue template</b>: one row per customer with its Currency, months across</li><li>Optional: Segment, Sector, Country, Plan, Start date, Acquisition cost</li><li>13 months or more, for year-on-year</li></ul>
+        <ul><li><b>The {{ $biz }} customer revenue template</b>: one row per customer with its Currency, months across</li><li>Optional: Segment, Sector, Country, Plan, Start date, Acquisition cost</li><li>13 months or more, for year-on-year</li></ul>
         <p class="mut">Read by its headings, with no AI.</p>
         <div class="row"><button v-if="canEdit" class="btn" type="button" @click="up = true">Add customer revenue</button><a class="btn secondary" href="/api/financials/customers/template">Download the template</a></div></div>
     </div>

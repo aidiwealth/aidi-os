@@ -52,9 +52,9 @@ async function delProgram() { if (!await askConfirm('Delete this fundraising pro
           <p v-if="ie.deal_id" class="s">In the founder's pipeline. Status and amount changes here update it there. The founder sees the investor and stage, not the contact.</p>
           <template v-else><select v-model="pl.to"><option value="">Don't add to their pipeline</option><option v-for="p in pls.pipelines" :key="p.id" :value="p.id">{{ p.name }}{{ p.status === 'closed' ? ' (closed)' : '' }} · {{ p.deals }} investor{{ p.deals === 1 ? '' : 's' }}</option><option value="new">+ Create a new pipeline</option></select>
             <input v-if="pl.to === 'new'" v-model="pl.new_name" maxlength="120" :placeholder="'Pipeline name, e.g. ' + (data.program.round || 'Seed') + ' round'">
-            <p class="s">The founder sees the investor ({{ ie.firm || 'firm or name' }}) and its stage in their pipeline, marked as added by Finvry. Contact name and email stay with our team.</p></template></div>
+            <p class="s">The founder sees the investor ({{ ie.firm || 'firm or name' }}) and its stage in their pipeline, marked as added by {{ $biz }}. Contact name and email stay with our team.</p></template></div>
         <label class="cb"><input v-model="ie.visible" type="checkbox"> Show this investor to the client</label>
-        <label class="cb"><input v-model="ie.notify" type="checkbox" :disabled="!ie.email"> Email this investor meeting invites and reminders</label><p class="s">Leave unticked to keep it between the founder and Finvry: the investor gets no emails from us.</p></div>
+        <label class="cb"><input v-model="ie.notify" type="checkbox" :disabled="!ie.email"> Email this investor meeting invites and reminders</label><p class="s">Leave unticked to keep it between the founder and {{ $biz }}: the investor gets no emails from us.</p></div>
       <template #foot><button v-if="ie.id" class="btn secondary danger" @click="delI">Remove</button><button class="btn secondary" @click="ie.open = false">Cancel</button><button class="btn" :disabled="!ie.name" @click="saveI">Save</button></template>
     </AppModal>
     <AppModal :open="me.open" title="Schedule a meeting" @close="me.open = false">

@@ -21,7 +21,7 @@ export async function gridsFromFile(buf: Buffer, filename: string, ref: string):
   if (ext === 'xlsx' || ext === 'csv') return { grids: await readGrids(buf, ext, { tabs: 40, rows: 60000, cols: 240 }) }
   if (ext === 'docx') return { grids: await docxGrids(buf) }
   // Figures are read by fixed rules only, so a PDF (which needs AI to read) is not taken.
-  if (ext === 'pdf') throw apiError('bad_type', 'Customer revenue is read from a spreadsheet, with no AI, so every figure is exact. Put it in the Finvry customer revenue template (Download the template) and upload that.')
+  if (ext === 'pdf') throw apiError('bad_type', ('Customer revenue is read from a spreadsheet, with no AI, so every figure is exact. Put it in the ' + businessName() + ' customer revenue template (Download the template) and upload that.'))
   throw apiError('bad_type', 'Upload an Excel (.xlsx), CSV or Word (.docx) file.')
 }
 

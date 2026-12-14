@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Who investor reports come from: your own address (e.g. company@yourcompany.com, once its DNS records are added and
 // verified) or Finvry's sending address under your sender name; and where replies go.
 interface Rec { record: string; name: string; type: string; value: string; priority?: number; status?: string }
@@ -9,7 +10,7 @@ const busy = ref(''), msg = ref(''), ok = ref('')
 async function act(action: string) {
   busy.value = action; msg.value = ''; ok.value = ''
   try { await $fetch('/api/updates/sender', { method: 'POST', body: { action, email: f.email, reply_to: f.reply_to } }); await refresh()
-    ok.value = action === 'verify' ? (data.value?.status === 'verified' ? 'Verified. Reports now come from ' + data.value.email + '.' : 'Not verified yet. DNS changes can take up to a few hours; try again later.') : action === 'remove' ? 'Removed. Reports come from the Finvry address again.' : 'Saved.' }
+    ok.value = action === 'verify' ? (data.value?.status === 'verified' ? 'Verified. Reports now come from ' + data.value.email + '.' : 'Not verified yet. DNS changes can take up to a few hours; try again later.') : action === 'remove' ? ('Removed. Reports come from the ' + BIZ + ' address again.') : 'Saved.' }
   catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.' } finally { busy.value = '' }
 }
 const copy = async (v: string) => { try { await navigator.clipboard.writeText(v); ok.value = 'Copied.' } catch { /* ignore */ } }
@@ -18,7 +19,7 @@ const verified = computed(() => data.value?.status === 'verified')
 <template>
   <div v-if="data" class="rs">
     <div class="now"><span class="mut">Reports come from</span><b>{{ verified ? data.email : data.default_from.replace(/^[^<]*</, '').replace('>', '') }}</b>
-      <span class="mut">{{ verified ? 'Your own address, verified.' : data.domain ? 'Your address is waiting for its DNS records to be verified.' : 'Finvry\'s sending address, under your sender name (set on each report).' }}</span></div>
+      <span class="mut">{{ verified ? 'Your own address, verified.' : data.domain ? 'Your address is waiting for its DNS records to be verified.' : ($biz + '\'s sending address, under your sender name (set on each report).') }}</span></div>
     <label>Send from your own address<input v-model="f.email" type="email" placeholder="company@yourcompany.com" maxlength="254" autocomplete="off"></label>
     <p class="mut">Like other investor-update tools: add a few DNS records to your domain once, and reports (and test emails) come from this address. Gmail, Outlook and other personal addresses can't be used.</p>
     <label>Replies go to<input v-model="f.reply_to" type="email" :placeholder="f.email || 'you@yourcompany.com'" maxlength="254"></label>

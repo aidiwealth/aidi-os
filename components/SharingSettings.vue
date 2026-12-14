@@ -15,8 +15,8 @@ const { data: clogo } = await useFetch<{ id: string | null; url: string | null; 
       <CompanyLogo edit class="lgc" />
       <div class="cols"><label class="cl"><input v-model="f.bg" type="color"> Viewer background</label><label class="cl"><input v-model="f.fg" type="color"> Viewer text colour</label></div>
       <div class="prev" :style="{ background: f.bg, color: f.fg }"><img v-if="clogo?.url" :src="clogo.url" alt=""><b>Data room</b><span>Preview of your viewer colours</span></div>
-      <label class="tg" :class="{ dis: !data.paid }"><input v-model="f.hide_finvry" type="checkbox" :disabled="!data.paid"><span class="sw" /><span><b>Remove Finvry branding</b><em>{{ data.paid ? 'From your investor page, data room and emails.' : 'Available on Startup and Scale.' }}</em></span></label></div>
-    <div class="card sec"><h2>Your Finvry address</h2><p class="mut">Your investor page and short links for data rooms.</p>
+      <label class="tg" :class="{ dis: !data.paid }"><input v-model="f.hide_finvry" type="checkbox" :disabled="!data.paid"><span class="sw" /><span><b>Remove {{ $biz }} branding</b><em>{{ data.paid ? 'From your investor page, data room and emails.' : 'Available on Startup and Scale.' }}</em></span></label></div>
+    <div class="card sec"><h2>Your {{ $biz }} address</h2><p class="mut">Your investor page and short links for data rooms.</p>
       <label class="addr"><span>{{ data.base }}</span><input v-model="f.handle" required maxlength="41"></label>
       <p class="mut">Example: <code>{{ data.base }}{{ f.handle }}/bridge-deck</code>{{ data.published ? '' : ' · Publish your investor page to use it.' }}</p></div>
     <div class="card sec"><h2>Protection</h2>

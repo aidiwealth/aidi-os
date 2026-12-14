@@ -45,7 +45,7 @@ export async function syncInvestorToPipeline(programId: string, raiseInvestorId:
     if (!stage) return null
     const label = (inv.firm || inv.name).slice(0, 200), amount = inv.committed ?? inv.ticket
     if (inv.deal_id && (await db().query('UPDATE crm.deals SET investor = $2, stage_id = $3, amount = $4, updated_at = now() WHERE id = $1 AND added_by_team', [inv.deal_id, label, stage, amount])).rowCount) return { deal: inv.deal_id, pipelineId }
-    const d = await one<{ id: string }>("INSERT INTO crm.deals (pipeline_id, stage_id, investor, amount, notes, added_by_team) VALUES ($1,$2,$3,$4,'Introduced by the Finvry fundraising team. Contact details are kept by the team.', true) RETURNING id", [pipelineId, stage, label, amount])
+    const d = await one<{ id: string }>(("INSERT INTO crm.deals (pipeline_id, stage_id, investor, amount, notes, added_by_team) VALUES ($1,$2,$3,$4,'Introduced by the " + businessName() + " fundraising team. Contact details are kept by the team.', true) RETURNING id"), [pipelineId, stage, label, amount])
     return { deal: d.id, pipelineId }
   })
   if (!dealId) return

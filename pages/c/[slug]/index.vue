@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BoardViewT from '~/components/BoardView.vue'
+const BIZ = useNuxtApp().$biz
 // A company's public investor page (also at /<handle>): NDA gate when required, branded.
 definePageMeta({ layout: 'public' })
 const route = useRoute()
@@ -17,10 +18,10 @@ const pageUrl = useRequestURL()
 // On Aidi OS (app.theaidigroup.com) the card and site name are Aidi's, not Finvry's.
 const ogBrand = useBrand()
 const ogAidi = ogBrand.key === 'aidi'
-const ogSite = ogAidi ? 'The Aidi Group' : 'Finvry'
+const ogSite = ogAidi ? 'The Aidi Group' : BIZ
 const ogImage = computed(() => (data.value as { og_image?: string | null } | null)?.og_image || pageUrl.origin + (ogAidi ? '/brand/aidi-og.png' : '/brand/finvry-og.png'))
 const ogTitle = computed(() => (data.value ? data.value.company + ' · Investor relations' : 'Investor relations'))
-const ogDesc = computed(() => data.value?.headline || (data.value ? 'Investor information for ' + data.value.company + (ogAidi ? '.' : ', on Finvry.') : ogAidi ? 'Investor relations.' : 'Investor relations on Finvry.'))
+const ogDesc = computed(() => data.value?.headline || (data.value ? 'Investor information for ' + data.value.company + (ogAidi ? '.' : (', on ' + BIZ + '.')) : ogAidi ? 'Investor relations.' : ('Investor relations on ' + BIZ + '.')))
 useSeoMeta({ ogType: 'website', ogSiteName: ogSite, ogTitle, ogDescription: ogDesc, ogUrl: pageUrl.origin + pageUrl.pathname, ogImage, ogImageAlt: () => ((data.value as { og_image?: string | null } | null)?.og_image ? data.value!.company + ' logo' : ogSite), twitterCard: () => ((data.value as { og_image?: string | null } | null)?.og_image ? 'summary' : 'summary_large_image'), twitterTitle: ogTitle, twitterDescription: ogDesc, twitterImage: ogImage })
 const SYM: Record<string, string> = { USD: '$', NGN: '₦', GBP: '£', EUR: '€' }
 // Each metric's unit: money, a percentage (margins, retention), months (runway) or a plain count (customers, KPIs).

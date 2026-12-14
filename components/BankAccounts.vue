@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Banking's accounts, live and uploaded, as one row of cards. Live accounts (US banks) update on their own; the
 // others come from statements, with the latest balance a statement shows. Manage holds the connections (sign in
 // again, resync, disconnect) and each uploaded account's statements (add a newer one, delete one, clear the account).
@@ -41,7 +42,7 @@ async function clear(a: UpAcc) {
 }
 // History length is fixed when a bank is first connected: connecting it again brings in two years.
 async function twoYears(it: { id: string; institution: string | null }) {
-  if (!await askConfirm('Sign in to ' + (it.institution ?? 'the bank') + ' again and Finvry brings in two years of payments in place of the current ones. Categories you set are kept.', { title: 'Get 2 years of history?', ok: 'Continue' })) return
+  if (!await askConfirm('Sign in to ' + (it.institution ?? 'the bank') + (' again and ' + BIZ + ' brings in two years of payments in place of the current ones. Categories you set are kept.'), { title: 'Get 2 years of history?', ok: 'Continue' })) return
   void pl.connect(it.id)
 }
 // Brokerage accounts: whether holdings count in the total.

@@ -19,7 +19,7 @@ const clean = (s: string) => String(s ?? '').replace(/[‘’]/g, "'").replace(/
 
 export async function raNoticePdf(L: RaLetter): Promise<Uint8Array> {
   const pdf = await PDFDocument.create(); pdf.registerFontkit(fontkit)
-  pdf.setTitle('Notice of intent to resign as registered agent'); pdf.setAuthor(clean(L.issuer.name)); pdf.setProducer('Finvry')
+  pdf.setTitle('Notice of intent to resign as registered agent'); pdf.setAuthor(clean(L.issuer.name)); pdf.setProducer(businessName())
   const reg = await pdf.embedFont(Buffer.from(GARAMOND_TTF.regular, 'base64'), { subset: true })
   const bold = await pdf.embedFont(Buffer.from(GARAMOND_TTF.semibold, 'base64'), { subset: true })
   const W = 612, H = 792, M = 50
@@ -128,7 +128,7 @@ async function sendRaNotice(c: Cand): Promise<boolean> {
   const nid = claim.rows[0]?.id; if (!nid) return false
   try {
     const set = (await db().query<{ b: { us?: { issuer?: string; address?: string; phone?: string; email?: string } } | null }>("SELECT settings->'cs_billing' AS b FROM core.organizations WHERE id = $1", [cl.organization_id])).rows[0]?.b?.us ?? {}
-    const issuer = { name: 'Finvry', legal: set.issuer || 'Finvry, a product of TAGroup', address: set.address || '6472 Camden Ave, Suite 204\nSan Jose, CA', phone: set.phone || '', email: set.email || 'hello@finvry.com', website: 'finvry.com' }
+    const issuer = { name: businessName(), legal: set.issuer || (businessName() + ', a product of TAGroup'), address: set.address || '6472 Camden Ave, Suite 204\nSan Jose, CA', phone: set.phone || '', email: set.email || 'hello@finvry.com', website: 'finvry.com' }
     const agent = agentFor(await raAgents(), co?.jurisdiction ?? ours[0]?.jurisdiction ?? null).name
     const finvry = brands().finvry.url
     const payUrl = c.source === 'invoice' ? finvry + '/bill/' + billToken(c.source_id) : finvry + '/wallet'
@@ -140,8 +140,8 @@ async function sendRaNotice(c: Cand): Promise<boolean> {
     await putObject({ key: 'documents/' + id + '.pdf', body: bytes, contentType: 'application/pdf' })
     await db().query("INSERT INTO core.documents (id, organization_id, title, kind, sensitivity, storage_key, mime_type, size_bytes, sha256, uploaded_by, area) VALUES ($1,$2,$3,'other','normal',$4,'application/pdf',$5,$6,NULL,'services')",
       [id, cl.organization_id, cl.name + ' — ' + file, 'documents/' + id + '.pdf', bytes.length, createHash('sha256').update(bytes).digest('hex')])
-    const how = c.source === 'invoice' ? 'Pay the invoice online: ' + payUrl : 'Top up your Finvry wallet (' + payUrl + ') and we collect the renewal automatically.'
-    const body = '**Notice of intent to resign as registered agent**\n\n' + agent + ' currently serves as the registered agent for ' + company + ' through Finvry. Payment of ' + money + ' for the Registered Agent service was due on ' + long(new Date(c.due + 'T12:00:00Z')) + ' and remains unpaid.\n\nThis is a formal notice that ' + agent + ', the registered agent for ' + company + ', intends to resign as registered agent. Without a registered agent, the status and/or standing of ' + company + ' may be adversely affected.\n\n**Please pay by ' + long(payBy) + '.** ' + how + ' If payment is not received by then, ' + agent + ' may file its resignation with the state without further notice.\n\nThe notice is attached. If you have recently submitted payment, please disregard this notice.'
+    const how = c.source === 'invoice' ? 'Pay the invoice online: ' + payUrl : ('Top up your ' + businessName() + ' wallet (') + payUrl + ') and we collect the renewal automatically.'
+    const body = '**Notice of intent to resign as registered agent**\n\n' + agent + ' currently serves as the registered agent for ' + company + (' through ' + businessName() + '. Payment of ') + money + ' for the Registered Agent service was due on ' + long(new Date(c.due + 'T12:00:00Z')) + ' and remains unpaid.\n\nThis is a formal notice that ' + agent + ', the registered agent for ' + company + ', intends to resign as registered agent. Without a registered agent, the status and/or standing of ' + company + ' may be adversely affected.\n\n**Please pay by ' + long(payBy) + '.** ' + how + ' If payment is not received by then, ' + agent + ' may file its resignation with the state without further notice.\n\nThe notice is attached. If you have recently submitted payment, please disregard this notice.'
     const thread = await postMessage({ orgId: cl.organization_id, clientId: c.client_id, fromTeam: true, body, documentId: id, category: 'legal', subject: 'Notice of intent to resign as registered agent — ' + company })
     let emailed = 0
     if (!cl.emails_muted) {
@@ -204,7 +204,7 @@ async function arrearsMessage(clientId: string, service: string, invoice: string
   const cl = (await db().query<{ organization_id: string; name: string; emails_muted: boolean }>('SELECT organization_id, name, emails_muted FROM services.clients WHERE id = $1', [clientId])).rows[0]
   if (!cl) return
   const finvry = brands().finvry.url
-  const body = '**' + service + ' renewal paused**\n\nInvoice ' + invoice + ' for an earlier period of your ' + service + ' is more than 30 days overdue, so we have paused the next renewal. Pay the invoice under Invoices in Finvry and the renewal restarts automatically.'
+  const body = '**' + service + ' renewal paused**\n\nInvoice ' + invoice + ' for an earlier period of your ' + service + (' is more than 30 days overdue, so we have paused the next renewal. Pay the invoice under Invoices in ' + businessName() + ' and the renewal restarts automatically.')
   const thread = await postMessage({ orgId: cl.organization_id, clientId, fromTeam: true, body, category: 'billing', subject: service + ' renewal paused' })
   if (cl.emails_muted) return
   const to = await clientRecipients(clientId)

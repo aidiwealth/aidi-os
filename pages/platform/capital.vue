@@ -3,7 +3,8 @@
 // their countries, stages, sectors, cheque sizes and criteria. Founders only see providers marked verified. Also the
 // Stage Monitor's rules: stage thresholds per region and the weights of each readiness score.
 import type { StageRules } from '~/shared/stage'
-useHead({ title: 'Finvry · Capital providers' })
+const BIZ = useNuxtApp().$biz
+useHead({ title: (BIZ + ' · Capital providers') })
 interface P { id: string; name: string; kind: string; instrument: string; countries: string[]; stages: string[]; sectors: string[]; ticket_min: number | null; ticket_max: number | null; currency: string; criteria: string | null; link: string | null; source: string | null; verified_on: string | null; affiliate: boolean; active: boolean }
 const { data, refresh } = await useFetch<{ providers: P[]; rules: StageRules; can_edit: boolean }>('/api/platform/capital-providers')
 const KIND: Record<string, string> = { vc: 'Venture fund', angel_network: 'Angel network', accelerator: 'Accelerator', grant: 'Grant', bank: 'Bank', venture_debt: 'Venture debt', revenue_based: 'Revenue-based finance', dfi: 'Development finance', government: 'Government programme', other: 'Other' }
@@ -30,7 +31,7 @@ const n = computed(() => { const l = data.value?.providers ?? []; return { all: 
 </script>
 <template>
   <section v-if="data" class="cp">
-    <div class="hd"><div><p class="label">Finvry console</p><h1>Capital providers</h1><p class="lead">Investors, lenders and grants matched to companies in the Stage Monitor by country, stage, sector and instrument. Founders only see verified providers; check each one's details before verifying.</p></div>
+    <div class="hd"><div><p class="label">{{ $biz }} console</p><h1>Capital providers</h1><p class="lead">Investors, lenders and grants matched to companies in the Stage Monitor by country, stage, sector and instrument. Founders only see verified providers; check each one's details before verifying.</p></div>
       <button v-if="data.can_edit" class="btn" @click="edit()">Add a provider</button></div>
     <div class="fx-stats"><StatTile label="In the directory" :value="n.all" /><StatTile label="Verified and shown" :value="n.ver" /><StatTile label="To check" :value="n.todo" /></div>
     <p v-if="ok" class="ok">{{ ok }}</p>

@@ -129,11 +129,11 @@ const date = (s: string) => new Date(s).toLocaleDateString('en-GB', { day: 'nume
       </tbody>
     </table>
     <template v-if="svc.length">
-      <div class="svh"><h2>From Finvry services</h2><p class="muted">Files shared on your requests and in messages.</p></div>
+      <div class="svh"><h2>From {{ $biz }} services</h2><p class="muted">Files shared on your requests and in messages.</p></div>
       <table class="table">
         <thead><tr><th>Title</th><th>Request</th><th>From</th><th>Size</th><th>Added</th></tr></thead>
         <tbody><tr v-for="d in svc" :key="d.id"><td><span class="dn"><FileBadge :name="d.title" :mime="d.mime_type" size="sm" /><span><button class="link" :disabled="svcBusy === d.id" @click="openSvc(d.id)">{{ d.title.split(' — ').pop() }}</button><span v-if="d.reason" class="sub">{{ d.reason.replace(/[#*_>`]/g, '').slice(0, 120) }}</span></span></span></td>
-          <td><NuxtLink v-if="d.job_id" :to="'/client/jobs/' + d.job_id" class="link">{{ d.job }}</NuxtLink><NuxtLink v-else to="/client/messages" class="link">Messages</NuxtLink></td><td>{{ d.kind === 'document' ? 'Finvry team' : 'You' }}</td><td>{{ d.size_bytes ? size(d.size_bytes) : "—" }}</td><td class="muted">{{ date(d.created_at) }}</td></tr></tbody>
+          <td><NuxtLink v-if="d.job_id" :to="'/client/jobs/' + d.job_id" class="link">{{ d.job }}</NuxtLink><NuxtLink v-else to="/client/messages" class="link">Messages</NuxtLink></td><td>{{ d.kind === 'document' ? ($biz + ' team') : 'You' }}</td><td>{{ d.size_bytes ? size(d.size_bytes) : "—" }}</td><td class="muted">{{ date(d.created_at) }}</td></tr></tbody>
       </table>
     </template>
     <StorageCard compact class="dstor" />

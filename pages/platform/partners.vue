@@ -1,6 +1,7 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Console: partners (VCs, incubators, accelerators, communities) and the discount codes their startups redeem.
-useHead({ title: 'Finvry · Partners & discounts' })
+useHead({ title: (BIZ + ' · Partners & discounts') })
 interface Pt { id: string; name: string; kind: string; website: string | null; logo_url: string | null; contact_name: string | null; contact_email: string | null; note: string | null; code: string | null; discount_pct: number; months: number | null; max_redemptions: number | null; expires_on: string | null; status: string; listed: boolean; created_at: string; redemptions: number }
 interface R { partner_id: string; discount_pct: number; until: string | null; redeemed_at: string; org_id: string; org: string }
 const { data, refresh } = await useFetch<{ partners: Pt[]; redemptions: R[]; kinds: Record<string, string> }>('/api/platform/partners')
@@ -25,7 +26,7 @@ async function copy(c: string) { try { await navigator.clipboard.writeText(c); o
 </script>
 <template>
   <section v-if="data">
-    <div class="hd"><div><p class="label">Finvry console</p><h1>Partners &amp; discounts</h1><p class="lead">VCs, incubators, accelerators and communities whose startups get a discount on Finvry plans. Approved, listed partners appear on <a href="/partners" target="_blank">app.finvry.com/partners</a> and finvry.com; founders redeem the partner's code at sign-up or in Settings → Plan.</p></div><button class="btn" @click="edit()">+ Add partner</button></div>
+    <div class="hd"><div><p class="label">{{ $biz }} console</p><h1>Partners &amp; discounts</h1><p class="lead">VCs, incubators, accelerators and communities whose startups get a discount on {{ $biz }} plans. Approved, listed partners appear on <a href="/partners" target="_blank">app.finvry.com/partners</a> and finvry.com; founders redeem the partner's code at sign-up or in Settings → Plan.</p></div><button class="btn" @click="edit()">+ Add partner</button></div>
     <div class="fx-stats"><StatTile icon="check" tone="g" label="Approved partners" :value="n.approved" clickable :on="st === 'approved'" @click="st = st === 'approved' ? '' : 'approved'" /><StatTile icon="inbox" :tone="n.pending ? 'a' : 'n'" label="Applications" :value="n.pending" note="waiting for review" clickable :on="st === 'pending'" @click="st = st === 'pending' ? '' : 'pending'" /><StatTile icon="users" tone="b" label="Startups redeemed" :value="n.red" /></div>
     <p v-if="ok" class="ok">{{ ok }}</p>
     <div class="box"><table><thead><tr><th>Partner</th><th>Code</th><th>Discount</th><th>Redeemed</th><th>Status</th><th /></tr></thead>

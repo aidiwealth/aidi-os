@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { localCardCountry, LOCAL_CARD_NOTE } from '~/shared/countries'
+const BIZ = useNuxtApp().$biz
 // Wallet (Settings → Plan & billing, and the Wallet page): the balance, add money in a pop-up, what is coming up, and
 // every movement.
 defineProps<{ bare?: boolean }>()
@@ -29,7 +30,7 @@ onMounted(() => { if (returned.value && data.value?.pending) setTimeout(() => re
 const rows = computed(() => (data.value?.ledger ?? []).map((l) => ({ date: l.date, description: l.reason, reference: null, amount: (l.kind === 'credit' ? 1 : -1) * l.amount_minor / 100, balance: l.balance_after_minor / 100 })))
 const lastMove = computed(() => { const l = data.value?.ledger[0]; return l ? 'Last movement ' + new Date(l.date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'No movements yet' })
 const invoicePays = computed(() => (data.value?.ledger ?? []).filter((l) => l.kind === 'debit' && (l.reference ?? '').startsWith('invoice:')).slice(0, 8))
-const LABEL: Record<string, string> = { topup: 'Top-ups', admin_credit: 'Credits from Finvry', refund: 'Refunds', service: 'Services', subscription: 'Subscription', admin_debit: 'Adjustments' }
+const LABEL: Record<string, string> = { topup: 'Top-ups', admin_credit: ('Credits from ' + BIZ), refund: 'Refunds', service: 'Services', subscription: 'Subscription', admin_debit: 'Adjustments' }
 const byCat = computed(() => { const m = new Map<string, number>(); for (const l of data.value?.ledger ?? []) if (l.kind === 'debit') m.set(l.category, (m.get(l.category) ?? 0) + l.amount_minor / 100); return [...m.entries()].map(([k, v]) => ({ label: LABEL[k] ?? k, value: v })) })
 // At a glance: the next renewal, what renews in the next 90 days, and whether the balance covers it.
 const subsActive = computed(() => (data.value?.subscriptions ?? []).filter((x) => x.status === 'active').sort((a, b) => a.next_charge_at.localeCompare(b.next_charge_at)))
@@ -94,12 +95,12 @@ const perYear = computed(() => subsActive.value.reduce((t, x) => t + (x.interval
 const flow = ref<'' | 'credit' | 'debit'>(''), page = ref(0)
 const moves = computed(() => (data.value?.ledger ?? []).filter((l) => !flow.value || l.kind === flow.value))
 watch(flow, () => (page.value = 0))
-const CAT: Record<string, string> = { topup: 'Top-up', admin_credit: 'From Finvry', refund: 'Refund', service: 'Service', subscription: 'Subscription', admin_debit: 'Adjustment' }
+const CAT: Record<string, string> = { topup: 'Top-up', admin_credit: ('From ' + BIZ), refund: 'Refund', service: 'Service', subscription: 'Subscription', admin_debit: 'Adjustment' }
 </script>
 <template>
   <section v-if="data" class="wl">
     <div class="top">
-      <div><div class="eyb">{{ bare ? 'Finvry wallet' : 'Wallet' }} · {{ data.currency }}</div><div class="big">{{ parts[0] }}<small>{{ parts[1] }}</small></div>
+      <div><div class="eyb">{{ bare ? ($biz + ' wallet') : 'Wallet' }} · {{ data.currency }}</div><div class="big">{{ parts[0] }}<small>{{ parts[1] }}</small></div>
         <p v-if="returned && data.pending" class="pend">Payment received. Your balance updates in a moment.</p></div>
       <div class="btns">
         <button type="button" class="bt p" @click="openAdd('transfer')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" /></svg>Add money</button>

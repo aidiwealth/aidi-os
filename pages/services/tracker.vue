@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Services tracker: every client request by status, and every client's compliance calendar, with actions.
 useHead({ title: 'Tracker' })
 interface J { id: string; title: string; service: string; status: string; priority: string; due_date: string | null; created_at: string; updated_at: string; completed_at: string | null; client_id: string; client: string; owner: string | null }
@@ -37,7 +38,7 @@ async function saveCal(remove = false) {
   busy.value = 'cal'; msg.value = ''; ok.value = ''
   try {
     const r = await $fetch<{ job_id?: string | null; workspace_created?: boolean }>('/api/services/tracker/obligation', { method: 'POST', body: { id: cal.id || undefined, remove, client_id: cal.client_id || undefined, service_code: cal.service_code, title: cal.title, recurrence: cal.recurrence, next_due: cal.next_due, reminder_days: cal.reminder_days, notes: cal.notes, filed_on: !cal.id && calPast.value && cal.state === 'filed' ? cal.filed_on : undefined, create_job: !cal.id && cal.create_job && !(calPast.value && cal.state === 'filed') } })
-    ok.value = remove ? 'Removed from the client\'s calendar.' : cal.id ? 'Calendar item updated.' : 'Added to ' + (calClient.value?.name ?? 'the client') + '\'s calendar' + (r.job_id ? ' and a job opened' : '') + '.' + (r.workspace_created ? ' Their Finvry account was set up quietly (no email sent).' : '')
+    ok.value = remove ? 'Removed from the client\'s calendar.' : cal.id ? 'Calendar item updated.' : 'Added to ' + (calClient.value?.name ?? 'the client') + '\'s calendar' + (r.job_id ? ' and a job opened' : '') + '.' + (r.workspace_created ? (' Their ' + BIZ + ' account was set up quietly (no email sent).') : '')
     cal.open = false; tab.value = 'compliance'; await refresh()
   } catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Something went wrong.' } finally { busy.value = '' }
 }
@@ -84,15 +85,15 @@ async function saveCal(remove = false) {
     <template v-else>
       <div class="chips"><button v-for="[f, l] in [['all', 'All'], ['overdue', 'Overdue'], ['soon', 'Next 30 days'], ['later', 'Later']]" :key="f" :class="{ on: cf === f }" @click="cf = f as 'all'">{{ l }}</button></div>
       <div class="box"><table v-if="comps.length"><thead><tr><th>Filing</th><th>Company</th><th>Due</th><th>Last filed</th><th /></tr></thead>
-        <tbody><tr v-for="o in comps" :key="o.id"><td><b>{{ o.title }}</b><span class="sub">{{ o.service_code ? 'Finvry service · ' : '' }}{{ o.jurisdiction ?? '' }} · {{ o.recurrence }}</span></td><td>{{ o.company }}<span class="sub">{{ o.client }}</span></td>
+        <tbody><tr v-for="o in comps" :key="o.id"><td><b>{{ o.title }}</b><span class="sub">{{ o.service_code ? ($biz + ' service · ') : '' }}{{ o.jurisdiction ?? '' }} · {{ o.recurrence }}</span></td><td>{{ o.company }}<span class="sub">{{ o.client }}</span></td>
           <td><span class="fx-pill" :class="tone(o.days_left)">{{ when(o.days_left) }}</span><span class="sub">{{ day(o.next_due) }}</span></td><td class="mut">{{ day(o.last_done) }}</td>
           <td class="acts"><button class="lk" :disabled="!!busy" @click="openEdit(o)">Edit</button><button class="btn secondary sm" :disabled="!!busy" @click="act(o, 'remind')">{{ busy === o.id + 'remind' ? 'Sending…' : 'Remind' }}</button><button class="btn secondary sm" :disabled="!!busy" @click="act(o, 'job')">Create job</button><button class="btn sm" :disabled="!!busy" @click="act(o, 'done')">Mark filed</button></td></tr></tbody></table>
-        <EmptyState v-else icon="compliance" title="No filings match" text="Clients' compliance calendars appear here once their Finvry workspace is linked." /></div>
+        <EmptyState v-else icon="compliance" title="No filings match" :text="'Clients\' compliance calendars appear here once their ' + $biz + ' workspace is linked.'" /></div>
     </template>
     <AppModal :open="cal.open" :title="cal.id ? 'Edit calendar item' : 'Add to a client\'s compliance calendar'" @close="cal.open = false">
       <form id="calf" class="cf" @submit.prevent="saveCal()">
-        <label class="label w">Client<select v-model="cal.client_id" required :disabled="!!cal.id"><option value="" disabled>Choose a client</option><option v-for="c in data.clients" :key="c.id" :value="c.id">{{ c.name }}{{ c.has_workspace ? '' : ' (no Finvry account yet)' }}</option></select></label>
-        <p v-if="calClient && !calClient.has_workspace && !cal.id" class="hint w">This client has no Finvry account yet. One is set up quietly when you save — no email is sent.</p>
+        <label class="label w">Client<select v-model="cal.client_id" required :disabled="!!cal.id"><option value="" disabled>Choose a client</option><option v-for="c in data.clients" :key="c.id" :value="c.id">{{ c.name }}{{ c.has_workspace ? '' : (' (no ' + $biz + ' account yet)') }}</option></select></label>
+        <p v-if="calClient && !calClient.has_workspace && !cal.id" class="hint w">This client has no {{ $biz }} account yet. One is set up quietly when you save — no email is sent.</p>
         <label class="label w">Service<select v-model="cal.service_code"><option value="">Other (not on the price list)</option><option v-for="s in data.services" :key="s.code" :value="s.code">{{ s.name }}</option></select></label>
         <label class="label w">Title on their calendar<input v-model="cal.title" maxlength="200" required placeholder="e.g. Federal Annual Filing"></label>
         <label class="label">Due date<input v-model="cal.next_due" type="date" required></label>

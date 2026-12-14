@@ -4,7 +4,7 @@
 import type { Grid } from './sheet-links'
 import type { AiMapT } from './sheet-ai'
 
-export const TEMPLATE_MARK = 'Finvry financials template'
+export const TEMPLATE_MARK = (businessName() + ' financials template')
 type Row = { label: string; f?: (c: string, r: Record<string, number>) => string; note?: string } | { head: string }
 // Labels match Finvry's standard lines exactly (see SYN in sheet-links.ts).
 export const TEMPLATE_ROWS: Row[] = [
@@ -33,7 +33,7 @@ export const TEMPLATE_ROWS: Row[] = [
 // The workbook: the template tab (24 months, last January to this December) and a short guide.
 export async function templateWorkbook(currency: string): Promise<Buffer> {
   const { default: Excel } = await import('exceljs')
-  const wb = new Excel.Workbook(); wb.creator = 'Finvry'
+  const wb = new Excel.Workbook(); wb.creator = businessName()
   const F = { name: 'Instrument Sans', size: 10.5 }, NAVY = 'FF0C1A2E', MUT = 'FF6E737B', SOFT = 'FFF4F6FA'
   const ws = wb.addWorksheet('Financials', { views: [{ state: 'frozen', xSplit: 1, ySplit: 4, showGridLines: true }] })
   const y = new Date().getUTCFullYear(), months = Array.from({ length: 24 }, (_, k) => new Date(Date.UTC(y - 1, k, 1)))
@@ -75,11 +75,11 @@ export async function templateWorkbook(currency: string): Promise<Buffer> {
   months.forEach((_, k) => { fr.getCell(k + 2).numFmt = '#,##0.00' })
   const g = wb.addWorksheet('How to use', { views: [{ showGridLines: false }] }); g.getColumn(1).width = 4; g.getColumn(2).width = 100
   const line = (t: string, o: { bold?: boolean; size?: number; color?: string } = {}) => { const r = g.addRow(['', t]); r.getCell(2).font = { ...F, bold: o.bold, size: o.size ?? 10.5, color: o.color ? { argb: o.color } : undefined }; r.getCell(2).alignment = { wrapText: true, vertical: 'top' } }
-  g.addRow([]); line('Finvry financials template', { bold: true, size: 16, color: NAVY })
-  line('Finvry reads this layout exactly, with no AI, so your figures come in the same way every time.', { color: MUT }); g.addRow([])
+  g.addRow([]); line((businessName() + ' financials template'), { bold: true, size: 16, color: NAVY })
+  line((businessName() + ' reads this layout exactly, with no AI, so your figures come in the same way every time.'), { color: MUT }); g.addRow([])
   for (const [h, t] of [
     ['1. Fill in the months', 'One column per month. Costs as positive numbers; net income, other income and cash flows keep their sign. Leave months you have not closed yet empty.'],
-    ['2. Keep the line names', 'Finvry knows each line by its name. To add your own cost lines (Consultants, Software…), insert rows above "Other operating costs"; to add asset or liability lines, insert them inside those sections. They are kept as your categories and added up for you.'],
+    ['2. Keep the line names', (businessName() + ' knows each line by its name. To add your own cost lines (Consultants, Software…), insert rows above "Other operating costs"; to add asset or liability lines, insert them inside those sections. They are kept as your categories and added up for you.')],
     ['3. The balance sheet must balance', 'The "Check" row should be 0 every month. If it is not, a figure is missing or in the wrong line.'],
     ['4. Key metrics', 'One per row, starting with "KPI:" (KPI: Paying customers, KPI: Headcount, KPI: Messages sent…).'],
     ['5. Group companies', 'If you have subsidiaries, name what the companies owe each other "Intercompany receivable – <company>" (in Other assets) and "Intercompany payable – <company>" (in Other liabilities), and fees between them "Intercompany …". The group view takes them out. For a subsidiary in another currency, fill the Exchange rates tab.'],
@@ -122,10 +122,10 @@ function mapByNames(grids: Grid[], currency: string, mark: boolean): AiMapT | nu
       const to = sug[k]?.to
       if (to && to !== 'kpi') out.push({ row: r.i + 1, label: r.label.slice(0, 120), to, kpi: '', pct: false })
     })
-    if (periods.length && out.length) blocks.push({ sheet: g.name, title: mark ? 'Finvry template' : g.name, label_col: letter(lc), scale: 1, periods, rows: out.slice(0, 200), use: true })
+    if (periods.length && out.length) blocks.push({ sheet: g.name, title: mark ? (businessName() + ' template') : g.name, label_col: letter(lc), scale: 1, periods, rows: out.slice(0, 200), use: true })
   }
   if (!blocks.length) return null
-  return { company: { name: '', description: '', website: '' }, reporting_currency: currency, fiscal_year_end: '', tabs: grids.map((g) => ({ sheet: g.name, what: blocks.some((b) => b.sheet === g.name) ? 'Finvry financials template' : 'Not part of the template', used: blocks.some((b) => b.sheet === g.name) })),
-    blocks, facts: [], suggestions: [], notes: mark ? 'Finvry template: read exactly by its line names, with no AI.' : 'Read by line names, with no AI.' }
+  return { company: { name: '', description: '', website: '' }, reporting_currency: currency, fiscal_year_end: '', tabs: grids.map((g) => ({ sheet: g.name, what: blocks.some((b) => b.sheet === g.name) ? (businessName() + ' financials template') : 'Not part of the template', used: blocks.some((b) => b.sheet === g.name) })),
+    blocks, facts: [], suggestions: [], notes: mark ? (businessName() + ' template: read exactly by its line names, with no AI.') : 'Read by line names, with no AI.' }
 }
 const letterIdx = (s: string) => s.toUpperCase().split('').reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1

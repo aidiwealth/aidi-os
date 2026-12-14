@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
   let emailed = false
   if (d.send) {
     const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#0c1a2e;max-width:560px">' + d.message.split(/\n{2,}/).map((p) => '<p style="margin:0 0 14px">' + p.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#1c4f9c">$1</a>') + '</p>').join('') + '</div>'
-    try { await sendEmail({ to: d.email, subject: d.subject, text: d.message, html, fromName: org.kind === 'company' ? 'Finvry' : 'Aidi' }); emailed = true } catch (err) { console.error('[invite] email failed', err) }
+    try { await sendEmail({ to: d.email, subject: d.subject, text: d.message, html, fromName: org.kind === 'company' ? businessName() : 'Aidi' }); emailed = true } catch (err) { console.error('[invite] email failed', err) }
   }
   await audit({ event, actorUserId: staff.userId, action: 'platform.owner_invite', objectType: 'organization', objectId: org.id, detail: { email: d.email, emailed } })
   return { ok: true, user_id: userId, emailed }

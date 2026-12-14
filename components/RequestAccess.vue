@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Request access to Finvry as a short conversation: one question at a time, answers kept as replies you can tap to
 // change, over the landing page's film. Sends the same request as before (name, email, company, country, stage, team,
 // needs, how they heard, demo) and keeps the bot check. A partner or community code skips the queue.
@@ -18,13 +19,13 @@ const hc = ref<{ fresh: () => Promise<string> } | null>(null), human = ref(''), 
 const thread = ref<HTMLElement | null>(null), input = ref<HTMLInputElement | null>(null)
 // The questions, in order. q is what Finvry asks; ans is the reply shown once answered.
 const Q = computed(() => [
-  { q: props.inviteFailed ? 'That invitation has expired or was already used. Let\'s get you a new one. What\'s your name?' : props.mode === 'closed' ? 'We\'re not opening new accounts just now, but I\'ll keep your place. What\'s your name?' : 'Hi, I\'m Finvry. I\'ll set up your request in a minute. What\'s your name?', ans: a.name },
+  { q: props.inviteFailed ? 'That invitation has expired or was already used. Let\'s get you a new one. What\'s your name?' : props.mode === 'closed' ? 'We\'re not opening new accounts just now, but I\'ll keep your place. What\'s your name?' : ('Hi, I\'m ' + BIZ + '. I\'ll set up your request in a minute. What\'s your name?'), ans: a.name },
   { q: 'Nice to meet you, ' + first.value + '. What\'s your work email?', ans: a.email },
   { q: 'Which company are you building?', ans: a.company + (a.website ? ' · ' + a.website.replace(/^https?:\/\//, '') : '') },
   { q: 'Where is ' + (a.company || 'it') + ' based?', ans: a.country },
   { q: 'What stage are you at?', ans: STAGES.find(([k]) => k === a.stage)?.[1] ?? '' },
   { q: 'How big is the team?', ans: TEAMS.find(([k]) => k === a.team_size)?.[1] ?? '' },
-  { q: 'What would you like Finvry to help with? Pick any.', ans: a.needs.map((n) => NEEDS.find(([k]) => k === n)?.[1]).join(', ') + (a.needs_note ? ' · ' + a.needs_note : '') },
+  { q: ('What would you like ' + BIZ + ' to help with? Pick any.'), ans: a.needs.map((n) => NEEDS.find(([k]) => k === n)?.[1]).join(', ') + (a.needs_note ? ' · ' + a.needs_note : '') },
   { q: 'How did you hear about us?', ans: a.source ? a.source + (a.community ? ' · ' + a.community : '') : 'Skipped' },
   { q: 'Last one: would a short walkthrough help?', ans: a.want_demo === null ? '' : a.want_demo ? 'Yes, please' : 'No thanks' }])
 async function focus() { await nextTick(); input.value?.focus(); thread.value?.scrollTo({ top: thread.value.scrollHeight, behavior: 'smooth' }) }
@@ -61,12 +62,12 @@ onMounted(() => { void focus() })
 
 <template>
   <div class="ra">
-    <header class="top"><a href="https://finvry.com" class="mk" aria-label="Finvry home"><BrandMark /></a><nav><a href="https://finvry.com/pricing/" class="si">Pricing</a><NuxtLink to="/login" class="si">Sign in</NuxtLink></nav></header>
+    <header class="top"><a href="https://finvry.com" class="mk" :aria-label="$biz + ' home'"><BrandMark /></a><nav><a href="https://finvry.com/pricing/" class="si">Pricing</a><NuxtLink to="/login" class="si">Sign in</NuxtLink></nav></header>
     <div class="box">
     <video class="bg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"><source src="https://pub-4af29fd81be44e49861e29c7da302f4a.r2.dev/hero2.mp4" type="video/mp4"></video>
     <div class="shade" aria-hidden="true" /><div class="grid" aria-hidden="true" />
     <div class="wrap">
-      <div class="intro"><p class="ey">Request access</p><h1>The OS for <span>every founder.</span></h1><p>We open Finvry in small groups so each company is set up properly. Answer a few questions and we'll email your invitation.</p></div>
+      <div class="intro"><p class="ey">Request access</p><h1>The OS for <span>every founder.</span></h1><p>We open {{ $biz }} in small groups so each company is set up properly. Answer a few questions and we'll email your invitation.</p></div>
       <section class="chat" aria-live="polite">
         <div ref="thread" class="thread">
           <template v-for="(x, i) in Q" :key="i">
@@ -100,7 +101,7 @@ onMounted(() => { void focus() })
       </section>
     </div>
     </div>
-    <footer class="fl"><span>© {{ new Date().getFullYear() }} TAGroup. Finvry is a product of TAGroup.</span><span><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><ClientOnly><a :href="'mailto:' + SUPPORT">{{ SUPPORT }}</a><template #fallback><span>Support</span></template></ClientOnly></span></footer>
+    <footer class="fl"><span>© {{ new Date().getFullYear() }} TAGroup. {{ $biz }} is a product of TAGroup.</span><span><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><ClientOnly><a :href="'mailto:' + SUPPORT">{{ SUPPORT }}</a><template #fallback><span>Support</span></template></ClientOnly></span></footer>
   </div>
 </template>
 

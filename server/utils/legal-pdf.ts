@@ -23,7 +23,7 @@ export interface DocHeader { eyebrow?: string; badge?: string; fields: { label: 
 export async function legalPdf(company: string, docs: { title: string; md: string; header?: DocHeader }[], opts: { logo?: 'aidi' | 'finvry' | null; font?: 'garamond'; style?: 'memo'; ownLogo?: { data: Buffer; ext: 'png' | 'jpeg' } | null; accent?: string | null; drawings?: Record<string, Drawing> } = {}): Promise<Uint8Array> {
   docs = docs.map((d) => ({ ...d, md: normalizeDocMd(d.md) }))
   const pdf = await PDFDocument.create(); pdf.registerFontkit(fontkit)
-  pdf.setTitle(docs.map((d) => d.title).join(' + ')); pdf.setProducer(opts.logo === 'aidi' ? 'Aidi OS' : 'Finvry'); pdf.setCreator(clean(company))
+  pdf.setTitle(docs.map((d) => d.title).join(' + ')); pdf.setProducer(opts.logo === 'aidi' ? 'Aidi OS' : businessName()); pdf.setCreator(clean(company))
   // Aidi client documents (wealth reports) can be set in Garamond; everything else keeps the site's typeface.
   const F = opts.font === 'garamond' ? { regular: GARAMOND_TTF.regular, semibold: GARAMOND_TTF.semibold, italic: GARAMOND_TTF.regular } : INSTRUMENT_TTF
   const reg = await pdf.embedFont(Buffer.from(F.regular, 'base64'), { subset: true }), bold = await pdf.embedFont(Buffer.from(F.semibold, 'base64'), { subset: true })

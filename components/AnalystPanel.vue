@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // AI analyst: a floating button opens a slim chat panel on the right. Closed by default. Conversations are saved:
 // "New chat" starts a fresh one, "Chats" lists earlier ones to pick up again; closing the panel keeps the current one.
 const brand = useBrand(); const route = useRoute()
@@ -35,7 +36,7 @@ async function delChat(c: Chat) { if (!await askConfirm('Delete "' + c.title + '
 const when = (s: string) => { const d = new Date(s), n = Date.now() - d.getTime(); return n < 6e4 ? 'just now' : n < 36e5 ? Math.round(n / 6e4) + ' min ago' : n < 864e5 ? Math.round(n / 36e5) + ' h ago' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }
 // The greeting card introduces the AI (the same design as on finvry.com): it sits above the button whenever the chat
 // is closed, with a "1" on the button, including after a chat. Its × hides it for this browser tab.
-const aiName = computed(() => (brand.key === 'finvry' ? 'Finvry AI' : 'Aidi AI'))
+const aiName = computed(() => (brand.key === 'finvry' ? (BIZ + ' AI') : 'Aidi AI'))
 const HINT = 'analyst_hint_s'
 const dismissed = () => { try { return !!sessionStorage.getItem(HINT) } catch { return false } }
 onMounted(() => { if (!dismissed()) setTimeout(() => { if (!open.value) hint.value = true }, 1500); window.addEventListener('aidi-ai', onOpenEv as EventListener) })

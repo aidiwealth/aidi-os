@@ -50,7 +50,7 @@ const doPrint = () => data.value && downloadPdf({ kind: 'invoice', id })
       <span class="muted sm">{{ data.online.length ? 'The client can pay online by ' + (data.online[0] === 'stripe' ? 'card (Stripe)' : 'card or transfer (Paystack)') + ' or by bank transfer.' : 'Online payment is not set up for this currency; the client pays by bank transfer.' }}</span>
       <div v-if="data.wallet" class="wrow"><span>Client wallet <b>{{ money(data.wallet.balance_minor / 100, data.wallet.currency) }}</b><em v-if="data.wallet.currency !== data.invoice.currency"> · wallet is in {{ data.wallet.currency }}, invoice in {{ data.invoice.currency }}</em><em v-else-if="!walletOk"> · not enough to cover this invoice</em></span>
         <button class="btn" :disabled="busy || !walletOk" @click="act('charge_wallet')">Charge wallet {{ money(data.invoice.amount, data.invoice.currency) }}</button></div>
-      <span v-else class="muted sm">No Finvry wallet for this client — they have no Finvry account yet.</span>
+      <span v-else class="muted sm">No {{ $biz }} wallet for this client — they have no {{ $biz }} account yet.</span>
       <div class="row"><input v-model="paidOn" type="date" aria-label="Paid on"><button class="btn secondary" :disabled="busy" @click="act('mark_paid')">Mark as paid</button><button class="btn secondary" :disabled="busy" @click="act('void')">Void</button></div>
     </div>
     <ClientInvoice :inv="data.invoice" />

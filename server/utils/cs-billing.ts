@@ -30,7 +30,7 @@ export async function loadCsInvoice(id: string): Promise<CsInvoice | null> {
        FROM services.invoices i JOIN services.clients c ON c.id = i.client_id LEFT JOIN services.companies co ON co.id = i.company_id WHERE i.id = $1`, [id])
   const row = r.rows[0]
   if (!row) return null
-  return { ...row, legal_footer: legalFooter(row.legal_footer) }
+  return { ...row, legal_footer: legalFooter(row.legal_footer, businessRenamed()) }
 }
 export async function sendCsInvoice(id: string): Promise<boolean> {
   const inv = await loadCsInvoice(id)

@@ -69,7 +69,7 @@ async function pay() {
             <h2>Business address</h2>
             <label v-if="virtualAvailable" class="chk"><input v-model="f.useVirtual" type="checkbox"> Use a US virtual office from us (added to your order)</label>
             <div v-if="f.useVirtual && data.virtual" class="vt"><button type="button" :class="{ on: f.vo_term === 'monthly' }" @click="f.vo_term = 'monthly'"><b>Monthly</b><em>{{ usd(Number(data.virtual.price)) }} / month</em></button><button type="button" :class="{ on: f.vo_term === 'annual' }" @click="f.vo_term = 'annual'"><b>Yearly</b><em>{{ usd(Number(data.virtual.price) * 12) }} / year</em></button></div>
-            <p v-if="f.useVirtual" class="muted sm">A recurring subscription: renews automatically {{ f.vo_term === 'annual' ? 'every year' : 'every month' }} from your Finvry wallet or card on file.</p>
+            <p v-if="f.useVirtual" class="muted sm">A recurring subscription: renews automatically {{ f.vo_term === 'annual' ? 'every year' : 'every month' }} from your {{ $biz }} wallet or card on file.</p>
             <template v-if="!f.useVirtual">
               <label class="label">Address<input v-model="f.address.line1" maxlength="200"></label>
               <label class="label">Address line 2<input v-model="f.address.line2" maxlength="200"></label>

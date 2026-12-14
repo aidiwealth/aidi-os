@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   await asPlatform(async () => {
     const o = (await db().query<{ kind: string }>('SELECT kind FROM core.organizations WHERE id = $1', [id.data])).rows[0]
     if (!o) throw apiError('not_found', 'Not found', 404)
-    if (o.kind !== 'company') throw apiError('invalid', 'Prices are for Finvry companies.')
+    if (o.kind !== 'company') throw apiError('invalid', ('Prices are for ' + businessName() + ' companies.'))
     await db().query(ov ? "UPDATE core.organizations SET settings = settings || jsonb_build_object('price_override', $2::jsonb) WHERE id = $1" : "UPDATE core.organizations SET settings = settings - 'price_override' WHERE id = $1", ov ? [id.data, JSON.stringify(ov)] : [id.data])
   })
   await syncPlanSubscription(id.data)

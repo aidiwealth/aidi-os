@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   if ((await nigerianBanking(null)) && !(await monoOn())) throw apiError('bank_region', 'Bank connections for Nigerian banks are not available yet.', 403)
   const b = z.object({ item: z.string().uuid().optional() }).safeParse((await readBody(event).catch(() => ({}))) ?? {})
   const webhook = getRequestURL(event).origin + '/api/public/webhooks/plaid'
-  const base = { client_name: org.kind === 'company' ? 'Finvry' : 'Aidi', user: { client_user_id: user.userId }, country_codes: ['US'], language: 'en', webhook }
+  const base = { client_name: org.kind === 'company' ? businessName() : 'Aidi', user: { client_user_id: user.userId }, country_codes: ['US'], language: 'en', webhook }
   if (b.success && b.data.item) {
     const it = (await db().query<{ access_token_enc: string }>('SELECT access_token_enc FROM banking.plaid_items WHERE id = $1', [b.data.item])).rows[0]
     if (!it) throw apiError('not_found', 'Not found', 404)

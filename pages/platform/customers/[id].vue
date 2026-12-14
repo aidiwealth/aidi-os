@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 const id = useRoute().params.id as string
 const invited = useRoute().query.invited === '1'
 interface Mem { user_id: string; name: string; email: string; roles: string }
@@ -11,7 +12,7 @@ const [__p1932_0, __p1932_1] = await Promise.all([
   useFetch<{ plans: { code: string; name: string; active: boolean }[] }>('/api/platform/plans')])
 const { data, refresh } = __p1932_0
 const { data: plans } = __p1932_1
-useHead({ title: () => 'Finvry · ' + (data.value?.org.name ?? 'Customer') })
+useHead({ title: () => (BIZ + ' · ') + (data.value?.org.name ?? 'Customer') })
 const f = reactive({ name: '', plan_code: '', status: '', trial_ends_at: '' })
 // What this company pays: list price, its own price (yearly or monthly) or free.
 const pr = reactive({ kind: 'list' as 'list' | 'custom' | 'free', amount: 0, interval: 'year' as 'year' | 'month', note: '' }), prMsg = ref('')
@@ -34,8 +35,8 @@ async function delOrg() { const n = data.value?.org.name ?? ''; const typed = aw
 const inv = reactive({ open: false, full_name: '', email: '', subject: '', message: '', send: true, busy: false, msg: '', ok: false })
 function openInvite() {
   const n = data.value?.org.name ?? 'your company'
-  Object.assign(inv, { open: true, msg: '', ok: false, send: true, full_name: inv.full_name || '', email: inv.email || '', subject: 'Your Finvry workspace for ' + n + ' is ready',
-    message: 'Hi,\n\nWe have moved ' + n + "'s company services from Aidi Ventures to Finvry. Your filings, renewals, compliance calendar and invoices are now in one place, and you can message our team from there.\n\nSign in at https://app.finvry.com/login with this email address. We will send you a one-time code; there is no password.\n\nThe Aidi team" })
+  Object.assign(inv, { open: true, msg: '', ok: false, send: true, full_name: inv.full_name || '', email: inv.email || '', subject: ('Your ' + BIZ + ' workspace for ') + n + ' is ready',
+    message: 'Hi,\n\nWe have moved ' + n + ("'s company services from Aidi Ventures to " + BIZ + ". Your filings, renewals, compliance calendar and invoices are now in one place, and you can message our team from there.\n\nSign in at https://app.finvry.com/login with this email address. We will send you a one-time code; there is no password.\n\nThe Aidi team") })
 }
 async function sendInvite() { inv.busy = true; inv.msg = ''; try { const r = await $fetch<{ emailed: boolean }>('/api/platform/orgs/' + id + '/invite', { method: 'POST', body: { full_name: inv.full_name, email: inv.email, subject: inv.subject, message: inv.message, send: inv.send } }); inv.ok = true; inv.msg = inv.send ? (r.emailed ? 'Access given and invitation sent.' : 'Access given, but the email could not be sent. Try again later.') : 'Access given. Send the invitation whenever you are ready.' } catch (e) { inv.ok = false; inv.msg = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not invite.' } finally { inv.busy = false } }
 const la = reactive({ open: false, user_id: '', reason: '', can_edit: false, busy: false, msg: '' })
@@ -69,9 +70,9 @@ async function saveExtra() { await $fetch('/api/platform/orgs/' + id + '/storage
 <template>
   <section v-if="data">
     <NuxtLink to="/platform/customers" class="back">← Customers</NuxtLink>
-    <p class="label">{{ data.org.slug }} · {{ data.org.brand === 'aidi' ? 'Aidi' : 'Finvry' }}</p>
+    <p class="label">{{ data.org.slug }} · {{ data.org.brand === 'aidi' ? 'Aidi' : $biz }}</p>
     <div class="cuh"><h1>{{ data.org.name }}</h1><div class="cua"><button v-if="data.can_support && data.org.kind === 'company' && data.org.brand !== 'aidi' && data.members?.length" type="button" class="btn secondary" @click="openLoginAs">Log in as…</button><template v-if="data.can_edit"><button v-if="data.org.plan_code !== 'internal'" type="button" class="btn" @click="openInvite">Invite owner</button><button v-if="data.org.plan_code !== 'internal'" type="button" class="btn secondary danger" @click="delOrg">Delete workspace</button></template></div></div>
-    <div v-if="data.org.kind === 'company' && data.can_edit" class="card raisec"><div><b>Managed fundraising</b><p>We run the raise for this company: investor list, outreach, meetings and closing. The founder sees progress in Finvry. Success fee on money closed.</p></div>
+    <div v-if="data.org.kind === 'company' && data.can_edit" class="card raisec"><div><b>Managed fundraising</b><p>We run the raise for this company: investor list, outreach, meetings and closing. The founder sees progress in {{ $biz }}. Success fee on money closed.</p></div>
       <div class="rr"><label class="sw"><input type="checkbox" :checked="data.org.raise_enabled" @change="setRaise(($event.target as HTMLInputElement).checked)"> {{ data.org.raise_enabled ? 'On' : 'Off' }}</label><label class="fee">Fee %<input v-model.number="raiseFee" type="number" min="0" max="30" step="0.5" @change="data.org.raise_enabled && setRaise(true)"></label><NuxtLink v-if="data.org.raise_enabled" to="/services/raise" class="lk">Open in the desk →</NuxtLink></div></div>
     <div v-if="data.org.kind === 'company' && data.grantable?.length && data.can_edit" class="card feats"><div class="fh"><b>Extra features</b><p>Switch on features from the Startup or Scale plan for this workspace without changing its plan or billing. They stay on if the plan changes.</p></div>
       <div class="fl"><label v-for="g in data.grantable" :key="g.code" class="fi" :class="{ on: data.org.extra_modules?.includes(g.code) }"><input type="checkbox" :disabled="featBusy" :checked="data.org.extra_modules?.includes(g.code)" @change="toggleFeature(g.code, ($event.target as HTMLInputElement).checked)"><span><b>{{ g.label }}</b><em>In {{ g.plans.join(' and ') }}</em></span></label></div></div>
@@ -82,7 +83,7 @@ async function saveExtra() { await $fetch('/api/platform/orgs/' + id + '/storage
         <label class="label">Person<select v-model="la.user_id" required><option v-for="m in data.members" :key="m.user_id" :value="m.user_id">{{ m.name }} · {{ m.email }}{{ m.roles ? ' (' + m.roles + ')' : '' }}</option></select></label>
         <label class="label">Why you need access<textarea v-model="la.reason" rows="3" required minlength="3" maxlength="500" placeholder="e.g. They asked us why the retention page shows no figures for June" /></label>
         <label class="cb"><input v-model="la.can_edit" type="checkbox" :disabled="!data.can_edit"> Allow changes <span class="hint">{{ data.can_edit ? 'Off: you can look but not change anything.' : 'Support staff can only look.' }}</span></label>
-        <p class="hint">Opens Finvry as this person for 30 minutes, in a new session; your console stays signed in. Money, plan and billing, keys, team and sign-in settings and signing documents are never available. The visit, your reason{{ la.can_edit ? ' and every change' : '' }} are recorded here under Support access; the customer is not shown it.</p>
+        <p class="hint">Opens {{ $biz }} as this person for 30 minutes, in a new session; your console stays signed in. Money, plan and billing, keys, team and sign-in settings and signing documents are never available. The visit, your reason{{ la.can_edit ? ' and every change' : '' }} are recorded here under Support access; the customer is not shown it.</p>
         <p v-if="la.msg" class="error">{{ la.msg }}</p>
       </form>
       <template #foot><button class="btn secondary" type="button" @click="la.open = false">Cancel</button><button class="btn" type="submit" form="laf" :disabled="la.busy || la.reason.trim().length < 3">{{ la.busy ? 'Opening…' : la.can_edit ? 'Log in, changes allowed' : 'Log in, view only' }}</button></template>
@@ -102,7 +103,7 @@ async function saveExtra() { await $fetch('/api/platform/orgs/' + id + '/storage
     <p v-if="ok" class="ok" role="status">{{ ok }}</p><p v-if="msg" class="error" role="alert">{{ msg }}</p>
     <div class="grid">
       <div class="col">
-        <p v-if="!data.can_edit" class="ro">View only. Ask a Finvry console owner to change this account.</p>
+        <p v-if="!data.can_edit" class="ro">View only. Ask a {{ $biz }} console owner to change this account.</p>
         <form class="card frm" @submit.prevent="save"><fieldset :disabled="!data.can_edit" class="fs">
           <h2>Subscription</h2>
           <label class="label">Name<input v-model="f.name" required maxlength="200"></label>
@@ -128,7 +129,7 @@ async function saveExtra() { await $fetch('/api/platform/orgs/' + id + '/storage
         <div v-if="data.support?.length" class="card">
           <h2>Support access</h2>
           <ul class="log"><li v-for="x in data.support" :key="x.id"><b>{{ x.by_name }} as {{ x.as_email }} · {{ x.can_edit ? 'changes allowed' + (x.changes ? ', ' + x.changes + ' made' : ', none made') : 'view only' }}</b><span>{{ when(x.started_at) }} · {{ supState(x) }} · {{ x.reason }}</span></li></ul>
-          <p class="hint">Kept for the Finvry team only; the customer is not shown these visits.</p>
+          <p class="hint">Kept for the {{ $biz }} team only; the customer is not shown these visits.</p>
         </div>
       </div>
       <div class="col">

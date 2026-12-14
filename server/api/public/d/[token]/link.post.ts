@@ -23,6 +23,6 @@ export default defineEventHandler(async (event) => {
   const f = (await db().query<{ name: string; link_url: string }>('SELECT name, link_url FROM fundraise.folders WHERE id = $1 AND room_id = $2 AND link_url IS NOT NULL', [d.folder_id, l.room_id])).rows[0]
   if (!f) throw apiError('not_found', 'Not found', 404)
   await db().query('UPDATE fundraise.links SET views = views + 1, last_viewed_at = now() WHERE id = $1', [l.id])
-  await logActivity(l.organization_id, email, 'file_viewed', 'Opened the ' + f.name + ' folder (outside Finvry)')
+  await logActivity(l.organization_id, email, 'file_viewed', 'Opened the ' + f.name + (' folder (outside ' + businessName() + ')'))
   return { url: f.link_url }
 })

@@ -16,11 +16,11 @@ const day = (d: string | null) => (d ? new Date(d).toLocaleDateString('en-GB', {
 </script>
 <template>
   <div v-if="data" class="card pf">
-    <button type="button" class="ph" :aria-expanded="open" @click="open = !open"><h2>Finvry</h2><span class="ln">{{ summary }}</span><span v-if="data.updates.some((u) => u.new)" class="nw">New update</span><span class="chev" aria-hidden="true">›</span></button>
+    <button type="button" class="ph" :aria-expanded="open" @click="open = !open"><h2>{{ $biz }}</h2><span class="ln">{{ summary }}</span><span v-if="data.updates.some((u) => u.new)" class="nw">New update</span><span class="chev" aria-hidden="true">›</span></button>
     <template v-if="open">
     <div v-if="data.linked" class="acts"><button type="button" class="lk" @click="picking = !picking">{{ picking ? 'Cancel' : 'Change workspace' }}</button><button type="button" class="lk red" @click="link(null)">Unlink</button></div>
     <template v-if="!data.linked || picking">
-      <p class="muted">If this company uses Finvry, link its workspace. Each time it sends an investor update you get an email, and can import that update's figures (revenue, gross margin, burn, cash, customers, headcount) and notes here.</p>
+      <p class="muted">If this company uses {{ $biz }}, link its workspace. Each time it sends an investor update you get an email, and can import that update's figures (revenue, gross margin, burn, cash, customers, headcount) and notes here.</p>
       <FinvryPicker @pick="(w) => link(w.id)" />
     </template>
     <template v-else>
@@ -28,7 +28,7 @@ const day = (d: string | null) => (d ? new Date(d).toLocaleDateString('en-GB', {
       <table v-if="data.updates.length" class="t"><thead><tr><th>Investor update</th><th>Sent</th><th /></tr></thead>
         <tbody><tr v-for="u in data.updates" :key="u.id"><td><b>{{ u.title }}</b><span v-if="u.new" class="nw">New</span><span class="sub">{{ u.label }}</span></td><td class="muted">{{ day(u.sent_at) }}</td>
           <td class="r"><span v-if="u.imported_at && busy !== u.id" class="dn">Imported {{ day(u.imported_at) }} · </span><button type="button" class="btn sm" :class="{ secondary: !!u.imported_at }" :disabled="busy === u.id" @click="imp(u)">{{ busy === u.id ? 'Importing…' : u.imported_at ? 'Re-import' : 'Import figures' }}</button></td></tr></tbody></table>
-      <p v-else class="muted">No investor updates sent from Finvry yet. You'll get an email when the first one goes out.</p>
+      <p v-else class="muted">No investor updates sent from {{ $biz }} yet. You'll get an email when the first one goes out.</p>
     </template>
     <p v-if="ok" class="ok">{{ ok }}</p><p v-if="msg" class="error">{{ msg }}</p>
     </template>

@@ -1,5 +1,6 @@
-<script setup lang="ts">
-useHead({ title: 'Finvry · Platform billing' })
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
+useHead({ title: (BIZ + ' · Platform billing') })
 interface Sub { id: string; organization_id: string; customer: string; plan: string; plan_code: string; billing: string; method: string; currency: string; amount_usd: string; monthly: string; status: string; start_date: string; ended_at: string | null; end_reason: string | null; renews: string | null }
 interface Inv { id: string; number: string; organization_id: string; customer: string; issue_date: string; due_date: string; amount: string; currency: string; status: string; paid_at: string | null; overdue: boolean }
 const route = useRoute()
@@ -52,7 +53,7 @@ async function newInv(s?: Sub) {
   const sub = s ?? (data.value?.subscriptions ?? []).find((x) => x.organization_id === oid && x.status !== 'ended')
   const d = today(), terms = settings.value?.payment_terms_days ?? 14
   Object.assign(inf, { currency: sub?.currency ?? 'USD', organization_id: oid, subscription_id: sub?.id ?? '', issue_date: d, due_date: addDays(d, terms), period_start: sub ? (sub.renews && sub.renews > d ? d : d) : '', period_end: sub ? addDays(d, sub.billing === 'annual' ? 364 : 30) : '', send: true,
-    lines: [{ description: sub ? 'Finvry ' + sub.plan + ' plan (' + (sub.billing === 'annual' ? 'annual' : 'monthly') + ')' : '', quantity: 1, unit_amount: sub?.amount_usd ?? '' }], bill_to: { name: '', email: '', address: '' } })
+    lines: [{ description: sub ? (BIZ + ' ') + sub.plan + ' plan (' + (sub.billing === 'annual' ? 'annual' : 'monthly') + ')' : '', quantity: 1, unit_amount: sub?.amount_usd ?? '' }], bill_to: { name: '', email: '', address: '' } })
   if (oid) { const det = await $fetch<{ admins: { name: string; email: string }[] }>('/api/platform/orgs/' + oid); const a = det.admins[0]; if (a) Object.assign(inf.bill_to, { name: a.name, email: a.email }) }
   form.value = 'inv'
 }
@@ -77,7 +78,7 @@ const day = (d: string | null) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateSt
 
 <template>
   <section v-if="data">
-    <p class="label">Finvry platform</p>
+    <p class="label">{{ $biz }} platform</p>
     <div class="head"><h1>{{ tab === 'inv' ? 'Platform invoices' : 'Subscriptions & renewals' }}</h1><div class="tools"><button class="btn secondary" type="button" @click="newSub">New subscription</button><button class="btn" type="button" @click="newInv()">New invoice</button></div></div>
     <div class="fx-stats">
       <StatTile label="MRR" :value="usd(data.kpis.mrr)" :note="data.kpis.live + ' live subscriptions'" icon="money" tone="n" />

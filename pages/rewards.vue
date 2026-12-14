@@ -2,9 +2,10 @@
 // Public: the perks companies get on Finvry (app.finvry.com/rewards). Offers only; codes are in the app after sign-up.
 definePageMeta({ layout: false })
 import type { Perk } from '~/components/PerksGrid.vue'
+const BIZ = useNuxtApp().$biz
 const brand = useBrand()
 if (brand.key !== 'finvry') await navigateTo('/')
-useHead({ title: 'Finvry perks: savings on the tools founders use', meta: [{ name: 'description', content: 'Companies on Finvry get credits and discounts from partners: cloud, software, banking, legal, payroll and more.' }] })
+useHead({ title: (BIZ + ' perks: savings on the tools founders use'), meta: [{ name: 'description', content: ('Companies on ' + BIZ + ' get credits and discounts from partners: cloud, software, banking, legal, payroll and more.') }] })
 const { data } = await useFetch<{ categories: Record<string, string>; perks: Perk[] }>('/api/public/perks', { default: () => ({ categories: {}, perks: [] }) })
 const total = computed(() => data.value.perks.reduce((a, p) => a + (p.value_usd ?? 0), 0))
 const partners = computed(() => new Set(data.value.perks.map((p) => p.partner)).size)
@@ -13,21 +14,21 @@ const sel = ref<Perk | null>(null)
 </script>
 <template>
   <div class="rw">
-    <header class="nav"><div class="wrap nv"><a href="https://finvry.com" class="brand" aria-label="Finvry"><img src="/brand/finvry-logo.svg" alt="Finvry"></a><span class="sp" /><a href="https://finvry.com" class="ln hide-sm">Product</a><NuxtLink to="/partners" class="ln hide-sm">Partners</NuxtLink><NuxtLink to="/login" class="ln">Sign in</NuxtLink><NuxtLink to="/start" class="cta">Get started free</NuxtLink></div></header>
+    <header class="nav"><div class="wrap nv"><a href="https://finvry.com" class="brand" :aria-label="$biz"><img src="/brand/finvry-logo.svg" :alt="$biz"></a><span class="sp" /><a href="https://finvry.com" class="ln hide-sm">Product</a><NuxtLink to="/partners" class="ln hide-sm">Partners</NuxtLink><NuxtLink to="/login" class="ln">Sign in</NuxtLink><NuxtLink to="/start" class="cta">Get started free</NuxtLink></div></header>
     <section class="hero"><div class="wrap hg">
-      <div><p class="eb">Finvry perks</p><h1>Save on the tools<br><span>your company runs on.</span></h1></div>
-      <div class="hr"><p class="lead">Every company on Finvry gets credits and discounts from our partners: cloud, software, banking, legal, payroll and more. Claim them in your workspace in a couple of clicks.</p>
+      <div><p class="eb">{{ $biz }} perks</p><h1>Save on the tools<br><span>your company runs on.</span></h1></div>
+      <div class="hr"><p class="lead">Every company on {{ $biz }} gets credits and discounts from our partners: cloud, software, banking, legal, payroll and more. Claim them in your workspace in a couple of clicks.</p>
         <div class="stats"><div><b>{{ data.perks.length }}</b><span>perks</span></div><div><b>{{ partners }}</b><span>partners</span></div><div v-if="total"><b>{{ k(total) }}+</b><span>in savings</span></div></div></div>
     </div></section>
     <main class="wrap body">
       <ol class="how"><li><b>01</b><span><strong>Create your workspace</strong>Free to start. Your company, your numbers, your investors.</span></li><li><b>02</b><span><strong>Open Perks</strong>Every offer, with what you get and who it is for.</span></li><li><b>03</b><span><strong>Claim and save</strong>Get the code or link and redeem it with the partner.</span></li></ol>
       <PerksGrid :perks="data.perks" :categories="data.categories" cta="See offer" @open="(p) => (sel = p)" />
-      <section class="band"><div><h2>Claim these with a free Finvry account.</h2><p>Investor updates, fundraising, data room, compliance and your financials in one place, plus every perk on this page.</p></div><div class="bb"><NuxtLink to="/start" class="cta big">Get started free</NuxtLink><NuxtLink to="/login" class="ghost">Sign in</NuxtLink></div></section>
-      <p class="part">Want to offer a perk to companies on Finvry? <a href="mailto:support@finvry.com?subject=Finvry%20perks%20partner">Talk to us</a>.</p>
+      <section class="band"><div><h2>Claim these with a free {{ $biz }} account.</h2><p>Investor updates, fundraising, data room, compliance and your financials in one place, plus every perk on this page.</p></div><div class="bb"><NuxtLink to="/start" class="cta big">Get started free</NuxtLink><NuxtLink to="/login" class="ghost">Sign in</NuxtLink></div></section>
+      <p class="part">Want to offer a perk to companies on {{ $biz }}? <a :href="'mailto:support@finvry.com?subject=' + $biz + '%20perks%20partner'">Talk to us</a>.</p>
     </main>
-    <footer class="ft"><div class="wrap fr"><img src="/brand/finvry-mark.svg" alt="" class="fm"><span>© {{ new Date().getFullYear() }} Finvry</span><span class="sp" /><a href="https://finvry.com">finvry.com</a><NuxtLink to="/partners">Partner discounts</NuxtLink></div></footer>
+    <footer class="ft"><div class="wrap fr"><img src="/brand/finvry-mark.svg" alt="" class="fm"><span>© {{ new Date().getFullYear() }} {{ $biz }}</span><span class="sp" /><a href="https://finvry.com">finvry.com</a><NuxtLink to="/partners">Partner discounts</NuxtLink></div></footer>
     <AppModal :open="!!sel" :title="sel?.partner ?? ''" @close="sel = null">
-      <div v-if="sel" class="md"><strong class="mh">{{ sel.headline }}</strong><p>{{ sel.summary }}</p><p v-if="sel.audience === 'paid'" class="pd">For companies on a paid Finvry plan.</p><p class="mut">Sign up or sign in to Finvry to claim this perk and get the code.</p></div>
+      <div v-if="sel" class="md"><strong class="mh">{{ sel.headline }}</strong><p>{{ sel.summary }}</p><p v-if="sel.audience === 'paid'" class="pd">For companies on a paid {{ $biz }} plan.</p><p class="mut">Sign up or sign in to {{ $biz }} to claim this perk and get the code.</p></div>
       <template #foot><a v-if="sel?.website" :href="webUrl(sel.website)" target="_blank" rel="noopener" class="btn secondary">About {{ sel.partner }}</a><span class="sp" /><NuxtLink to="/login" class="btn secondary">Sign in</NuxtLink><NuxtLink to="/start" class="btn">Get started free</NuxtLink></template>
     </AppModal>
   </div>

@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   const b = z.object({ pack: z.enum(['small', 'medium', 'large']) }).safeParse(await readBody(event))
   if (!b.success) throw apiError('invalid', 'Choose a pack.')
   const org = (await currentOrg())!
-  if (org.kind !== 'company') throw apiError('invalid', 'AI credits are for Finvry company workspaces.')
+  if (org.kind !== 'company') throw apiError('invalid', ('AI credits are for ' + businessName() + ' company workspaces.'))
   const pack = PACKS[b.data.pack]!, w = await walletOf(org.id)
   const minor = Math.round((w.currency === 'NGN' ? pack.ngn : pack.usd) * 100)
   await postLedger(org.id, 'debit', minor, 'service', 'AI credits: ' + pack.label, { userId: user.userId })

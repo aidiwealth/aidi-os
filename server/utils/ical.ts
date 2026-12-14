@@ -51,7 +51,7 @@ const fold = (line: string) => { const out: string[] = []; let s = line; while (
 export interface CalEvent { id: string; title: string; starts_at: string; ends_at: string; location: string | null; notes: string | null; remind_minutes?: number | null; uid?: string | null }
 export function buildIcs(events: CalEvent[], calName?: string): string {
   const now = icsDate(new Date().toISOString())
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Finvry//Pipeline//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH']
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', ('PRODID:-//' + businessName() + '//Pipeline//EN'), 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH']
   if (calName) lines.push('X-WR-CALNAME:' + icsText(calName))
   for (const e of events) {
     lines.push('BEGIN:VEVENT', 'UID:' + (e.uid || e.id + '@finvry.com'), 'DTSTAMP:' + now, 'DTSTART:' + icsDate(e.starts_at), 'DTEND:' + icsDate(e.ends_at), 'SUMMARY:' + icsText(e.title))

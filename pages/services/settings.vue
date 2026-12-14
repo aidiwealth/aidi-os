@@ -56,10 +56,10 @@ const money = (v: string | null, c: string) => (v === null ? 'Set price' : new I
         <label class="label">Code<input v-model="it.code" required maxlength="40" placeholder="e.g. irs_annual"></label>
         <label class="label">Billing<select v-model="it.billing"><option v-for="(l, k) in BILL" :key="k" :value="k">{{ l }}</option></select></label>
         <label class="label">Provider &amp; government cost (US$)<input v-model="it.cost" inputmode="decimal" placeholder="e.g. state fee + provider"></label>
-        <label class="label">Finvry processing fee (US$)<input v-model="it.fee" inputmode="decimal" placeholder="Your margin"></label>
+        <label class="label">{{ $biz }} processing fee (US$)<input v-model="it.fee" inputmode="decimal" placeholder="Your margin"></label>
         <label class="label">Price (US$){{ sumUsd !== null ? ' · cost + fee' : '' }}<input v-if="sumUsd === null" v-model="it.price" inputmode="decimal" placeholder="Or a single price"><input v-else :value="sumUsd.toFixed(2)" disabled></label>
         <label class="label">Provider &amp; government cost (₦)<input v-model="it.cost_ngn" inputmode="decimal" placeholder="Optional"></label>
-        <label class="label">Finvry processing fee (₦)<input v-model="it.fee_ngn" inputmode="decimal" placeholder="Optional"></label>
+        <label class="label">{{ $biz }} processing fee (₦)<input v-model="it.fee_ngn" inputmode="decimal" placeholder="Optional"></label>
         <label class="label">Price (₦, for Nigerian companies){{ sumNgn !== null ? ' · cost + fee' : '' }}<input v-if="sumNgn === null" v-model="it.price_ngn" inputmode="decimal" placeholder="Leave blank to charge in US$"><input v-else :value="sumNgn.toFixed(2)" disabled></label>
         <label class="label">What the cost covers<input v-model="it.cost_label" maxlength="80" placeholder="e.g. Delaware state fee, registered agent provider"></label>
         <label class="label chk"><input v-model="it.public" type="checkbox"> Show on finvry.com</label>
@@ -86,7 +86,7 @@ const money = (v: string | null, c: string) => (v === null ? 'Set price' : new I
       <span />
       <label class="label wide">Message under the amount<input v-model="f.note_top" maxlength="500" :disabled="!isAdmin"></label>
       <label class="label wide">Footer note<input v-model="f.note_bottom" maxlength="500" :disabled="!isAdmin"></label>
-      <label class="label wide">Legal line (bottom of every Finvry invoice)<input v-model="f.legal_footer" maxlength="300" :disabled="!isAdmin" placeholder="Leave empty to hide it"><em class="lhint">{year} becomes the current year. Applies to all invoices, old and new.</em></label>
+      <label class="label wide">Legal line (bottom of every {{ $biz }} invoice)<input v-model="f.legal_footer" maxlength="300" :disabled="!isAdmin" placeholder="Leave empty to hide it"><em class="lhint">{year} becomes the current year. Applies to all invoices, old and new.</em></label>
       <template v-for="r in (['us', 'ng'] as const)" :key="r">
         <h2 class="wide sec">{{ r === 'us' ? 'United States · USD' : 'Nigeria · NGN' }}<span :class="(r === 'us' ? s.online.usd : s.online.ngn) ? 'ok' : 'muted'">{{ (r === 'us' ? s.online.usd : s.online.ngn) ? (r === 'us' ? 'Card payments on via Stripe' : 'Payments on via Paystack') : 'Online payment off (bank transfer only)' }}</span></h2>
         <label class="label">Billing entity<input v-model="f[r].issuer" maxlength="200" :disabled="!isAdmin" :placeholder="r === 'us' ? 'Aidi Ventures LLC' : 'Aidi Technology Limited'"></label>

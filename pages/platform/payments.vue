@@ -1,6 +1,7 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Finvry Platform → Payments: what customers paid for the platform (plan invoices, renewals) and wallet top-ups.
-useHead({ title: 'Finvry · Payments' })
+useHead({ title: (BIZ + ' · Payments') })
 interface P { src: 'plan' | 'topup' | 'charge'; id: string; ref: string; organization_id: string; customer: string; currency: string; amount: number; date: string; method: string | null; what: string | null }
 const { data } = await useFetch<{ rows: P[] }>('/api/platform/payments-received')
 const f = reactive({ src: 'all', cur: 'all', year: 'all', org: '' })
@@ -19,7 +20,7 @@ const kpis = computed(() => curs.value.map((c) => ({ c, all: sum(rows.value, c),
 </script>
 <template>
   <section v-if="data">
-    <div class="head"><div><p class="eyebrow">Finvry Platform</p><h1>Payments</h1><p class="lead">What customers paid for the platform: plan invoices and renewals, wallet top-ups, and plans paid from the wallet (shown in grey, as the top-up was the money received). Service payments are under Finvry Services → Payments.</p></div></div>
+    <div class="head"><div><p class="eyebrow">{{ $biz }} Platform</p><h1>Payments</h1><p class="lead">What customers paid for the platform: plan invoices and renewals, wallet top-ups, and plans paid from the wallet (shown in grey, as the top-up was the money received). Service payments are under {{ $biz }} Services → Payments.</p></div></div>
     <div v-for="k in kpis" :key="k.c" class="kp"><div><span>All time · {{ k.c }}</span><b>{{ money(k.all, k.c) }}</b></div><div><span>This year</span><b>{{ money(k.year, k.c) }}</b></div><div><span>This month</span><b>{{ money(k.month, k.c) }}</b></div></div>
     <div class="flt">
       <select v-model="f.src" aria-label="Type"><option value="all">All types</option><option v-for="(l, k) in SRC" :key="k" :value="k">{{ l }}</option></select>

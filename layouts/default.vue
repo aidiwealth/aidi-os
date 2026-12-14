@@ -1,9 +1,10 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // App shell (Telroi style): a light, collapsible sidebar on the soft shell background, and a white panel with a curved
 // corner holding the topbar (breadcrumb, workspace switcher) and the page. Aidi staff on the Aidi OS address can switch
 // between Aidi (their workspace) and Finvry (the platform console).
 interface Mod { code: string; group: string; groupLabel: string; label: string; to: string; usable: boolean; locked?: boolean; pages?: string[]; navHidden?: boolean }
-interface Org { id: string; name: string; plan_code: string; kind: string }
+interface Org { id: string; name: string; plan_code: string; kind: string; product?: 'aidi' | 'business' }
 interface Me { mfa_on?: boolean; client_ai?: boolean; email: string; roles: string[]; platform: boolean; customers_view?: boolean; org: Org | null; orgs: Org[] }
 const brand = useBrand()
 const route = useRoute()
@@ -71,14 +72,15 @@ const isCompany = computed(() => me.value?.org?.kind === 'company' || brand.key 
 // (Aidi Ventures for Venture capital, Aidi Wealth for Wealth, The Aidi Group for the rest). Not on the Finvry console.
 const DISC = {
   client: 'Aidi is the brand under which Aidi Wealth LLC offers its services. Advisory services are provided by Aidi Wealth LLC in the United States; in Nigeria, services are provided by Aidi Technology Limited. Aidi does not hold your investments with other firms and cannot trade them. All investments involve risk, including the loss of money you invest, and past performance does not guarantee future results.',
-  finvry: 'Finvry is a software product by TAGroup that provides tools for founders and companies to manage financial reporting, investor relations, fundraising administration and compliance. Finvry is not a broker-dealer, funding portal, investment adviser, bank, law firm or accounting firm, and does not offer, sell or solicit securities. Documents, templates and drafts produced in Finvry, including those prepared with AI, are provided for convenience and are not legal, tax, accounting or investment advice. Review them with qualified advisers before you rely on, sign or send them. AI output can be incomplete or wrong.',
+  business: 'Aidi Business is software provided by Aidi Wealth LLC in the United States and by Aidi Technology Limited in Nigeria, with tools for founders and companies to manage financial reporting, investor relations, fundraising administration and compliance. Money services are provided by licensed partners, in your company\'s name. Aidi Business is not a broker-dealer, funding portal, investment adviser, bank, law firm or accounting firm, and does not offer, sell or solicit securities. Documents, templates and drafts produced in Aidi Business, including those prepared with AI, are provided for convenience and are not legal, tax, accounting or investment advice. Review them with qualified advisers before you rely on, sign or send them. AI output can be incomplete or wrong.',
+  finvry: (BIZ + ' is a software product by TAGroup that provides tools for founders and companies to manage financial reporting, investor relations, fundraising administration and compliance. ' + BIZ + ' is not a broker-dealer, funding portal, investment adviser, bank, law firm or accounting firm, and does not offer, sell or solicit securities. Documents, templates and drafts produced in ' + BIZ + ', including those prepared with AI, are provided for convenience and are not legal, tax, accounting or investment advice. Review them with qualified advisers before you rely on, sign or send them. AI output can be incomplete or wrong.'),
   office: 'The Aidi Group is a family office. It builds, owns and backs businesses for its own account and does not itself manage money for outside clients. Client wealth-management services are offered separately through Aidi Wealth LLC (US). Third-party capital is accepted only through separately structured vehicles, such as Aidi Ventures funds, and is governed by their own offering documentation. The Aidi Group is not a broker-dealer, custodian or registered investment adviser.',
   wealth: 'Aidi Wealth is part of The Aidi Group. Services are provided through Aidi Wealth LLC in the United States, and related disclosures are provided to clients in accordance with the requirements of their respective jurisdictions. All investments involve risk, including the potential loss of principal. Past performance is not indicative of future results. Availability of products and services may vary by location and applicable regulations. Certain opportunities may be available only to qualified or accredited investors.',
   ventures: 'Aidi Ventures is the venture investment arm of The Aidi Group. Aidi Ventures and its affiliates are not broker-dealers or custodians. Aidi Ventures may invest as principal in startups, funds and other private market opportunities through affiliated entities. Investment opportunities referenced on this platform are not offers to sell, or solicitations of offers to buy, any securities. Any participation in an investment opportunity is conducted through separately structured legal entities, such as funds or special purpose vehicles, and is subject to applicable securities laws and formal offering documentation. Investments in startups and private markets are illiquid, speculative and subject to substantial risk, including the potential loss of principal. Past performance is not indicative of future results. Availability of products and services may vary by location and applicable regulations. Certain opportunities may be available only to qualified or accredited investors.' }
 // The live market strip shows on the Wealth pages (the server answers only people who can use Wealth management).
 const tickerOn = computed(() => !isCompany.value && !!disclaimer.value && disclaimer.value === DISC.wealth)
 const disclaimer = computed(() => {
-  if (isCompany.value) return DISC.finvry
+  if (isCompany.value) return brand.lockup ? DISC.business : DISC.finvry
   if (wcOnly.value || useClientHost()) return DISC.client
   if (platformMode.value || !me.value?.org) return ''
   const c = wsCurrent.value
@@ -179,13 +181,24 @@ const WC_MENU: [string, [string, string, string][]][] = [['', [['home', 'Overvie
 const wcOn = (k: string) => route.path === '/w' && String(route.query.t ?? 'home') === k
 const isOn = (to: string, exact = false) => (exact ? nowPath.value === to : nowPath.value === to || (nowPath.value.startsWith(to + '/') && !(to === '/client' && nowPath.value.startsWith('/client/messages')) && !(to === '/financials' && nowPath.value.startsWith('/financials/boards'))))
 const crumbs = computed(() => {
-  if (platformMode.value && deskPath.value) { const n = SERVICES_NAV.find((x) => navOn(x)); return ['Finvry Services', n?.label ?? 'Jobs'] }
-  if (platformMode.value) { const n = PLATFORM_NAV.find((x) => navOn(x)); return ['Finvry Platform', n?.label ?? 'Overview'] }
+  if (platformMode.value && deskPath.value) { const n = SERVICES_NAV.find((x) => navOn(x)); return [(BIZ + ' Services'), n?.label ?? 'Jobs'] }
+  if (platformMode.value) { const n = PLATFORM_NAV.find((x) => navOn(x)); return [(BIZ + ' Platform'), n?.label ?? 'Overview'] }
   if (route.path === '/') return [me.value?.org?.name ?? 'Workspace', me.value?.org?.kind === 'company' ? 'Dashboard' : 'Overview']
   const sub = FIN_SUBS.slice(1).find(([to]) => isOn(to)); if (sub) return ['Financials', sub[1]]
   const c = wsCurrent.value; if (c) { const t = c.it.tabs.find(tabOn); return c.it.tabs.length > 1 && t && t.label !== c.it.label ? [c.it.label, t.label] : [c.s.label ?? me.value?.org?.name ?? 'Workspace', c.it.label] }
   return [me.value?.org?.name ?? 'Workspace']
 })
+// joinaidi.com: someone with both an Aidi account and a company moves between the two products here: Aidi at
+// app.joinaidi.com, Aidi Business at business.joinaidi.com (the workspace menu picks between companies).
+const products = computed(() => {
+  if (!/joinaidi/i.test(useRequestURL().host) || !me.value?.org) return null
+  const a = me.value.orgs.find((o) => o.product === 'aidi'), b = me.value.orgs.filter((o) => o.product === 'business')
+  return a && b.length ? { aidi: a, business: b, onBiz: me.value.org.product === 'business' } : null
+})
+// The workspace menu: this product's workspaces only (the switch above moves between products).
+const wsOrgs = computed(() => (me.value?.orgs ?? []).filter((o) => !products.value || o.product === me.value?.org?.product))
+// The other product is on the other address: the hop opens that workspace there without signing in again.
+function goProduct(biz: boolean) { const p = products.value; if (p && p.onBiz !== biz) window.location.href = '/api/auth/hop?org=' + (biz ? p.business[0]!.id : p.aidi.id) }
 async function switchOrg(id: string) {
   wsOpen.value = false
   if (id === me.value?.org?.id) return
@@ -203,12 +216,17 @@ watch(() => route.fullPath, () => { mobileOpen.value = false; wsOpen.value = fal
     <div class="overlay" @click="mobileOpen = false" />
     <aside class="sidebar" :class="{ sbs: sbScrolled }" :aria-label="brand.name" @scroll.passive="sbScrolled = ($event.target as HTMLElement).scrollTop > 4">
       <div class="sb-top">
-      <NuxtLink to="/" class="sb-brand"><BrandMark v-if="!collapsed" /><img v-else :src="brand.key === 'finvry' ? '/brand/finvry-mark.svg' : '/brand/aidi-mark-navy.svg'" :alt="brand.name" class="sb-logo"></NuxtLink>
+      <NuxtLink to="/" class="sb-brand"><BrandMark v-if="!collapsed" /><img v-else :src="brand.key === 'finvry' && !brand.lockup ? '/brand/finvry-mark.svg' : '/brand/aidi-mark-navy.svg'" :alt="brand.name" class="sb-logo"></NuxtLink>
 
-      <div v-if="canPlatform && !collapsed" class="mode" role="tablist" aria-label="Switch between Aidi and Finvry">
+      <div v-if="canPlatform && !collapsed" class="mode" role="tablist" :aria-label="'Switch between Aidi and ' + $biz">
         <button type="button" role="tab" :aria-selected="!platformMode" :class="{ on: !platformMode }" @click="setMode('workspace')">Aidi</button>
-        <button type="button" role="tab" :aria-selected="platformMode" :class="{ on: platformMode }" @click="setMode('platform')">Finvry</button>
+        <button type="button" role="tab" :aria-selected="platformMode" :class="{ on: platformMode }" @click="setMode('platform')">{{ $biz }}</button>
         <span class="thumb" :class="{ right: platformMode }" />
+      </div>
+      <div v-if="products && !collapsed" class="mode" role="tablist" aria-label="Switch between Aidi and Aidi Business">
+        <button type="button" role="tab" :aria-selected="!products.onBiz" :class="{ on: !products.onBiz }" @click="goProduct(false)">Aidi</button>
+        <button type="button" role="tab" :aria-selected="products.onBiz" :class="{ on: products.onBiz }" @click="goProduct(true)">Aidi Business</button>
+        <span class="thumb" :class="{ right: products.onBiz }" />
       </div>
       </div>
 
@@ -220,13 +238,13 @@ watch(() => route.fullPath, () => { mobileOpen.value = false; wsOpen.value = fal
             <p v-if="g.label" class="sb-group">{{ g.label }}</p>
             <NuxtLink v-for="it in g.items" :key="it.label" :to="it.to" class="sb-link" :class="{ on: wsItemOn(it), lockd: it.tabs.every((t) => t.locked) }" :title="it.tabs.every((t) => t.locked) ? it.label + ' (upgrade to unlock)' : it.label"><AppIcon :name="it.icon" class="sb-icon" /><span class="sb-label">{{ it.label }}</span><span v-if="wsBadge(it)" class="sb-badge">{{ wsBadge(it) > 99 ? '99+' : wsBadge(it) }}</span><svg v-if="it.tabs.every((t) => t.locked)" class="sb-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></NuxtLink>
           </template>
-          <template v-if="customersLink"><p class="sb-group">Finvry</p><NuxtLink to="/platform/customers" class="sb-link" :class="{ on: isOn('/platform/customers') }" title="Finvry customers"><AppIcon name="customers" class="sb-icon" /><span class="sb-label">Finvry customers</span></NuxtLink></template>
+          <template v-if="customersLink"><p class="sb-group">{{ $biz }}</p><NuxtLink to="/platform/customers" class="sb-link" :class="{ on: isOn('/platform/customers') }" :title="$biz + ' customers'"><AppIcon name="customers" class="sb-icon" /><span class="sb-label">{{ $biz }} customers</span></NuxtLink></template>
           <a class="sb-link sb-help" :href="'mailto:' + (brand.key === 'finvry' ? 'support@finvry.com' : 'team@aidiventures.com') + '?subject=' + encodeURIComponent(brand.name + ' support')" title="Help & support"><AppIcon name="help" class="sb-icon" /><span class="sb-label">Help &amp; support</span></a>
         </template>
         <template v-else>
-          <p class="sb-group">Finvry Platform</p>
+          <p class="sb-group">{{ $biz }} Platform</p>
           <NuxtLink v-for="g in PLATFORM_GROUPS" :key="g.label" :to="linkOf(g.items[0]!)" class="sb-link" :class="{ on: groupOn(g) }" :title="g.label"><AppIcon :name="g.icon" class="sb-icon" /><span class="sb-label">{{ g.label }}</span></NuxtLink>
-          <template v-if="servicesGroups.length"><p class="sb-group">Finvry Services</p>
+          <template v-if="servicesGroups.length"><p class="sb-group">{{ $biz }} Services</p>
             <NuxtLink v-for="g in servicesGroups" :key="g.label" :to="linkOf(g.items[0]!)" class="sb-link" :class="{ on: groupOn(g) }" :title="g.label"><AppIcon :name="g.icon" class="sb-icon" /><span class="sb-label">{{ g.label }}</span><span v-if="g.items.reduce((t, n) => t + (badges[n.to] ?? 0), 0)" class="sb-badge">{{ g.items.reduce((t, n) => t + (badges[n.to] ?? 0), 0) }}</span></NuxtLink></template>
           <p v-if="!collapsed && !deskPath" class="sb-note">Commercial data only. Customer data is never shown here.</p>
         </template>
@@ -243,14 +261,14 @@ watch(() => route.fullPath, () => { mobileOpen.value = false; wsOpen.value = fal
       <header class="topbar">
         <button type="button" class="tb-menu" aria-label="Menu" @click="toggleSidebar"><AppIcon name="menu" /></button>
         <nav class="crumbs" aria-label="Breadcrumb"><template v-for="(c, i) in crumbs" :key="i"><span v-if="i" class="sep">/</span><span :class="{ cur: i === crumbs.length - 1 }">{{ c }}</span></template></nav>
-        <span v-if="platformMode" class="env">Finvry console</span>
+        <span v-if="platformMode" class="env">{{ $biz }} console</span>
         <div v-if="me?.org && !platformMode && !wcOnly" class="ws">
-          <button type="button" class="ws-btn" :class="{ multi: me.orgs.length > 1 }" :aria-expanded="wsOpen" @click="me.orgs.length > 1 && (wsOpen = !wsOpen)">
+          <button type="button" class="ws-btn" :class="{ multi: wsOrgs.length > 1 }" :aria-expanded="wsOpen" @click="wsOrgs.length > 1 && (wsOpen = !wsOpen)">
             <span class="av">{{ initials(me.org.name) }}</span><span class="ws-t"><b>{{ me.org.name }}</b><em>{{ PLAN[me.org.plan_code] ?? me.org.plan_code }}</em></span>
-            <AppIcon v-if="me.orgs.length > 1" name="chevron" class="chev" :class="{ up: wsOpen }" />
+            <AppIcon v-if="wsOrgs.length > 1" name="chevron" class="chev" :class="{ up: wsOpen }" />
           </button>
           <ul v-if="wsOpen" class="ws-menu" role="menu">
-            <li v-for="o in me.orgs" :key="o.id"><button type="button" role="menuitem" :class="{ cur: o.id === me.org.id }" @click="switchOrg(o.id)"><span class="av sm">{{ initials(o.name) }}</span><span>{{ o.name }}<em>{{ PLAN[o.plan_code] ?? o.plan_code }}</em></span></button></li>
+            <li v-for="o in wsOrgs" :key="o.id"><button type="button" role="menuitem" :class="{ cur: o.id === me.org.id }" @click="switchOrg(o.id)"><span class="av sm">{{ initials(o.name) }}</span><span>{{ o.name }}<em>{{ PLAN[o.plan_code] ?? o.plan_code }}</em></span></button></li>
           </ul>
         </div>
       </header>

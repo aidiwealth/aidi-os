@@ -75,5 +75,5 @@ export async function wmReportPdf(clientId: string): Promise<{ bytes: Uint8Array
   const x = await docContext(clientId), country = x.c.country === 'NG' ? 'NG' : 'US'
   const who = x.c.contact_name || x.c.name
   const bytes = await planPdf({ content: await liveContent(clientId, r.content), prepared: r.created_at, client: who, entity: noticeEntity(x.entity, country), address: x.c.entity_address, country, risk: x.c.risk_profile })
-  return { bytes, filename: 'Aidi Wealth financial plan - ' + who.replace(/[^A-Za-z0-9 .-]/g, '') + '.pdf' }
+  return { bytes, filename: 'Aidi financial plan - ' + who.replace(/[^A-Za-z0-9 .-]/g, '') + '.pdf' }
 }

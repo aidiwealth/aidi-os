@@ -33,7 +33,7 @@ const LABEL: Record<string, [string, string]> = {
   crm_all: ['All CRM contacts (subscribed)', 'The Aidi Group'],
   lps: ['All LPs', 'Aidi Ventures'], lp_prospects: ['LP prospects', 'Aidi Ventures'], pitches: ['Pitch founders', 'Aidi Ventures'], portfolio: ['Portfolio founders', 'Aidi Ventures'],
   wealth_clients: ['Wealth clients', 'Aidi Wealth'], wifi: ['Wi-Fi guests (agreed to emails)', 'Aidi Haven'], services_clients: ['Service clients', 'Client services'],
-  finvry_users: ['All Finvry users', 'Finvry'], finvry_admins: ['Finvry company admins', 'Finvry'], finvry_leads: ['Finvry sales leads', 'Finvry']
+  finvry_users: [('All ' + businessName() + ' users'), businessName()], finvry_admins: [(businessName() + ' company admins'), businessName()], finvry_leads: [(businessName() + ' sales leads'), businessName()]
 }
 async function rowsFor(key: string, platform: boolean): Promise<Row[]> {
   const safe = async (f: () => Promise<Row[]>) => { try { return await f() } catch { return [] } }

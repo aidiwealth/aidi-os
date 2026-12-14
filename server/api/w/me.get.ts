@@ -3,7 +3,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'wealth_client', 'admin')
   const q = String(getQuery(event).client ?? '')
   const id = user.roles.includes('admin') && /^[0-9a-f-]{36}$/.test(q) ? q : await wmClientOfUser(user.userId)
-  if (!id) throw apiError('not_found', 'Your wealth account is not set up yet. Contact Aidi Wealth.', 404)
+  if (!id) throw apiError('not_found', 'Your wealth account is not set up yet. Contact Aidi.', 404)
   const c = (await db().query("SELECT id, name, kind, country, model, status, kyc_status, contact_name, email, risk_profile, risk_set_by, to_char(risk_set_at, 'YYYY-MM-DD') AS risk_set_at, assets_off FROM wm.clients WHERE id = $1", [id])).rows[0]
   const cfg = await wmSettings(), cc = cfg[(c.country as 'US' | 'NG')]
   const summary = await clientSummary(id)

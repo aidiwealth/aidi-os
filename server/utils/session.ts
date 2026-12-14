@@ -13,6 +13,13 @@ export interface SessionUser { sessionId: string; userId: string; email: string;
 // Never NULL: a workspace with no brand set is a Finvry one (without coalesce, NOT (NULL OR false) is NULL and the
 // workspace silently drops out of the user's list on Finvry: no company, the wrong menu).
 export const AIDI_ORG_SQL = "(coalesce(o.settings->>'brand', '') = 'aidi' OR coalesce(o.plan_code, '') = 'internal')"
+// Which of a person's workspaces this address lists (o = the organization, m = the membership): on app.finvry.com only
+// company workspaces; on joinaidi.com addresses company workspaces plus their Aidi client portal (the Aidi workspace,
+// for wealth clients only), so the Aidi | Aidi Business switch can offer both; on Aidi OS all of them.
+export function orgScopeSql(event: H3Event): string {
+  if (portalHost(event) || bizHost(event)) return 'AND (NOT ' + AIDI_ORG_SQL + ' OR EXISTS (SELECT 1 FROM wm.clients wc WHERE wc.user_id = m.user_id))'
+  return hostBrand(event) === 'finvry' ? 'AND NOT ' + AIDI_ORG_SQL : ''
+}
 export const RETURN_COOKIE = 'aidi_os_return'
 
 function secret(): Uint8Array {
@@ -91,7 +98,7 @@ export async function readSession(event: H3Event): Promise<SessionUser | null> {
   // sessions without a record are not honoured any more.
   if (!row || (row.imp_id && !row.imp_live) || row.legacy_imp) { sessionCache.set(sid, { at: Date.now(), v: null }); return null }
   const orgId = row.org_ok ? row.org_id : null
-  const support: SupportAccess | null = row.imp_id ? { id: row.imp_id, by: row.imp_by ?? '', byName: row.imp_name ?? row.imp_by ?? 'Finvry support', canEdit: !!row.imp_edit, until: new Date(row.imp_until!).toISOString() } : null
+  const support: SupportAccess | null = row.imp_id ? { id: row.imp_id, by: row.imp_by ?? '', byName: row.imp_name ?? row.imp_by ?? (businessName() + ' support'), canEdit: !!row.imp_edit, until: new Date(row.imp_until!).toISOString() } : null
   // Acting as someone never carries console rights, whoever that person is.
   const v = { sessionId: sid, userId: row.user_id, email: row.email, roles: orgId ? row.roles : [], orgId, platform: row.platform && !support, aidiOrg: row.aidi_org, support }
   sessionCache.set(sid, { at: Date.now(), v })

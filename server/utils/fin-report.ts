@@ -273,7 +273,7 @@ function accountantsLine(r: Report): string {
 // ---- PDF -----------------------------------------------------------------------------------------------------
 export async function reportPdf(r: Report, logo: { data: Buffer; ext: 'png' | 'jpeg' } | null): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
-  pdf.setTitle(r.company + ' financial statements, ' + r.period); pdf.setProducer('Finvry'); pdf.setCreator(clean(r.company))
+  pdf.setTitle(r.company + ' financial statements, ' + r.period); pdf.setProducer(businessName()); pdf.setCreator(clean(r.company))
   // Finvry's typeface, Instrument Sans.
   pdf.registerFontkit(fontkit)
   const reg = await pdf.embedFont(Buffer.from(INSTRUMENT_TTF.regular, 'base64'), { subset: true }), bold = await pdf.embedFont(Buffer.from(INSTRUMENT_TTF.semibold, 'base64'), { subset: true }), ital = await pdf.embedFont(Buffer.from(INSTRUMENT_TTF.italic, 'base64'), { subset: true })

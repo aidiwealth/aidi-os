@@ -35,7 +35,7 @@ async function send() {
       </article>
     </div>
     <EmptyState v-if="!shown.length" card icon="professionals" title="No professionals match yet" text="More firms are being added." />
-    <p class="fine">Professionals listed are independent firms. Finvry does not provide legal, regulatory, tax or fund administration services, and does not endorse or supervise the professionals listed.</p>
+    <p class="fine">Professionals listed are independent firms. {{ $biz }} does not provide legal, regulatory, tax or fund administration services, and does not endorse or supervise the professionals listed.</p>
 
     <div v-if="open" class="modal" role="dialog" aria-modal="true" @click.self="open = null">
       <form class="card dlg" @submit.prevent="send">

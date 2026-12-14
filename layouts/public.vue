@@ -1,4 +1,5 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Founder and client links. The workspace's own name in the header and footer; Aidi's workspace keeps the Aidi look.
 interface WS { name: string; firm: string; brand: 'aidi' | 'finvry' }
 const route = useRoute()
@@ -18,7 +19,7 @@ const title = computed(() => (ws.value ? (['report', 'lp', 'bill', 'info', 'form
 const foot = computed(() => {
   if (!ws.value) return kind === 'job' ? 'Your details and documents are shared only with the team handling your request.' : kind === 'report' ? 'Your figures are shared only with the team that requested them.' : ''
   const t = kind === 'c' || kind === 'u' || kind === 'd' || kind === 'v' || kind === 'sign' || kind === 'board' ? 'Shared by ' + ws.value.name + '.' : kind === 'info' ? 'Your answers and documents are shared only with the team preparing your filings.' : kind === 'formation' ? 'Card payments are processed by Stripe; card details never reach us.' : kind === 'bill' ? 'Card payments are processed by Stripe or Paystack; card details never reach us.' : kind === 'lp' ? 'This information is confidential to you as an investor.' : kind === 'pay' ? 'Payments are processed securely by Stripe or Paystack; card details never reach us.' : kind === 'job' ? 'Your details and documents are shared only with the team handling your request.' : 'Your figures are shared only with the ' + ws.value.firm + ' team.'
-  return title.value + ' · ' + t + (ws.value.brand === 'finvry' && !br.value?.hide_finvry ? ' · Powered by Finvry' : '')
+  return title.value + ' · ' + t + (ws.value.brand === 'finvry' && !br.value?.hide_finvry ? (' · Powered by ' + BIZ) : '')
 })
 </script>
 
@@ -31,7 +32,7 @@ const foot = computed(() => {
       <a v-else :href="brand.key === 'finvry' ? 'https://finvry.com' : 'https://theaidigroup.com'" class="pub-home" aria-label="Home"><BrandMark /></a>
     </header>
     <main class="pub-main"><slot /></main>
-    <footer class="pub-foot" :style="band"><template v-if="foot">{{ foot }}</template><span v-else-if="wealth" class="pub-legal">© {{ new Date().getFullYear() }} Aidi Wealth, part of The Aidi Group · Shared privately by the household · <NuxtLink to="/legal/privacy">Privacy</NuxtLink></span><span v-else class="pub-legal">© {{ new Date().getFullYear() }} {{ brand.name }} · <NuxtLink to="/legal/privacy">Privacy</NuxtLink> · <NuxtLink to="/legal/terms">Terms</NuxtLink></span></footer>
+    <footer class="pub-foot" :style="band"><template v-if="foot">{{ foot }}</template><span v-else-if="wealth" class="pub-legal">© {{ new Date().getFullYear() }} Aidi Wealth LLC · Shared privately by the household · <NuxtLink to="/legal/privacy">Privacy</NuxtLink></span><span v-else class="pub-legal">© {{ new Date().getFullYear() }} {{ brand.name }} · <NuxtLink to="/legal/privacy">Privacy</NuxtLink> · <NuxtLink to="/legal/terms">Terms</NuxtLink></span></footer>
   </div>
 </template>
 

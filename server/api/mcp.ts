@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
   const fail = (code: number, message: string) => ({ jsonrpc: '2.0', id: msg.id ?? null, error: { code, message } })
   if (msg.id === undefined) { setResponseStatus(event, 202); return null }
   switch (msg.method) {
-    case 'initialize': return reply({ protocolVersion: msg.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'finvry', title: 'Finvry', version: '1.0.0' }, instructions: 'Read-only access to this Finvry workspace: metrics, statements, forecasts, cap tables, investor updates, bank cash, fundraising, contacts and compliance deadlines.' })
+    case 'initialize': return reply({ protocolVersion: msg.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'finvry', title: businessName(), version: '1.0.0' }, instructions: ('Read-only access to this ' + businessName() + ' workspace: metrics, statements, forecasts, cap tables, investor updates, bank cash, fundraising, contacts and compliance deadlines.') })
     case 'ping': return reply({})
     case 'tools/list': return reply({ tools: TOOLS })
     case 'tools/call': {

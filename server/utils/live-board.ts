@@ -11,7 +11,7 @@ import { deriveLines } from '~/shared/fin-view'
 //  - Net worth over 12 months: each holding at each month end — gold and silver at that day's price, stocks at that
 //    day's close, others at their valuation then (before the first one: cost, else today's value).
 // Prices refresh every 30 seconds; holdings and cash every 30 seconds; the books and the 12 months every 5 minutes.
-export const LB_NUMBERS: Record<string, string> = { net_worth: 'Group net worth', revenue: 'Revenue this year', profit: 'Profit this year', cash: 'Cash', client_assets: 'Client assets', venture: 'Portfolio allocation', gold: 'Gold and silver', stocks: 'Stocks and ETFs', occupancy: 'Aidi Haven occupancy', tasks: 'Tasks done this week', finvry: 'New Finvry companies' }
+export const LB_NUMBERS: Record<string, string> = { net_worth: 'Group net worth', revenue: 'Revenue this year', profit: 'Profit this year', cash: 'Cash', client_assets: 'Client assets', venture: 'Portfolio allocation', gold: 'Gold and silver', stocks: 'Stocks and ETFs', occupancy: 'Aidi Haven occupancy', tasks: 'Tasks done this week', finvry: ('New ' + businessName() + ' companies') }
 export const LB_PANELS: Record<string, string> = { mix: 'Where the wealth is', trend: 'Net worth · 12 months', revenue_by: 'Revenue by business', revenue_mix: 'Revenue by company', week: 'This week' }
 export interface LbLayout { numbers: { key: string; on: boolean }[]; panels: { key: string; on: boolean }[]; ticker: boolean }
 export const LB_DEFAULT: LbLayout = {

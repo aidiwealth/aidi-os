@@ -1,11 +1,12 @@
-<script setup lang="ts">
+<script setup lang="ts">const BIZ = useNuxtApp().$biz
+
 // Finvry Services → Payments: paid service invoices, old and new, with totals per client. Services only.
 useHead({ title: 'Payments received' })
 interface P { src: 'invoice' | 'subscription' | 'topup'; id: string; ref: string; client_key: string; client_id: string | null; client: string; currency: string; amount: number; date: string; method: string | null; what: string | null; link: string | null; counted: boolean }
 const { data } = await useFetch<{ rows: P[]; platform: boolean }>('/api/services/invoices/payments')
 const route = useRoute()
 const f = reactive({ view: 'list' as 'list' | 'clients', src: 'all', cur: 'all', year: 'all', client: String(route.query.client ?? '') })
-const SRC: Record<string, string> = { invoice: 'Service invoice', subscription: 'Finvry plan', topup: 'Wallet top-up' }
+const SRC: Record<string, string> = { invoice: 'Service invoice', subscription: (BIZ + ' plan'), topup: 'Wallet top-up' }
 const METHOD: Record<string, string> = { manual: 'Recorded', stripe: 'Card', paystack: 'Paystack', wallet: 'From wallet' }
 const money = (v: number, c: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency: c }).format(v)
 const years = computed(() => [...new Set((data.value?.rows ?? []).map((r) => r.date.slice(0, 4)))].sort().reverse())
@@ -37,7 +38,7 @@ function csv() {
   <section v-if="data">
     <CsNav />
     <CsBillingTabs />
-    <div class="head"><div><h1>Payments received</h1><p class="lead">Every paid service invoice, old and new, including those paid from a client's wallet. Finvry plan payments are under Finvry Platform → Payments.</p></div><button class="btn secondary" @click="csv">Export CSV</button></div>
+    <div class="head"><div><h1>Payments received</h1><p class="lead">Every paid service invoice, old and new, including those paid from a client's wallet. {{ $biz }} plan payments are under {{ $biz }} Platform → Payments.</p></div><button class="btn secondary" @click="csv">Export CSV</button></div>
     <div v-for="k in kpis" :key="k.c" class="fx-stats">
       <StatTile :label="'Received (' + k.c + ')'" :value="money(k.all, k.c)" :note="k.n + ' payments'" icon="money" tone="g" />
       <StatTile :label="'This year (' + k.c + ')'" :value="money(k.year, k.c)" icon="chart" tone="b" />

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 // Tasks for the Aidi team. GPs, family members and admins see every task (each other's, and the whole team's); team members see only theirs, the ones they created and the
 // ones for the whole team — never tasks for GPs or for a GP.
-export const TASK_BIZ: Record<string, string> = { group: 'Group', ventures: 'Aidi Ventures', technology: 'Aidi Technology', haven: 'Aidi Haven', finvry: 'Finvry', wealth: 'Aidi Wealth' }
+export const TASK_BIZ: Record<string, string> = { group: 'Group', ventures: 'Aidi Ventures', technology: 'Aidi Technology', haven: 'Aidi Haven', finvry: 'Aidi Business', wealth: 'Aidi Wealth' }
 export const isTaskGp = (roles: string[]) => roles.includes('admin') || roles.includes('gp') || roles.includes('family')
 export interface TaskRow { meeting_id: string | null; meeting_action: string | null; id: string; title: string; notes: string | null; business: string; status: string; priority: string; due_on: string | null; assignee_id: string | null; assignee_group: string | null; assignee_name: string | null; link: string | null; checklist: { t: string; d: boolean }[]; repeat: string; created_by: string | null; creator_name: string | null; created_at: string; completed_at: string | null; completed_by_name: string | null }
 export const TASK_COLS = `t.meeting_id, t.meeting_action, t.id, t.title, t.notes, t.business, t.status, t.priority, to_char(t.due_on, 'YYYY-MM-DD') AS due_on, t.assignee_id, t.assignee_group,

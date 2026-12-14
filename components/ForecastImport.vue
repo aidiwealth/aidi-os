@@ -82,7 +82,7 @@ function done() { if (built.value) emit('done', { name: name.value.trim() || 'Ac
 <template>
   <AppModal :open="open" :title="sheet ? 'Check the imported forecast' : 'Import a forecast'" wide @close="emit('close')">
     <div v-if="!sheet" class="fi">
-      <div class="tpl"><div><b>Use the Finvry forecast template</b><span class="mut">Read exactly, with no AI.</span></div><a class="btn secondary sm" :href="'/api/forecast/template' + (q?.cust ? '?cust=' + encodeURIComponent(q.cust) : '')">Download template</a></div>
+      <div class="tpl"><div><b>Use the {{ $biz }} forecast template</b><span class="mut">Read exactly, with no AI.</span></div><a class="btn secondary sm" :href="'/api/forecast/template' + (q?.cust ? '?cust=' + encodeURIComponent(q.cust) : '')">Download template</a></div>
       <p class="lead">Upload the filled template. You check every line before saving. PDFs are read with AI; check them carefully.</p>
       <DropZone multiple accept=".xlsx,.xlsm,.csv,.pdf" :disabled="busy" hint="The template (Excel or CSV), or a PDF · up to 3 files" @change="add" />
       <ul v-if="files.length" class="fl"><li v-for="(f, i) in files" :key="f.name"><b>{{ f.name }}</b><button class="lk red" @click="files.splice(i, 1)">Remove</button></li></ul>

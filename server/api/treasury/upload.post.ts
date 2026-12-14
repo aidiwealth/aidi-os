@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
   }
   catch (err) {
     const m = (err as Error).message
-    throw apiError('unreadable', m === 'header' ? 'We could not tell which columns hold the dates and amounts. Upload the PDF statement instead, or use the Finvry template.' : m === 'empty' ? 'No transactions were found in that file.' : 'We could not read that statement. Try the CSV export from your bank.', 422)
+    throw apiError('unreadable', m === 'header' ? ('We could not tell which columns hold the dates and amounts. Upload the PDF statement instead, or use the ' + businessName() + ' template.') : m === 'empty' ? 'No transactions were found in that file.' : 'We could not read that statement. Try the CSV export from your bank.', 422)
   }
   // The company chosen at the top; on the group view, the company picked in the upload form (else the main one).
   const sc = await forecastScope(event), pick = field('entity_id'), ent = !sc.group ? sc.entity : sc.companies.some((c) => c.id === pick) ? pick : await bankHomeEntityId(), docId = randomUUID(), key = 'documents/' + docId + '.' + ext, mime = ext === 'csv' ? 'text/csv' : ext === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : ext === 'png' ? 'image/png' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'application/pdf'

@@ -31,6 +31,6 @@ export default defineEventHandler(async (event) => {
     else for (const r of due.rows.filter((x) => x.kind === 'overdue' || x.days_left <= 7)) aidiDue.push((r.kind === 'overdue' ? 'Overdue: ' : 'Due ' + r.next_due + ': ') + r.title + ' (' + r.entity + ')')
   }
   if (aidiDue.length) slack('aidi.compliance', aidiDue.length + ' filing' + (aidiDue.length === 1 ? '' : 's') + ' to act on', aidiDue.slice(0, 10).map((x, i) => [String(i + 1), x] as [string, string]), { label: 'Open compliance', path: '/compliance' })
-  if (coOverdue.length) slack('finvry.compliance', coOverdue.length + ' Finvry compan' + (coOverdue.length === 1 ? 'y has' : 'ies have') + ' a filing that just became overdue', [['Companies', coOverdue.slice(0, 20).join(', ')]], { label: 'Services tracker', path: '/services/tracker', brand: 'aidi' })
+  if (coOverdue.length) slack('finvry.compliance', coOverdue.length + (' ' + businessName() + ' compan') + (coOverdue.length === 1 ? 'y has' : 'ies have') + ' a filing that just became overdue', [['Companies', coOverdue.slice(0, 20).join(', ')]], { label: 'Services tracker', path: '/services/tracker', brand: 'aidi' })
   return { ok: true, obligations, emails: sent }
 })
