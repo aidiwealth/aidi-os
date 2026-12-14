@@ -22,7 +22,7 @@ export function brands(): Record<BrandKey, Brand> {
     },
     finvry: businessRenamed() ? {
       key: 'finvry', name: 'Aidi Business', url: String(c.public.businessBaseUrl), from: (c.emailFromBusiness as string) || 'Aidi Business <' + ((c.emailFrom as string).match(/<([^>]+)>/)?.[1] ?? c.emailFrom) + '>',
-      logoHtml: `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="vertical-align:middle;"><img src="${c.public.businessBaseUrl}/brand/aidi-wordmark.png" alt="Aidi" width="61" height="24" style="display:block;width:61px;height:24px;"></td><td style="vertical-align:middle;padding:0 0 0 9px;font-family:Helvetica,Arial,sans-serif;font-size:17px;font-weight:600;letter-spacing:-0.01em;color:${NAVY};">Business</td></tr></table>`,
+      logoHtml: `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="vertical-align:middle;"><img src="${c.public.businessBaseUrl}/brand/aidi-wordmark.png" alt="Aidi" width="61" height="24" style="display:block;width:61px;height:24px;"></td><td style="vertical-align:middle;padding:0 12px;"><div style="width:1px;height:20px;background:${RULE};"></div></td><td style="vertical-align:middle;${serif}font-style:italic;font-size:19px;color:${NAVY};">Business</td></tr></table>`,
       footerHtml: `<p style="margin:0 0 4px;color:${SOFT};font-size:12.5px;line-height:1.5;">Aidi Business · provided by Aidi Wealth LLC (US) and Aidi Technology Limited (Nigeria)</p><p style="margin:0;font-size:12px;line-height:1.6;"><a href="https://joinaidi.com" style="color:${BLUE};text-decoration:none;">joinaidi.com</a></p>`,
       smallprint: "You're receiving this because you have access to Aidi Business."
     } : {

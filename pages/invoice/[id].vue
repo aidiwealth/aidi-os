@@ -23,7 +23,7 @@ const back = () => (history.length > 1 ? history.back() : navigateTo('/settings'
       <div class="bar noprint"><button type="button" class="btn secondary" @click="back">← Back</button><span /><button type="button" class="btn secondary" @click="doPrint">Download PDF</button><a v-if="data.payUrl && data.invoice.status !== 'paid'" :href="data.payUrl" class="btn">Pay now</a></div>
       <article class="ti">
         <header class="hd">
-          <div><div class="logo"><span v-if="rn" class="aw bzl" aria-label="Aidi Business"><AidiWordmark /><b>Business</b></span><img v-else src="/brand/finvry-logo.svg" :alt="$biz" class="fvimg"></div><h1>{{ bizTagline(rn) }}</h1><p class="pre">{{ finvryAddress(data.issuer.issuer_address, rn) }}</p><p>{{ finvryEmail(data.issuer.issuer_email, rn) }}</p><p v-if="!rn">finvry.com</p></div>
+          <div><div class="logo"><span v-if="rn" class="aw bzl" aria-label="Aidi Business"><AidiWordmark /><i class="bzd" /><b>Business</b></span><img v-else src="/brand/finvry-logo.svg" :alt="$biz" class="fvimg"></div><h1>{{ bizTagline(rn) }}</h1><p class="pre">{{ finvryAddress(data.issuer.issuer_address, rn) }}</p><p>{{ finvryEmail(data.issuer.issuer_email, rn) }}</p><p v-if="!rn">finvry.com</p></div>
           <div class="rt"><span class="lb">Invoice</span><b class="no">{{ data.invoice.number }}</b>
             <span class="chip" :class="data.invoice.overdue ? 'over' : data.invoice.status">{{ data.invoice.status === 'paid' ? 'Paid ' + short(data.invoice.paid_at) : data.invoice.status === 'void' ? 'Void' : (data.invoice.overdue ? 'Overdue · ' : 'Due ') + short(data.invoice.due_date) }}</span></div>
         </header>
@@ -64,5 +64,5 @@ const back = () => (history.length > 1 ? history.back() : navigateTo('/settings'
 @media (max-width: 760px) { .ti { padding: 26px 20px; } .hd { flex-direction: column; } .rt { align-items: flex-start; text-align: left; } .info { grid-template-columns: 1fr; } .tot { width: 100%; } }
 @media print { .page { background: #fff; padding: 0; } .ti { border: 0; padding: 0; } .noprint { display: none; } }
 .legal { margin: 30px 0 0; padding-top: 16px; border-top: 1px solid var(--c-rule); font-size: 12px; color: var(--c-muted); text-align: center; }
-.bzl { display: inline-flex !important; align-items: center; gap: 7px; width: auto !important; } .bzl :deep(svg) { width: 80px; height: auto; } .bzl b { font-size: 1.2rem; font-weight: 600; color: var(--c-navy); letter-spacing: -0.01em; }
+.bzl { display: inline-flex !important; align-items: center; gap: 12px; width: auto !important; color: var(--c-navy); } .bzl :deep(svg) { width: 80px; height: auto; } .bzl .bzd { width: 1px; height: 24px; background: currentColor; opacity: .3; } .bzl b { font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: 1.6rem; color: var(--c-navy); }
 </style>

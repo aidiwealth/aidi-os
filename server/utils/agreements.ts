@@ -327,8 +327,9 @@ export async function signedAgreementPdf(input: { title: string; md: string; com
   const pdf = await PDFDocument.load(base), reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold)
   // The product logo at the top of every page: Finvry, or the Aidi mark with "Business".
   const rn = businessRenamed()
+  const it = rn ? await pdf.embedFont(StandardFonts.TimesRomanItalic) : null
   const lg = LOGO_PNG[rn ? 'aidi' : 'finvry'], logo = await pdf.embedPng(Buffer.from(lg.b64, 'base64')), lh = 18, lw = lh * lg.w / lg.h
-  const stamp = (pg: ReturnType<typeof pdf.addPage>) => { pg.drawImage(logo, { x: 72, y: 792 - 50, width: lw, height: lh }); if (rn) pg.drawText('Business', { x: 72 + lw + 5, y: 792 - 45, size: 10, font: bold, color: rgb(0.05, 0.1, 0.18) }) }
+  const stamp = (pg: ReturnType<typeof pdf.addPage>) => { pg.drawImage(logo, { x: 72, y: 792 - 50, width: lw, height: lh }); if (rn && it) { pg.drawLine({ start: { x: 72 + lw + 8, y: 792 - 50 }, end: { x: 72 + lw + 8, y: 792 - 50 + lh }, thickness: 0.5, color: rgb(0.8, 0.8, 0.82) }); pg.drawText('Business', { x: 72 + lw + 16, y: 792 - 46, size: 12, font: it, color: rgb(0.05, 0.1, 0.18) }) } }
   for (const pg of pdf.getPages()) stamp(pg)
   const p = pdf.addPage([612, 792]), ink = rgb(0.1, 0.1, 0.12), clean = (s: string) => s.replace(/[^\x20-\x7E]/g, '')
   stamp(p)

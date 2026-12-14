@@ -20,7 +20,7 @@ export async function invoicePdf(inv0: InvoicePdf): Promise<Uint8Array> {
   // Logo (Aidi or Finvry) with the issuing company's name smaller beneath it.
   const lg = LOGO_PNG[rn ? 'aidi' : inv.brand ?? 'aidi']; const img = await pdf.embedPng(Buffer.from(lg.b64, 'base64'))
   const lh = inv.brand === 'finvry' && !rn ? 24 : 26, lw = lh * lg.w / lg.h
-  page.drawImage(img, { x: M, y: y - lh + 14, width: lw, height: lh }); if (rn) text('Business', M + lw + 7, y - lh + 21, 13, bold, blue); right(inv.title ?? 'INVOICE', W - M, y, 20, bold, blue); y -= lh + 4
+  page.drawImage(img, { x: M, y: y - lh + 14, width: lw, height: lh }); if (rn) { const it = await pdf.embedFont(StandardFonts.TimesRomanItalic); page.drawLine({ start: { x: M + lw + 10, y: y - lh + 16 }, end: { x: M + lw + 10, y: y + 10 }, thickness: 0.6, color: rgb(0.8, 0.8, 0.82) }); page.drawText('Business', { x: M + lw + 20, y: y - lh + 19, size: 15, font: it, color: blue }) } right(inv.title ?? 'INVOICE', W - M, y, 20, bold, blue); y -= lh + 4
   text(inv.issuer.name, M, y, 11, bold, blue); y -= 14
   let iy = y; for (const l of [inv.issuer.address, inv.issuer.email, inv.issuer.phone].filter(Boolean) as string[]) for (const s of wrap(l, 260, 9)) { text(s, M, iy, 9, reg, mut); iy -= 12 }
   let ry = y; for (const [k, v] of [['Invoice no.', inv.number], ['Issue date', inv.issue_date], ...(inv.due_date ? [['Due date', inv.due_date]] : []), ...(inv.period ? [['Period', inv.period]] : [])] as [string, string][]) { right(k, W - M - 120, ry, 9, reg, mut); right(v, W - M, ry, 9, bold); ry -= 13 }

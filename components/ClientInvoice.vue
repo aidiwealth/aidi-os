@@ -19,7 +19,7 @@ const chip = computed(() => props.inv.status === 'paid' ? 'Paid' + (props.inv.pa
 <template>
   <article class="ti" data-nosearch>
     <header class="hd">
-      <div><div class="logo"><span v-if="brand === 'finvry' && rn" class="aw bzl" aria-label="Aidi Business"><AidiWordmark /><b>Business</b></span><img v-else-if="brand === 'finvry'" src="/brand/finvry-logo.svg" :alt="$biz" class="fvimg"><span v-else class="aw" aria-label="Aidi"><AidiWordmark /></span></div><template v-if="brand === 'finvry'"><h1>{{ bizTagline(rn) }}</h1><p class="pre">{{ finvryAddress(inv.issuer.address, rn) }}</p><p v-if="inv.issuer.phone">{{ inv.issuer.phone }}</p><p>{{ finvryEmail(inv.issuer.email, rn) }}</p><p v-if="!rn">finvry.com</p></template><template v-else><h1>{{ inv.issuer.issuer }}</h1><p class="pre">{{ inv.issuer.address }}</p><p v-if="inv.issuer.phone">{{ inv.issuer.phone }}</p><p v-if="inv.issuer.email">{{ inv.issuer.email }}</p></template></div>
+      <div><div class="logo"><span v-if="brand === 'finvry' && rn" class="aw bzl" aria-label="Aidi Business"><AidiWordmark /><i class="bzd" /><b>Business</b></span><img v-else-if="brand === 'finvry'" src="/brand/finvry-logo.svg" :alt="$biz" class="fvimg"><span v-else class="aw" aria-label="Aidi"><AidiWordmark /></span></div><template v-if="brand === 'finvry'"><h1>{{ bizTagline(rn) }}</h1><p class="pre">{{ finvryAddress(inv.issuer.address, rn) }}</p><p v-if="inv.issuer.phone">{{ inv.issuer.phone }}</p><p>{{ finvryEmail(inv.issuer.email, rn) }}</p><p v-if="!rn">finvry.com</p></template><template v-else><h1>{{ inv.issuer.issuer }}</h1><p class="pre">{{ inv.issuer.address }}</p><p v-if="inv.issuer.phone">{{ inv.issuer.phone }}</p><p v-if="inv.issuer.email">{{ inv.issuer.email }}</p></template></div>
       <div class="rt"><span class="lb">Invoice</span><b class="no">{{ inv.number }}</b><span class="chip" :class="inv.status">{{ chip }}</span></div>
     </header>
     <div class="info">
@@ -66,5 +66,5 @@ const chip = computed(() => props.inv.status === 'paid' ? 'Paid' + (props.inv.pa
 .legal { margin: 30px 0 0; padding-top: 16px; border-top: 1px solid var(--c-rule); font-size: 12px; color: var(--c-muted); text-align: center; }
 @media (max-width: 760px) { .ti { padding: 26px 20px; } .hd { flex-direction: column; } .rt { align-items: flex-start; text-align: left; } .info, .bg { grid-template-columns: 1fr; } .tot { width: 100%; } }
 @media print { .ti { border: 0; padding: 0; } .paynow { display: none; } }
-.bzl { display: inline-flex !important; align-items: center; gap: 7px; width: auto !important; } .bzl :deep(svg) { width: 80px; height: auto; } .bzl b { font-size: 1.2rem; font-weight: 600; color: var(--c-navy); letter-spacing: -0.01em; }
+.bzl { display: inline-flex !important; align-items: center; gap: 12px; width: auto !important; color: var(--c-navy); } .bzl :deep(svg) { width: 80px; height: auto; } .bzl .bzd { width: 1px; height: 24px; background: currentColor; opacity: .3; } .bzl b { font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: 1.6rem; color: var(--c-navy); }
 </style>
