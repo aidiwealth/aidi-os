@@ -75,7 +75,12 @@ export async function runAiTool<T>(call: AiToolCall<T>): Promise<{ runId: string
     }
     const body = await res.json() as AnthropicResponse
     const block = body.content?.find((c) => c.type === 'tool_use' && c.name === call.toolName)
-    const parsed = call.schema.safeParse(block?.input)
+    let parsed = call.schema.safeParse(block?.input)
+    // The model sometimes sends a list or object as JSON text ("[\"a\", \"b\"]"); unpack it and check again before retrying.
+    if (!parsed.success && block?.input && typeof block.input === 'object') {
+      const fixed = unpackJsonStrings(block.input as Record<string, unknown>)
+      if (fixed) parsed = call.schema.safeParse(fixed)
+    }
     if (parsed.success) {
       const runId = await bill({ ...call, output: parsed.data, valid: true, error: null, usage: body.usage })
       return { runId, output: parsed.data }
@@ -84,4 +89,14 @@ export async function runAiTool<T>(call: AiToolCall<T>): Promise<{ runId: string
     await bill({ ...call, output: block?.input ?? body, valid: false, error: lastError, usage: body.usage })
   }
   throw new Error('[ai] ' + call.task + ' failed after retry: ' + lastError)
+}
+
+function unpackJsonStrings(input: Record<string, unknown>): Record<string, unknown> | null {
+  let changed = false
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(input)) {
+    if (typeof v === 'string' && /^\s*[[{]/.test(v)) { try { out[k] = JSON.parse(v); changed = true; continue } catch { /* not JSON */ } }
+    out[k] = v
+  }
+  return changed ? out : null
 }

@@ -21,18 +21,24 @@ async function screeningPrompt(): Promise<string> {
   return 'You screen founder pitches for ' + who + '.\n\nInvestment thesis:\n' + thesis + '\n\n' + RULES
 }
 
+// Lists the model returns as one block of text (lines or bullets) are split; over-long items are cut, not rejected.
+const list = (max: number, len: number) => z.preprocess((v) => {
+  let a: unknown = v
+  if (typeof a === 'string') { const t = a.trim(); try { if (t.startsWith('[')) a = JSON.parse(t) } catch { /* plain text */ } if (typeof a === 'string') a = a.split(/\n+/).map((x) => x.replace(/^\s*(?:[•\-*]|\d+[.)])\s*/, '').trim()).filter(Boolean) }
+  return Array.isArray(a) ? a.map((x) => String(x).trim()).filter(Boolean).map((x) => x.length > len ? x.slice(0, len - 1) + '…' : x).slice(0, max) : a
+}, z.array(z.string().min(1).max(len)).max(max))
 export const ScreeningSchema = z.object({
-  score: z.number().int().min(0).max(100),
+  score: z.coerce.number().int().min(0).max(100),
   recommendation: z.enum(['prioritise', 'review', 'likely_pass']),
-  thesis_fit: z.number().int().min(1).max(5),
-  team: z.number().int().min(1).max(5),
-  market: z.number().int().min(1).max(5),
-  traction: z.number().int().min(1).max(5),
-  summary: z.array(z.string().min(1).max(300)).length(3),
-  strengths: z.array(z.string().min(1).max(300)).max(5),
-  concerns: z.array(z.string().min(1).max(300)).max(5),
-  questions_for_founder: z.array(z.string().min(1).max(300)).max(5),
-  flags: z.array(z.string().min(1).max(100)).max(5)
+  thesis_fit: z.coerce.number().int().min(1).max(5),
+  team: z.coerce.number().int().min(1).max(5),
+  market: z.coerce.number().int().min(1).max(5),
+  traction: z.coerce.number().int().min(1).max(5),
+  summary: list(3, 300).refine((x) => x.length >= 1, 'summary is empty'),
+  strengths: list(5, 300),
+  concerns: list(5, 300),
+  questions_for_founder: list(5, 300),
+  flags: list(5, 100)
 })
 export type Screening = z.infer<typeof ScreeningSchema>
 
