@@ -26,7 +26,7 @@ async function detailOf(clientId: string) { const p = await providerRow(clientId
 
 export async function bridgeView(clientId: string) {
   const { p, d } = await detailOf(clientId)
-  const banks = (await db().query<{ id: string; label: string | null; usable_from: string }>("SELECT id, label, usable_from FROM wm.crypto_allowlist WHERE client_id = $1 AND removed_at IS NULL AND network = 'ach'", [clientId])).rows
+  const banks = (await db().query<{ id: string; label: string | null; usable_from: string }>("SELECT id, label, usable_from FROM wm.crypto_allowlist WHERE client_id = $1 AND removed_at IS NULL AND network IN ('ach','wire')", [clientId])).rows
   return { started: !!p, status: p?.status ?? null, kyc_link: d.kyc_link ?? null, tos_link: d.tos_link ?? null, kyc_status: d.kyc_status ?? null, tos_status: d.tos_status ?? null, deposit: d.deposit ?? null, wallet: d.wallet ?? null, banks }
 }
 
@@ -79,16 +79,16 @@ export async function bridgeHistory(clientId: string) {
 }
 
 // Save a US bank for dollars out. It is registered at Bridge in the customer's name and waits like a new address.
-export async function bridgeBankAdd(clientId: string, b: { owner: string; bank: string; routing: string; account: string; type: 'checking' | 'savings'; street: string; city: string; state: string; zip: string }, userId: string, holdHours: number) {
+export async function bridgeBankAdd(clientId: string, b: { owner: string; bank: string; routing: string; account: string; type: 'checking' | 'savings'; street: string; city: string; state: string; zip: string }, userId: string, holdHours: number, rail: 'ach' | 'wire' = 'ach'): Promise<{ ok: true; usable_from: string; allow_id: string | null }> {
   const { p } = await detailOf(clientId)
   if (!p?.external_id || p.status !== 'active') throw apiError('invalid', 'Finish verifying with Bridge first.')
   if (!/^\d{9}$/.test(b.routing)) throw apiError('invalid', 'The routing number is 9 digits.')
   if (!/^\d{4,17}$/.test(b.account)) throw apiError('invalid', 'Check the account number.')
   const ea = await bridge('/customers/' + p.external_id + '/external_accounts', 'POST', { currency: 'usd', account_type: 'us', bank_name: b.bank, account_owner_name: b.owner, account: { account_number: b.account, routing_number: b.routing, checking_or_savings: b.type }, address: { street_line_1: b.street, city: b.city, state: b.state, postal_code: b.zip, country: 'USA' } })
   const last4 = b.account.slice(-4), usable = new Date(Date.now() + Math.max(0, holdHours) * 3600_000)
-  await db().query("INSERT INTO wm.crypto_allowlist (client_id, asset, network, address, label, usable_from, created_by) VALUES ($1,'USDC','ach',$2,$3,$4,$5) ON CONFLICT DO NOTHING", [clientId, 'bank:' + ea.id, 'Bank ' + b.bank.slice(0, 30) + ' ••' + last4 + ' (US dollars)', usable.toISOString(), userId])
-  wmAlert(clientId, 'saved a US bank for dollars out (Bridge)', [['Bank', b.bank + ' ••' + last4], ['Usable from', usable.toISOString()]])
-  return { ok: true, usable_from: usable.toISOString() }
+  const row = (await db().query<{ id: string }>("INSERT INTO wm.crypto_allowlist (client_id, asset, network, address, label, usable_from, created_by) VALUES ($1,'USDC',$6,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id", [clientId, 'bank:' + ea.id, 'Bank ' + b.bank.slice(0, 30) + ' ••' + last4 + ' (US dollars)', usable.toISOString(), userId, rail])).rows[0]
+  wmAlert(clientId, 'saved a US bank for dollars out (Bridge, ' + rail + ')', [['Bank', b.bank + ' ••' + last4], ['Usable from', usable.toISOString()]])
+  return { ok: true, usable_from: usable.toISOString(), allow_id: row?.id ?? null }
 }
 
 // Send, on the customer's own instruction: USDC to a saved address, or dollars to a saved bank. Bridge moves it from
@@ -102,12 +102,12 @@ export async function bridgeSend(clientId: string, allowId: string, amount: numb
   if (new Date(a.usable_from) > new Date()) throw apiError('invalid', 'This can be used from ' + new Date(a.usable_from).toLocaleString('en-GB') + '. New addresses and banks wait before first use, for your safety.')
   if (amount > await bridgeBalance(clientId)) throw apiError('invalid', 'That is more than your balance.')
   if (dailyLimit > 0 && (await movedToday(clientId)) + amount > dailyLimit) throw apiError('limit', 'That goes over the daily limit of ' + dailyLimit.toLocaleString('en-US') + '.')
-  const bank = a.network === 'ach'
+  const bank = a.network === 'ach' || a.network === 'wire'
   if (!bank && a.network !== d.wallet.chain) throw apiError('invalid', 'That address is on another network.')
   const pct = await moneyFeePct(clientId), fee = Math.round(amount * pct) / 100
   const tx = (await db().query<{ id: string }>("INSERT INTO wm.wallet_txns (client_id, currency, kind, amount, status, source, detail, created_by) VALUES ($1,'USDC','withdrawal',$2,'pending','bridge',$3,$4) RETURNING id", [clientId, amount, JSON.stringify({ to: { label: a.label, network: a.network, address: bank ? null : a.address }, fee }), userId])).rows[0]!
   try {
-    const t = await bridge('/transfers', 'POST', { amount: amount.toFixed(2), on_behalf_of: p.external_id, developer_fee: fee.toFixed(2), source: { payment_rail: 'bridge_wallet', currency: 'usdc', bridge_wallet_id: d.wallet.id }, destination: bank ? { payment_rail: 'ach', currency: 'usd', external_account_id: a.address.slice(5) } : { payment_rail: a.network, currency: 'usdc', to_address: a.address } }, 'send-' + tx.id)
+    const t = await bridge('/transfers', 'POST', { amount: amount.toFixed(2), on_behalf_of: p.external_id, developer_fee: fee.toFixed(2), source: { payment_rail: 'bridge_wallet', currency: 'usdc', bridge_wallet_id: d.wallet.id }, destination: bank ? { payment_rail: a.network, currency: 'usd', external_account_id: a.address.slice(5) } : { payment_rail: a.network, currency: 'usdc', to_address: a.address } }, 'send-' + tx.id)
     await db().query("UPDATE wm.wallet_txns SET reference = $2, detail = detail || jsonb_build_object('bridge', jsonb_build_object('transfer', $2::text, 'state', $3::text)) WHERE id = $1", [tx.id, String(t.id), String(t.state ?? 'awaiting_funds')])
   } catch (e) { await db().query("UPDATE wm.wallet_txns SET status = 'rejected', detail = detail || jsonb_build_object('error', $2::text) WHERE id = $1", [tx.id, (e as Error).message.slice(0, 200)]); throw e }
   wmAlert(clientId, 'sent ' + amount.toLocaleString('en-US') + ' USDC' + (bank ? ' to their bank' : ''), [['To', a.label ?? a.address]])
@@ -132,8 +132,8 @@ export async function bridgeStableView(clientId: string) {
   await bridgeSettle(clientId)
   const [bal, hist] = await Promise.all([bridgeBalance(clientId).catch(() => 0), bridgeHistory(clientId).catch(() => [])])
   const allow = (await db().query("SELECT id, asset, network, address, label, usable_from FROM wm.crypto_allowlist WHERE client_id = $1 AND removed_at IS NULL AND asset = 'USDC' ORDER BY created_at DESC", [clientId])).rows
-  const sent = (await db().query("SELECT id, currency, kind, amount, status, source, detail, created_at FROM wm.wallet_txns WHERE client_id = $1 AND source = 'bridge' ORDER BY created_at DESC LIMIT 25", [clientId])).rows
   const ins = hist.filter((h) => ['deposit', 'direct_deposit', 'return', 'card_refund'].includes(h.type)).map((h) => ({ id: h.id, currency: 'USDC', kind: 'deposit', amount: h.amount, status: 'confirmed', source: 'bridge', detail: { type: h.type }, created_at: h.created_at }))
-  const txns = [...ins, ...sent].sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))).slice(0, 30)
+  await keepDeposits(clientId, 'bridge', ins)
+  const txns = (await db().query("SELECT id, currency, kind, amount, status, source, detail, created_at FROM wm.wallet_txns WHERE client_id = $1 AND source = 'bridge' ORDER BY created_at DESC LIMIT 30", [clientId])).rows
   return { held_by: 'bridge', networks: d.wallet ? [{ id: 'bridge', asset: 'USDC', network: d.wallet.chain, address: d.wallet.address }] : [], balances: { USDC: bal }, allowlist: allow, txns }
 }

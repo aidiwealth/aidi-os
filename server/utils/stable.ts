@@ -101,9 +101,9 @@ export async function allowAdd(clientId: string, asset: Stable, network: string,
   const look = known.find((k) => k !== addr && k.slice(0, 4).toLowerCase() === addr.slice(0, 4).toLowerCase() && k.slice(-4).toLowerCase() === addr.slice(-4).toLowerCase())
   if (look) throw apiError('lookalike', 'This address looks like one you already use (' + look.slice(0, 6) + '…' + look.slice(-6) + ') but is different. That is a common scam (address poisoning). Copy the address from the source again and check every character.')
   const usable = new Date(Date.now() + Math.max(0, holdHours) * 3600_000)
-  await db().query('INSERT INTO wm.crypto_allowlist (client_id, asset, network, address, label, usable_from, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING', [clientId, asset, network, addr, label, usable.toISOString(), userId])
+  const row = (await db().query<{ id: string }>('INSERT INTO wm.crypto_allowlist (client_id, asset, network, address, label, usable_from, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id', [clientId, asset, network, addr, label, usable.toISOString(), userId])).rows[0]
   wmAlert(clientId, 'added a withdrawal address (' + asset + ' on ' + network + ')', [['Address', addr], ['Usable from', usable.toISOString()]])
-  return { ok: true, usable_from: usable.toISOString() }
+  return { ok: true, usable_from: usable.toISOString(), allow_id: row?.id ?? null }
 }
 export async function stableView(clientId: string) {
   if (await isUS(clientId)) return (await usMoney(clientId)).view(clientId)

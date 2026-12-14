@@ -51,5 +51,8 @@ export default defineEventHandler(async (event) => {
   // Treasury (Finvry money accounts): pay out matured plans and warn staff a week before (in Aidi's workspace).
   let treasury = null
   try { setOrgContext(await aidiOrgId()); treasury = await treasuryRun() } catch (e) { console.error('[cron] treasury', (e as Error).message) }
-  return { due: due.length + rm.length, sent, treasury }
+  // Aidi Business money: scheduled and repeating payments that are due, and monthly statements to accountants.
+  let payments = null, statements = null
+  try { setOrgContext(await aidiOrgId()); payments = await paymentsRun(); statements = await statementsRun() } catch (e) { console.error('[cron] payments', (e as Error).message) }
+  return { due: due.length + rm.length, sent, treasury, payments, statements }
 })

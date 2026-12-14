@@ -29,3 +29,15 @@ export async function usMoney(clientId: string): Promise<UsMoney> {
   const r = await railsFor(clientId)
   return r.provider === 'bridge' && r.bridge ? bridgeMoney : r.provider === 'bitgo' && r.caas ? bitgoMoney : none
 }
+
+// Deposits read from a US provider are kept in the ledger once each (by the provider's id), so history and monthly
+// statements are complete. They do not change a US balance, which is always read from the provider.
+export async function keepDeposits(clientId: string, source: 'bridge' | 'bitgo_caas', list: { id: string; currency: string; amount: number | string; detail?: Record<string, unknown>; created_at?: string | null }[]) {
+  for (const d of list) {
+    if (!d.id || !(Number(d.amount) > 0)) continue
+    await db().query(`INSERT INTO wm.wallet_txns (client_id, currency, kind, amount, status, source, reference, detail, created_at)
+      SELECT $1, $2, 'deposit', $3, 'confirmed', $4, $5, $6, coalesce($7::timestamptz, now())
+      WHERE NOT EXISTS (SELECT 1 FROM wm.wallet_txns WHERE client_id = $1 AND source = $4 AND kind = 'deposit' AND reference = $5)`,
+    [clientId, d.currency, Number(d.amount), source, String(d.id), JSON.stringify({ ...(d.detail ?? {}), kept: true }), d.created_at || null]).catch((e) => console.log('[money] keep deposit', (e as Error).message))
+  }
+}

@@ -61,7 +61,7 @@ const usedToday = computed(() => (st.value?.txns ?? []).filter((t) => COINS.some
 async function send() {
   const a = saved.value.find((x) => x.id === pick.value)
   if (!a || !Number(amount.value)) return
-  if (a.network === 'ach' || a.network === 'bank' ? !await askConfirm('Send $' + amount.value + ' to ' + (a.label ?? 'your bank') + '? It arrives by ACH, usually in 1 to 2 working days.') : !await askConfirm('Send ' + amount.value + ' ' + a.asset + ' to ' + (a.label ? a.label + ' (' + short(a.address) + ')' : short(a.address)) + ' on ' + cap(a.network) + '? Check the address carefully: crypto sent to a wrong address cannot be recovered.')) return
+  if (a.network === 'ach' || a.network === 'bank' || a.network === 'wire' ? !await askConfirm('Send $' + amount.value + ' to ' + (a.label ?? 'your bank') + '? It arrives by ACH, usually in 1 to 2 working days.') : !await askConfirm('Send ' + amount.value + ' ' + a.asset + ' to ' + (a.label ? a.label + ' (' + short(a.address) + ')' : short(a.address)) + ' on ' + cap(a.network) + '? Check the address carefully: crypto sent to a wrong address cannot be recovered.')) return
   const r = await act('stable_withdraw', { asset: a.asset, allow_id: a.id, amount: Number(amount.value) })
   if (r) { ok.value = ownName.value ? 'Sent. It shows below as it moves.' : 'Requested. We review it, then our custodian sends it.'; amount.value = '' }
 }

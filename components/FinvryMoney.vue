@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Aidi Business → Banking & Treasury → Money (Aidi Money): open an account (company details → business check → Aidi
-// review), then hold, receive and send. US companies: dollars and USDC held by Bridge in the company's own name.
+// review), then the Money pages (BizMoney: overview, transactions, payees, statements, send). US companies: dollars and USDC held by Bridge in the company's own name.
 // Nigerian companies: naira and stablecoins held by Aidi Technology Limited. Hidden entirely when switched off.
 const props = defineProps<{ canMove?: boolean }>()
 const { data, refresh, pending } = await useFetch<Record<string, any>>('/api/money', { key: 'inv-/api/money' })
@@ -16,8 +16,6 @@ const price = computed(() => (data.value?.pricing ?? { addon: 0, fee: 0 }) as { 
 const cur = (v: number, c = us.value ? 'USD' : 'NGN') => (c === 'NGN' ? '₦' + Math.round(v).toLocaleString('en-NG') : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const nextK = computed(() => (data.value?.steps ?? []).find((x: { done: boolean }) => !x.done)?.k)
 const done = computed(() => (data.value?.steps ?? []).filter((x: { done: boolean }) => x.done).length)
-const tre = computed(() => (data.value?.treasury?.plans ?? []).filter((p: { status: string }) => p.status === 'active'))
-const treNgn = computed(() => tre.value.reduce((s: number, p: { principal: number; earned: number | null }) => s + p.principal + (p.earned ?? 0), 0))
 const POINTS = computed(() => us.value
   ? [['Runway in dollars', 'Keep cash in US dollars and USDC, in your company\'s own account.'], ['Pay anyone', 'Contractors and suppliers, to a US bank or a USDC wallet.'], ['Receive from investors', 'Your own US account number; wires and ACH arrive as USDC.'], ['Held in your name', 'A licensed partner holds the money for your company. Aidi never holds it.']]
   : [['Naira and stablecoins', 'Receive naira, hold USDC or USDT, and change between them.'], ['Pay anyone', 'Suppliers in Nigeria by bank transfer, or anyone by USDC wallet.'], ['Receive from investors', 'Stablecoin addresses for investors abroad.'], ['Treasury', 'Fixed-rate plans on idle cash, where switched on.']])
@@ -57,13 +55,7 @@ const POINTS = computed(() => us.value
 
     <!-- Open -->
     <template v-else-if="data">
-      <div class="strip">
-        <div><span>{{ us ? 'Balance' : 'Stablecoins' }}</span><b>{{ cur(data.totals?.usd ?? 0, 'USD') }}</b><em>{{ us ? 'US dollars and USDC' : 'USDC and USDT' }}</em></div>
-        <div v-if="!us"><span>Naira</span><b>{{ cur(data.totals?.ngn ?? 0, 'NGN') }}</b><em>ready to send or convert</em></div>
-        <div v-if="!us && data.treasury?.on"><span>Treasury</span><b>{{ cur(treNgn, 'NGN') }}</b><em>{{ tre.length ? tre.length + ' plan' + (tre.length === 1 ? '' : 's') : 'No plans yet' }}</em></div>
-        <div><span>Held by</span><b class="sm2">{{ us ? 'In your name' : 'Aidi Technology Ltd' }}</b><em>{{ us ? 'With a licensed custodian. Aidi never holds it.' : 'Stablecoins with a qualified custodian' }}</em></div>
-      </div>
-      <StableWallet api="/api/money" :preview="!canMove" />
+      <BizMoney :view="data" :can-move="!!canMove" @refresh="refresh()" />
       <section v-if="data.invite" class="card inv"><div><b>Aidi, by invitation</b><p class="sub">Private wealth management for founders: your personal investments, plan and accounts in one place.</p></div><a class="btn secondary sm" :href="data.invite.url" target="_blank" rel="noopener">See Aidi</a></section>
     </template>
   </div>
@@ -83,9 +75,6 @@ dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; 
 .cb { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--c-rule-strong); display: grid; place-items: center; font-size: 12px; flex: none; background: #fff; } .st.ok .cb { background: #2e7d4f; border-color: #2e7d4f; color: #fff; } .st.nx .cb { border-color: var(--c-blue-deep); }
 .tx { flex: 1; min-width: 0; } .tx b { display: block; font-size: 14px; font-weight: 600; } .tx em { font-style: normal; font-size: 12.5px; color: var(--c-muted); } .st.ok .tx b { color: var(--c-muted); font-weight: 500; }
 .lk { background: none; border: 0; padding: 0; color: var(--c-blue-deep); font: inherit; font-size: 12.5px; cursor: pointer; }
-.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); background: #fff; border: 1px solid var(--c-rule); }
-.strip > div { padding: 18px 22px; border-left: 1px solid var(--c-rule); display: flex; flex-direction: column; gap: 4px; min-width: 0; } .strip > div:first-child { border-left: 0; }
-.strip span { font-size: 12.5px; color: var(--c-muted); } .strip b { font-size: 22px; line-height: 30px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; } .strip b.sm2 { font-size: 16px; } .strip em { font-style: normal; font-size: 12px; color: var(--c-muted); }
-@media (max-width: 860px) { .intro, .g, .pts { grid-template-columns: 1fr; } .intro .px { border-left: 0; padding-left: 0; border-top: 1px solid var(--c-rule); padding-top: 16px; } .strip > div { border-left: 0; border-top: 1px solid var(--c-rule); } .strip > div:first-child { border-top: 0; } }
+@media (max-width: 860px) { .intro, .g, .pts { grid-template-columns: 1fr; } .intro .px { border-left: 0; padding-left: 0; border-top: 1px solid var(--c-rule); padding-top: 16px; } }
 .inv { display: flex; justify-content: space-between; align-items: center; gap: 16px; } .inv b { font-size: 14px; }
 </style>

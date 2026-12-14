@@ -39,7 +39,7 @@ const KYC_OK = 'approved'
 // The customer's own BitGo account: verification status, account details for wires, banks, and what is still needed.
 export async function caasView(clientId: string) {
   const { p, d } = await rowOf(clientId)
-  const banks = (await db().query<{ id: string; label: string | null; usable_from: string }>("SELECT id, label, usable_from FROM wm.crypto_allowlist WHERE client_id = $1 AND removed_at IS NULL AND network = 'bank'", [clientId])).rows
+  const banks = (await db().query<{ id: string; label: string | null; usable_from: string }>("SELECT id, label, usable_from FROM wm.crypto_allowlist WHERE client_id = $1 AND removed_at IS NULL AND network IN ('bank','wire')", [clientId])).rows
   return { started: !!p, status: p?.status ?? null, kyc_status: d.kyc_status ?? null, kyc_note: d.kyc_note ?? null, ssn_last4: d.ssn_last4 ?? null, open: !!d.wallet, deposit: d.deposit ?? null, memo: d.memo ?? null, banks }
 }
 
@@ -138,16 +138,16 @@ export async function caasConvert(clientId: string, side: 'buy' | 'sell', amount
 
 // Save a US bank for dollars out: registered at BitGo for the customer's account (BitGo approves it, usually within
 // 48 hours) and, like a new address, it waits before first use.
-export async function caasBankAdd(clientId: string, b: { owner: string; bank: string; routing: string; account: string; type: 'checking' | 'savings'; street: string; city: string; state: string; zip: string }, userId: string, holdHours: number) {
+export async function caasBankAdd(clientId: string, b: { owner: string; bank: string; routing: string; account: string; type: 'checking' | 'savings'; street: string; city: string; state: string; zip: string }, userId: string, holdHours: number, rail: 'ach' | 'wire' = 'ach'): Promise<{ ok: true; usable_from: string; allow_id: string | null }> {
   const { p, d } = await rowOf(clientId)
   if (!p?.external_id || !d.wallet) throw apiError('invalid', 'Finish verifying with BitGo first.')
   if (!/^\d{9}$/.test(b.routing)) throw apiError('invalid', 'The routing number is 9 digits.')
   if (!/^\d{4,17}$/.test(b.account)) throw apiError('invalid', 'Check the account number.')
-  const r = await call('api', '/api/v2/bankaccounts', 'POST', { type: 'ach', name: b.bank, accountNumber: b.account, routingNumber: b.routing, currency: FIAT_USD, enterpriseId: p.external_id, ownerName: b.owner, accountType: b.type === 'savings' ? 'saving' : 'checking', ownerAddressLine1: b.street, ownerAddressCityLocality: b.city, ownerAddressStateProvince: b.state, ownerAddressPostalCode: b.zip, ownerAddressCountryCode: 'US' })
+  const r = await call('api', '/api/v2/bankaccounts', 'POST', { type: rail, name: b.bank, accountNumber: b.account, routingNumber: b.routing, currency: FIAT_USD, enterpriseId: p.external_id, ownerName: b.owner, accountType: b.type === 'savings' ? 'saving' : 'checking', ownerAddressLine1: b.street, ownerAddressCityLocality: b.city, ownerAddressStateProvince: b.state, ownerAddressPostalCode: b.zip, ownerAddressCountryCode: 'US' })
   const last4 = b.account.slice(-4), usable = new Date(Date.now() + Math.max(0, holdHours) * 3600_000)
-  await db().query("INSERT INTO wm.crypto_allowlist (client_id, asset, network, address, label, usable_from, created_by) VALUES ($1,'USD','bank',$2,$3,$4,$5) ON CONFLICT DO NOTHING", [clientId, 'bank:' + (r.idHash ?? r.id), 'Bank ' + b.bank.slice(0, 30) + ' ••' + last4, usable.toISOString(), userId])
-  wmAlert(clientId, 'saved a US bank for dollars out (BitGo)', [['Bank', b.bank + ' ••' + last4], ['Usable from', usable.toISOString()]])
-  return { ok: true, usable_from: usable.toISOString() }
+  const row = (await db().query<{ id: string }>("INSERT INTO wm.crypto_allowlist (client_id, asset, network, address, label, usable_from, created_by) VALUES ($1,'USD',$6,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id", [clientId, 'bank:' + (r.idHash ?? r.id), 'Bank ' + b.bank.slice(0, 30) + ' ••' + last4, usable.toISOString(), userId, rail === 'wire' ? 'wire' : 'bank'])).rows[0]
+  wmAlert(clientId, 'saved a US bank for dollars out (BitGo, ' + rail + ')', [['Bank', b.bank + ' ••' + last4], ['Usable from', usable.toISOString()]])
+  return { ok: true, usable_from: usable.toISOString(), allow_id: row?.id ?? null }
 }
 
 // Send, on the customer's own instruction: USDC to a saved address, or dollars to a saved bank. Built at BitGo, signed
@@ -159,7 +159,7 @@ export async function caasSend(clientId: string, allowId: string, amount: number
   const a = (await db().query<{ address: string; network: string; usable_from: string; label: string | null; asset: string }>('SELECT address, network, usable_from, label, asset FROM wm.crypto_allowlist WHERE id = $1 AND client_id = $2 AND removed_at IS NULL', [allowId, clientId])).rows[0]
   if (!a) throw apiError('invalid', 'Choose one of your saved addresses or banks.')
   if (new Date(a.usable_from) > new Date()) throw apiError('invalid', 'This can be used from ' + new Date(a.usable_from).toLocaleString('en-GB') + '. New addresses and banks wait before first use, for your safety.')
-  const bank = a.network === 'bank', cur: 'USD' | 'USDC' = bank ? 'USD' : 'USDC'
+  const bank = a.network === 'bank' || a.network === 'wire', cur: 'USD' | 'USDC' = bank ? 'USD' : 'USDC'
   const bal = await caasBalances(clientId)
   if (amount > bal[cur]) throw apiError('invalid', 'That is more than your ' + (bank ? 'dollar' : 'USDC') + ' balance.')
   if (dailyLimit > 0 && (await movedToday(clientId)) + amount > dailyLimit) throw apiError('limit', 'That goes over the daily limit of ' + dailyLimit.toLocaleString('en-US') + '.')
@@ -199,8 +199,8 @@ export async function caasStableView(clientId: string): Promise<Record<string, a
   const bal = d.wallet ? await caasBalances(clientId).catch(() => ({ USD: 0, USDC: 0 })) : { USD: 0, USDC: 0 }
   const ins = d.wallet ? ((await call('api', '/api/v2/ofc/wallet/' + d.wallet + '/transfer?type=receive&limit=25').catch(() => ({ transfers: [] }))).transfers ?? []) as { id: string; coin: string; value?: number; valueString?: string; baseValue?: number; createdTime?: string; date?: string }[] : []
   const deposits = ins.map((x) => { const cur: 'USD' | 'USDC' = String(x.coin).includes('usdc') ? 'USDC' : 'USD'; return { id: x.id, currency: cur, kind: 'deposit', amount: fromBase(cur, x.baseValue ?? x.valueString ?? x.value ?? 0), status: 'confirmed', source: 'bitgo_caas', detail: {}, created_at: x.createdTime ?? x.date } })
-  const own = (await db().query("SELECT id, currency, kind, amount, status, source, detail, created_at FROM wm.wallet_txns WHERE client_id = $1 AND source = 'bitgo_caas' ORDER BY created_at DESC LIMIT 25", [clientId])).rows
+  await keepDeposits(clientId, 'bitgo_caas', deposits)
   const allow = (await db().query("SELECT id, asset, network, address, label, usable_from FROM wm.crypto_allowlist WHERE client_id = $1 AND removed_at IS NULL AND asset IN ('USDC','USD') ORDER BY created_at DESC", [clientId])).rows
-  const txns = [...deposits, ...own].sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))).slice(0, 30)
+  const txns = (await db().query("SELECT id, currency, kind, amount, status, source, detail, created_at FROM wm.wallet_txns WHERE client_id = $1 AND source = 'bitgo_caas' ORDER BY created_at DESC LIMIT 30", [clientId])).rows
   return { held_by: 'bitgo', networks: d.wallet ? [{ id: 'bitgo', asset: 'USDC', network: caasChain(), address: d.addresses?.USDC ?? null }] : [], balances: { USDC: bal.USDC, USD: bal.USD }, allowlist: allow, txns }
 }
