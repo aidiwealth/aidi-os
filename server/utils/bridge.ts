@@ -48,6 +48,8 @@ export async function bridgeRefresh(clientId: string) {
   const ok = k.kyc_status === 'approved' && k.tos_status === 'approved'
   await saveProvider(clientId, 'bridge', k.customer_id ?? null, ok ? 'active' : k.kyc_status === 'rejected' ? 'rejected' : 'pending', { kyc_status: k.kyc_status, tos_status: k.tos_status })
   if (!ok || !k.customer_id) return bridgeView(clientId)
+  // Nigerian clients use Bridge only to pay US banks (ng-usd.ts): no wallet or account number for them.
+  if ((await db().query<{ country: string }>('SELECT country FROM wm.clients WHERE id = $1', [clientId])).rows[0]?.country === 'NG') return bridgeView(clientId)
   let wallet = d.wallet
   if (!wallet) {
     const chain = await chainOf()

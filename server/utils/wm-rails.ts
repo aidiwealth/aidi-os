@@ -39,7 +39,7 @@ export function busha<T = any>(path: string, method = 'GET', body?: unknown) {
   return call<T>('Busha', base.replace(/\/$/, '') + path, { method, headers: { authorization: 'Bearer ' + bushaToken(), 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
 }
 export async function railsFor(clientId: string) {
-  const c = (await db().query<{ id: string; name: string; country: 'US' | 'NG'; model: string; email: string | null; phone: string | null; contact_name: string | null; bvn_enc: string | null; kyc_detail: Record<string, unknown>; flags: Record<string, unknown> | null; finvry_org_id: string | null; is_test: boolean; provider_override: string | null }>('SELECT id, name, country, model, email, phone, contact_name, bvn_enc, kyc_detail, flags, finvry_org_id, is_test, provider_override FROM wm.clients WHERE id = $1', [clientId])).rows[0]
+  const c = (await db().query<{ id: string; name: string; country: 'US' | 'NG'; model: string; email: string | null; phone: string | null; contact_name: string | null; bvn_enc: string | null; kyc_detail: Record<string, unknown>; flags: Record<string, unknown> | null; finvry_org_id: string | null; is_test: boolean; provider_override: string | null; usd_payout_provider: string | null }>('SELECT id, name, country, model, email, phone, contact_name, bvn_enc, kyc_detail, flags, finvry_org_id, is_test, provider_override, usd_payout_provider FROM wm.clients WHERE id = $1', [clientId])).rows[0]
   if (!c) throw apiError('not_found', 'Not found', 404)
   const cfg = (await wmSettings())[c.country]
   // Money providers. Each country has a default provider and a backup; a client can be moved to the backup by an
@@ -56,7 +56,11 @@ export async function railsFor(clientId: string) {
     : (want === 'nomba' && !!cfg.nomba && nombaReady() ? 'nomba' : want === 'busha' && !!cfg.busha_rails && bushaReady() ? 'busha' : null)
   const usOn = c.country === 'US' && !!provider && (!biz || bf.usd_account)
   const ngVaults = c.country === 'NG' && !!cfg.stable && bitgoReady()
-  return { c, cfg, biz, bf, provider, usdt: c.country === 'NG' && (!biz || bf.usdt_balances), alpaca: c.country === 'US' && cfg.alpaca && alpacaReady(), busha: c.country === 'NG' && cfg.busha && bushaReady(), savings: cfg.savings && c.model === 'self_directed',
+  // Nigeria: US dollar payouts to US banks from USDC (ng-usd.ts): Bridge by default, Juicyway as backup.
+  const ngc = cfg as unknown as { usd_payouts?: boolean; usd_payout_default?: string; juicyway?: boolean }
+  const usdWant = c.usd_payout_provider || ngc.usd_payout_default || 'bridge'
+  const usdOut = ngVaults && !!ngc.usd_payouts ? (usdWant === 'juicyway' ? (ngc.juicyway && juicywayReady() ? 'juicyway' as const : null) : (bridgeReady() ? 'bridge' as const : null)) : null
+  return { c, cfg, biz, bf, provider, usdOut, usdt: c.country === 'NG' && (!biz || bf.usdt_balances), alpaca: c.country === 'US' && cfg.alpaca && alpacaReady(), busha: c.country === 'NG' && cfg.busha && bushaReady(), savings: cfg.savings && c.model === 'self_directed',
     bridge: usOn && provider === 'bridge', caas: usOn && provider === 'bitgo',
     stable: c.country === 'US' ? usOn : ngVaults,
     bushaRails: ngVaults && nairaOk && provider === 'busha',

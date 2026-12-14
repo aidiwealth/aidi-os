@@ -50,13 +50,13 @@ export interface PayeeIn { name: string; email: string; method: Method; bank?: s
 export async function payeeAdd(clientId: string, b: PayeeIn, userId: string, hold: number) {
   const c = await clientOf(clientId), r = await railsFor(clientId)
   if (!b.name) throw apiError('invalid', 'Give the payee a name.')
-  const allowed: Method[] = c.country === 'US' ? ['ach', 'wire', 'usdc'] : ['ngn', 'usdc', ...(r.usdt ? ['usdt' as const] : [])]
+  const allowed: Method[] = c.country === 'US' ? ['ach', 'wire', 'usdc'] : ['ngn', 'usdc', ...(r.usdt ? ['usdt' as const] : []), ...(r.usdOut ? ['ach' as const, 'wire' as const] : [])]
   if (!allowed.includes(b.method)) throw apiError('invalid', 'Choose how to pay them.')
   let allowId: string | null = null, ngBankId: string | null = null, usable: string | null = null
   if (b.method === 'ach' || b.method === 'wire') {
     if (!b.bank || !b.routing || !b.account || !b.street || !b.city || !b.state || !b.zip) throw apiError('invalid', 'Fill in the bank and address details.')
     const bank = { owner: b.name, bank: b.bank, routing: b.routing.replace(/\D/g, ''), account: b.account.replace(/\D/g, ''), type: b.type === 'savings' ? 'savings' as const : 'checking' as const, street: b.street, city: b.city, state: b.state, zip: b.zip }
-    const out = r.provider === 'bridge' ? await bridgeBankAdd(clientId, bank, userId, hold, b.method) : r.provider === 'bitgo' ? await caasBankAdd(clientId, bank, userId, hold, b.method) : null
+    const out = c.country === 'NG' ? await usdBankAdd(clientId, bank, b.method, userId, hold) : r.provider === 'bridge' ? await bridgeBankAdd(clientId, bank, userId, hold, b.method) : r.provider === 'bitgo' ? await caasBankAdd(clientId, bank, userId, hold, b.method) : null
     if (!out) throw apiError('off', 'Your account is not ready to pay banks yet.', 400)
     allowId = out.allow_id; usable = out.usable_from
   } else if (b.method === 'ngn') {
@@ -115,6 +115,7 @@ export async function paymentExecute(paymentId: string): Promise<{ status: 'sent
   try {
     const out = r.c.country === 'US'
       ? await (await usMoney(pay.client_id)).send(pay.client_id, pay.allow_id!, amount, pay.created_by, daily)
+      : pay.method === 'ach' || pay.method === 'wire' ? await usdPayout(pay.client_id, pay.allow_id!, amount, pay.created_by, daily, pay.memo ?? '')
       : pay.method === 'ngn' ? await nairaOutRequest(pay.client_id, pay.asset as Stable, pay.ng_bank_id!, amount, pay.created_by, daily)
         : await stableWithdrawRequest(pay.client_id, pay.asset as Stable, pay.allow_id!, amount, pay.created_by, daily)
     await db().query("UPDATE wm.payments SET status = 'sent', wallet_txn_id = $2, error = NULL WHERE id = $1", [pay.id, out.id])
@@ -149,6 +150,7 @@ export async function paymentsRun() {
   const due = (await db().query<{ id: string }>("SELECT id FROM wm.payments WHERE status = 'scheduled' AND send_on <= current_date ORDER BY send_on, created_at LIMIT 500")).rows
   let sent = 0, failed = 0
   for (const d of due) { const r = await paymentExecute(d.id); if (r.status === 'sent') sent++; else failed++ }
+  await usdSettle().catch((e) => console.error('[money] usd settle', (e as Error).message))
   return { sent, failed }
 }
 

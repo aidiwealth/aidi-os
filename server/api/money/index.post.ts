@@ -54,6 +54,8 @@ async function common(event: H3Event, c: { id: string; country: 'US' | 'NG' }, u
     await audit({ event, actorUserId: user.userId, action: 'money.payee_add', objectType: 'wm_client', objectId: c.id, detail: { method: t('method', 6) } })
     return { ok: true, ...out }
   }
+  // Nigeria: one-time verification with the US payout partner (Bridge), started and checked from Payees.
+  if (a === 'usd_out_start') { await audit({ event, actorUserId: user.userId, action: 'money.usd_out_start', objectType: 'wm_client', objectId: c.id }); return { ok: true, usd: await usdOutStart(c.id) } }
   if (a === 'payee_remove') { await audit({ event, actorUserId: user.userId, action: 'money.payee_remove', objectType: 'wm_client', objectId: c.id }); return payeeRemove(c.id, t('payee_id', 40)) }
   if (a === 'pay') {
     const out = await paymentCreate(c.id, { payee_id: t('payee_id', 40), amount: Number(b.amount), send_on: t('send_on', 10), repeat: t('repeat', 10), memo: t('memo', 140), asset: t('asset', 5) }, user.userId)
