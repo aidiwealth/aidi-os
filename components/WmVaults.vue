@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // Admins: BitGo vaults for stablecoins (one per asset and network), what each holds against what clients are owed,
 // and when each money provider's keys were last rotated (Slack reminds after 90 days).
-interface V { id: string; asset: string; network: string; coin: string; wallet_id: string; wallet_type: string; decimals: number; rotate_each_deposit: boolean; active: boolean; balance: number | null; error: string | null; owed: number }
+interface V { id: string; asset: string; network: string; coin: string; wallet_id: string; wallet_type: string; decimals: number; rotate_each_deposit: boolean; active: boolean; busha_network?: string | null; busha_inbound?: string | null; balance: number | null; error: string | null; owed: number }
 const { data, refresh } = await useFetch<{ vaults: V[]; bitgo: { ready: boolean; prod: boolean; webhook: string }; busha: boolean; keys: Record<string, string> }>('/api/wm/vaults', { server: false })
-const f = reactive({ id: '' as string | undefined, asset: 'USDT', network: 'tron', coin: '', wallet_id: '', wallet_type: 'custody-multisig', decimals: 6, rotate_each_deposit: false, active: true, open: false })
+const f = reactive({ id: '' as string | undefined, asset: 'USDT', network: 'tron', coin: '', wallet_id: '', wallet_type: 'custody-multisig', decimals: 6, rotate_each_deposit: false, active: true, busha_network: '' as string | null, open: false })
 const msg = ref(''); const busy = ref(false)
 const err = (e: unknown) => (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Something went wrong.'
-function edit(v?: V) { Object.assign(f, v ? { ...v } : { id: undefined, asset: 'USDT', network: 'tron', coin: '', wallet_id: '', wallet_type: 'custody-multisig', decimals: 6, rotate_each_deposit: false, active: true }); f.open = true; msg.value = '' }
+function edit(v?: V) { Object.assign(f, v ? { ...v } : { id: undefined, asset: 'USDT', network: 'tron', coin: '', wallet_id: '', wallet_type: 'custody-multisig', decimals: 6, rotate_each_deposit: false, active: true, busha_network: '' }); f.open = true; msg.value = '' }
 async function save() { busy.value = true; msg.value = ''; try { const { open: _o, ...body } = f; await $fetch('/api/wm/vaults', { method: 'POST', body: { ...body, id: f.id || undefined } }); f.open = false; await refresh() } catch (e) { msg.value = err(e) } finally { busy.value = false } }
 async function rotated(p: string) { await $fetch('/api/wm/vaults', { method: 'POST', body: { rotated: p } }); await refresh() }
 const age = (d?: string) => (d ? Math.floor((Date.now() - Date.parse(d)) / 86400000) : null)
@@ -28,6 +28,7 @@ const PROV = ['nomba', 'busha', 'bitgo', 'alpaca', 'fincra', 'plaid']
       <label>BitGo wallet ID<input v-model="f.wallet_id" placeholder="from the wallet's settings in BitGo"></label>
       <label>Wallet type<select v-model="f.wallet_type"><option value="custody-multisig">Custody multisig</option><option value="custody-mpc">Custody MPC</option></select></label>
       <label>Decimals<input v-model.number="f.decimals" type="number" min="0" max="18"></label>
+      <label>Busha network name<input v-model="f.busha_network" placeholder="blank = usual (TRX for Tron, ETH for Ethereum)"></label>
       <label class="ck"><input v-model="f.rotate_each_deposit" type="checkbox"> New deposit address after each deposit (more privacy; small sweep fees)</label>
       <label class="ck"><input v-model="f.active" type="checkbox"> Active</label>
       <p v-if="msg" class="error">{{ msg }}</p>

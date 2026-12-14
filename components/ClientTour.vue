@@ -11,7 +11,7 @@ const ALL = computed(() => [
   { k: 'risk', t: 'Your risk level', d: 'How you like to invest. Your plan, calculator and recommendations are all built on it.' },
   { k: 'nav-plan', t: 'Financial plan', d: 'Tell us your goals once. We turn them into a plan you can download and share.' },
   { k: 'nav-holdings', t: 'Holdings', d: 'Every investment you own in one list, including ones at Schwab or Robinhood. Tap a stock to see its price and how you are doing.' },
-  { k: 'nav-accounts', t: 'Accounts', d: 'Your banks, your Aidi investing account, accounts elsewhere and stablecoins, each in its own tab.' },
+  { k: 'nav-accounts', t: 'Accounts', d: 'Your banks, your trading account, accounts elsewhere and stablecoins, each in its own tab.' },
   { k: 'nav-docs', t: 'Documents', d: 'Agreements to sign, your statements and tax forms, all in one place.' },
   ...(props.ai ? [{ k: 'ai', t: 'Ask Aidi', d: 'Questions about your own account, answered any time. It only sees your account.' }] : [])
 ])

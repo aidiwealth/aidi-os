@@ -23,7 +23,7 @@ export async function bitgo<T = any>(path: string, method = 'GET', body?: unknow
 // A token lives in a wallet of its base chain (ttrx:usdt in a ttrx wallet): addresses and balances are asked of that.
 const enc = (c: string) => c.split(':').map(encodeURIComponent).join(':')
 const baseCoin = (c: string) => c.split(':')[0]!
-export interface Vault { id: string; asset: string; network: string; coin: string; wallet_id: string; wallet_type: 'custody-multisig' | 'custody-mpc'; decimals: number; rotate_each_deposit: boolean }
+export interface Vault { id: string; asset: string; network: string; coin: string; wallet_id: string; wallet_type: 'custody-multisig' | 'custody-mpc'; decimals: number; rotate_each_deposit: boolean; busha_network?: string | null; busha_inbound?: string | null }
 export async function bitgoNewAddress(v: Vault, label: string): Promise<string> {
   const r = await bitgo<{ address?: string }>(`/api/v2/${enc(baseCoin(v.coin))}/wallet/${encodeURIComponent(v.wallet_id)}/address`, 'POST', { label: label.slice(0, 250) })
   if (!r.address) throw apiError('bitgo_error', 'BitGo did not return an address (some networks create it a moment later; try again).', 502)

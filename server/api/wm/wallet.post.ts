@@ -3,7 +3,7 @@
 import { z } from 'zod'
 export default defineEventHandler(async (event) => {
   const user = await requireRole(event, 'admin', 'gp')
-  const b = z.object({ action: z.enum(['confirm', 'reject', 'adjust', 'pay', 'recheck', 'stable_send']), txn_id: z.string().uuid().optional(), client_id: z.string().uuid().optional(), currency: z.enum(['NGN', 'USD']).optional(), amount: z.number().optional(), note: z.string().max(300).optional() }).safeParse(await readBody(event))
+  const b = z.object({ action: z.enum(['confirm', 'reject', 'adjust', 'pay', 'recheck', 'stable_send', 'trade_send', 'ng_send']), txn_id: z.string().uuid().optional(), client_id: z.string().uuid().optional(), currency: z.enum(['NGN', 'USD']).optional(), amount: z.number().optional(), note: z.string().max(300).optional() }).safeParse(await readBody(event))
   if (!b.success) throw apiError('invalid', 'Check the details.')
   const d = b.data
   // Stablecoin withdrawal: staff approve, BitGo is asked to send it (its own approvals then release it).
@@ -11,6 +11,20 @@ export default defineEventHandler(async (event) => {
     if (!d.txn_id) throw apiError('invalid', 'Choose the withdrawal.')
     const out = await stableSend(d.txn_id, user.userId)
     await audit({ event, actorUserId: user.userId, action: 'wm.stable_send', objectType: 'wm_wallet', objectId: d.txn_id, detail: out })
+    return { ok: true, ...out }
+  }
+  // Pay for trading, above the automatic limit: staff approve and the dollars move into the client's trading account.
+  // Naira cash-out (Busha): staff approve, Busha prices it and BitGo sends the coins to Busha's address.
+  if (d.action === 'ng_send') {
+    if (!d.txn_id) throw apiError('invalid', 'Choose the request.')
+    const out = await nairaOutSend(d.txn_id, user.userId)
+    await audit({ event, actorUserId: user.userId, action: 'wm.naira_out_send', objectType: 'wm_wallet', objectId: d.txn_id, detail: out })
+    return { ok: true, ...out }
+  }
+  if (d.action === 'trade_send') {
+    if (!d.txn_id) throw apiError('invalid', 'Choose the request.')
+    const out = await tradeFundSend(d.txn_id, user.userId)
+    await audit({ event, actorUserId: user.userId, action: 'wm.trade_send', objectType: 'wm_wallet', objectId: d.txn_id, detail: out })
     return { ok: true, ...out }
   }
   if (d.action === 'pay' || d.action === 'recheck') {

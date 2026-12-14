@@ -1,4 +1,5 @@
 import { STABLE, type Stable } from '~/server/utils/stable'
+import { FUND_SOURCES, type FundSrc } from '~/server/utils/trade-fund'
 // Wealth client: investing (Alpaca, US), wallet (Fincra virtual accounts), crypto (Busha, Nigeria) and savings plans.
 // Client-initiated only: Aidi does not recommend investments.
 export default defineEventHandler(async (event) => {
@@ -19,6 +20,22 @@ export default defineEventHandler(async (event) => {
   if (a.startsWith('stable_')) try {
     const daily = Number((r.cfg as { stable_daily?: number }).stable_daily ?? 0), hold = Number((r.cfg as { stable_hold_hours?: number }).stable_hold_hours ?? 48)
     const asset = (STABLE as readonly string[]).includes(s('asset')) ? s('asset') as Stable : 'USDT'
+    // Nigeria with Busha rails: naira in (Busha account → coins to BitGo), saved banks, cash out (BitGo → Busha → bank).
+    if (a.startsWith('stable_ng_')) {
+      if (!r.bushaRails) throw apiError('off', 'Naira in and out is not switched on for this account.', 400)
+      if (a === 'stable_ng_in') { const out = await nairaIn(id, asset, Number(b.amount), user.userId); await audit({ event, actorUserId: user.userId, action: 'wm.naira_in', objectType: 'wm_client', objectId: id, detail: { asset, ngn: Number(b.amount) } }); return { ok: true, ...out } }
+      if (a === 'stable_ng_estimate') return { ok: true, ...(await nairaEstimate(asset, s('dir') === 'out' ? 'out' : 'in', Number(b.amount))) }
+      if (a === 'stable_ng_banks') return { ok: true, banks: await ngBanks() }
+      if (a === 'stable_ng_resolve') return { ok: true, ...(await ngResolve(s('bank_code', 12), s('account', 12))) }
+      if (a === 'stable_ng_bank_add') {
+        if (!(await mfaRow(user.userId))?.enabled_at) throw apiError('mfa_required', 'Turn on two-step verification (an authenticator app) in your account first. It protects where your money can go.', 400)
+        if (!(await verifySecondFactor(user.userId, s('code', 20)))) throw apiError('invalid', 'That authenticator code is not right.')
+        const out = await ngBankAdd(id, s('bank_code', 12), s('account', 12), user.userId); await audit({ event, actorUserId: user.userId, action: 'wm.ng_bank_add', objectType: 'wm_client', objectId: id }); return { ok: true, ...out }
+      }
+      if (a === 'stable_ng_bank_remove') { await db().query('UPDATE wm.ng_banks SET removed_at = now() WHERE id = $1 AND client_id = $2', [s('bank_id', 40), id]); return { ok: true } }
+      if (a === 'stable_ng_out') { const out = await nairaOutRequest(id, asset, s('bank_id', 40), Number(b.amount), user.userId, daily); await audit({ event, actorUserId: user.userId, action: 'wm.naira_out_request', objectType: 'wm_client', objectId: id, detail: { asset, amount: Number(b.amount) } }); return { ok: true, ...out } }
+      throw apiError('invalid', 'Unknown action.')
+    }
     if ((a === 'stable_quote' || a === 'stable_convert') && !r.convert) throw apiError('off', 'Conversion is not switched on for this account.', 400)
     if (a !== 'stable_quote' && a !== 'stable_convert' && !r.stable) throw apiError('off', 'Stablecoin deposits and withdrawals are not switched on for this account.', 400)
     if (a === 'stable_quote') return { ok: true, quote: await stableQuote(id, s('dir') === 'sell' ? 'sell' : 'buy', asset, Number(b.amount)) }
@@ -36,6 +53,34 @@ export default defineEventHandler(async (event) => {
     if ((e as { statusCode?: number }).statusCode) throw e
     console.error('[stable]', a, (e as Error).stack ?? e)
     throw apiError('stable_error', 'Could not do that: ' + String((e as Error).message ?? e).slice(0, 160), 502)
+  }
+  // Pay for trading from balances held with Aidi (stablecoins, dollar or naira wallet): server/utils/trade-fund.ts.
+  if (a === 'alpaca_fund_quote' || a === 'alpaca_fund') {
+    const tf = r.cfg as { trade_fund?: boolean; trade_fund_fee?: number; trade_fund_auto?: number; stable_daily?: number }
+    if (!tf.trade_fund) throw apiError('off', 'Paying from your balance is not switched on for this account.', 400)
+    if (a === 'alpaca_fund_quote') {
+      const src = s('source', 4).toUpperCase()
+      if (!(FUND_SOURCES as string[]).includes(src)) throw apiError('invalid', 'Choose where to pay from.')
+      return { ok: true, quote: await tradeFundQuote(id, src as FundSrc, Number(b.amount), Number(tf.trade_fund_fee ?? 0)) }
+    }
+    const out = await tradeFundConfirm(id, s('token', 40), user.userId, Number(tf.trade_fund_auto ?? 0), Number(tf.stable_daily ?? 0))
+    await audit({ event, actorUserId: user.userId, action: 'wm.trade_fund', objectType: 'wm_client', objectId: id, detail: out })
+    return { ok: true, ...out }
+  }
+  // US dollars in and out of USDC through Bridge (server/utils/bridge.ts).
+  if (a.startsWith('bridge_')) {
+    if (!r.bridge) throw apiError('off', 'US dollar transfers are not switched on for this account.', 400)
+    if (a === 'bridge_start') { const out = await bridgeStart(id); await audit({ event, actorUserId: user.userId, action: 'wm.bridge_start', objectType: 'wm_client', objectId: id }); return { ok: true, bridge: out } }
+    if (a === 'bridge_refresh') return { ok: true, bridge: await bridgeRefresh(id) }
+    if (a === 'bridge_bank_add') {
+      if (!(await mfaRow(user.userId))?.enabled_at) throw apiError('mfa_required', 'Turn on two-step verification (an authenticator app) in your account first. It protects where your money can go.', 400)
+      if (!(await verifySecondFactor(user.userId, s('code', 20)))) throw apiError('invalid', 'That authenticator code is not right.')
+      const t = s('type', 10) === 'savings' ? 'savings' : 'checking'
+      const out = await bridgeBankAdd(id, { owner: s('owner', 120), bank: s('bank', 80), routing: s('routing', 12).replace(/\D/g, ''), account: s('account', 20).replace(/\D/g, ''), type: t, street: s('street', 120), city: s('city', 60), state: s('state', 30), zip: s('zip', 12) }, user.userId, Number((r.cfg as { stable_hold_hours?: number }).stable_hold_hours ?? 48))
+      await audit({ event, actorUserId: user.userId, action: 'wm.bridge_bank_add', objectType: 'wm_client', objectId: id })
+      return out
+    }
+    throw apiError('invalid', 'Unknown action.')
   }
   if (a === 'alpaca_open') {
     if (await providerRow(id, 'alpaca').then((x) => x?.external_id)) throw apiError('exists', 'An investment account is already open.', 409)

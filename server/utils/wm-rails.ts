@@ -37,8 +37,12 @@ export function fincra<T = any>(path: string, method = 'GET', body?: unknown) {
   return call<T>('Fincra', (rc().fincraBaseUrl || 'https://sandboxapi.fincra.com').replace(/\/$/, '') + path, { method, headers: { 'api-key': rc().fincraApiKey, 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
 }
 // Busha (Nigeria crypto): quotes and trades on the firm's Busha business account.
+// Address: NUXT_BUSHA_BASE_URL, else the sandbox when NUXT_BUSHA_ENV=sandbox, else live (api.busha.io). Key: with
+// NUXT_BUSHA_SECRET_KEY set, the bearer token is base64("key:secret") as Busha's docs describe; else the key as given.
+export function bushaToken() { const k = rc().bushaApiKey ?? '', s = rc().bushaSecretKey ?? ''; return s ? Buffer.from(k + ':' + s).toString('base64') : k }
 export function busha<T = any>(path: string, method = 'GET', body?: unknown) {
-  return call<T>('Busha', (rc().bushaBaseUrl || 'https://api.busha.co') + path, { method, headers: { authorization: 'Bearer ' + rc().bushaApiKey, 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+  const base = rc().bushaBaseUrl || (rc().bushaEnv === 'sandbox' ? 'https://api.sandbox.busha.so' : 'https://api.busha.io')
+  return call<T>('Busha', base.replace(/\/$/, '') + path, { method, headers: { authorization: 'Bearer ' + bushaToken(), 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
 }
 export async function railsFor(clientId: string) {
   const c = (await db().query<{ id: string; name: string; country: 'US' | 'NG'; model: string; email: string | null; phone: string | null; contact_name: string | null; bvn_enc: string | null; kyc_detail: Record<string, unknown> }>('SELECT id, name, country, model, email, phone, contact_name, bvn_enc, kyc_detail FROM wm.clients WHERE id = $1', [clientId])).rows[0]
@@ -48,7 +52,7 @@ export async function railsFor(clientId: string) {
   const viaNomba = c.country === 'NG' && !!cfg.nomba && nombaReady()
   return { c, cfg, ngnVia: viaNomba ? 'nomba' as const : 'fincra' as const, alpaca: c.country === 'US' && cfg.alpaca && alpacaReady(), fincra: viaNomba || (cfg.fincra && fincraReady()), busha: c.country === 'NG' && cfg.busha && bushaReady(), savings: cfg.savings && c.model === 'self_directed',
     // Stablecoins: balances and BitGo deposits/withdrawals where switched on; naira conversion through Busha (Nigeria).
-    stable: !!(cfg as { stable?: boolean }).stable && bitgoReady(), convert: !!(cfg as { stable?: boolean }).stable && c.country === 'NG' && bushaReady() && (c.country === 'NG') }
+    stable: !!(cfg as { stable?: boolean }).stable && bitgoReady(), bushaRails: c.country === 'NG' && !!(cfg as { busha_rails?: boolean }).busha_rails && bushaReady() && !!(cfg as { stable?: boolean }).stable && bitgoReady(), bridge: c.country === 'US' && !!(cfg as { bridge?: boolean }).bridge && bridgeReady() && !!(cfg as { stable?: boolean }).stable && bitgoReady(), convert: !!(cfg as { stable?: boolean }).stable && c.country === 'NG' && bushaReady() && !(cfg as { busha_rails?: boolean }).busha_rails && (c.country === 'NG') }
 }
 export async function providerRow(clientId: string, provider: string) { return (await db().query<{ id: string; external_id: string | null; status: string | null; detail: Record<string, any> }>('SELECT id, external_id, status, detail FROM wm.provider_accounts WHERE client_id = $1 AND provider = $2', [clientId, provider])).rows[0] ?? null }
 export async function saveProvider(clientId: string, provider: string, externalId: string | null, status: string | null, detail: Record<string, unknown>) {
@@ -73,6 +77,7 @@ export async function investView(clientId: string) {
       } catch (err) { out.alpaca.error = (err as { data?: { error?: { message?: string } }; message?: string }).data?.error?.message ?? (err as Error).message }
     }
   }
+  if (r.bushaRails) await bushaCheck(clientId).catch(() => null)
   if (r.stable || r.convert) out.stable = { ...(await stableView(clientId)), convert: r.convert, deposits: r.stable, hold_hours: Number((r.cfg as { stable_hold_hours?: number }).stable_hold_hours ?? 48), daily: Number((r.cfg as { stable_daily?: number }).stable_daily ?? 0) }
   if (r.fincra) {
     const vas = (await db().query<{ currency: string; status: string; account: Record<string, any>; reason: string | null }>("SELECT currency, status, account, reason, provider FROM wm.virtual_accounts WHERE client_id = $1 AND (currency <> 'NGN' OR provider = $2) ORDER BY currency DESC", [clientId, r.ngnVia])).rows
@@ -81,6 +86,9 @@ export async function investView(clientId: string) {
     out.fincra = { provider: r.ngnVia, accounts: vas, balances: Object.fromEntries(led.map((l) => [l.currency, { balance: Number(l.bal), pending: Number(l.pending) }])), txns, currencies: r.c.country === 'NG' ? (r.ngnVia === 'nomba' && !(r.cfg.fincra && fincraReady()) ? ['NGN'] : ['NGN', 'USD']) : ['USD'] }
   }
   if (r.busha) out.busha = { account: await providerRow(clientId, 'busha') }
+  out.trade = await tradeFundView(clientId, r.cfg as { trade_fund?: boolean; trade_fund_fee?: number; trade_fund_auto?: number }, r.alpaca)
+  if (r.bridge) out.bridge = await bridgeView(clientId)
+  if (r.bushaRails) out.ng = await bushaRailsView(clientId)
   if (r.savings || (await db().query('SELECT 1 FROM wm.savings_plans WHERE client_id = $1', [clientId])).rowCount) out.savings = await savingsView(clientId)
   return out
 }

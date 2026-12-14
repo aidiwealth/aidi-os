@@ -53,7 +53,7 @@ interface Card { key: string; kind: 'bank' | 'debt' | 'broker' | 'invest' | 'wal
 const bankCards = computed<Card[]>(() => banks.value.map((b) => ({ key: 'b' + b.id, kind: debt(b) ? 'debt' : 'bank', top: b.institution ?? 'Bank', mask: b.mask ?? '', title: b.name + (b.subtype ? ' · ' + b.subtype : ''), value: b.current == null ? null : Number(b.current), cur: b.currency ?? 'USD', foot: debt(b) ? 'Owed' : 'Live', live: !debt(b), tab: 'bnk' })))
 const investCards = computed<Card[]>(() => {
   const out: Card[] = []
-  if (al.value && alOpen.value) out.push({ key: 'alp', kind: 'invest', top: 'Aidi investing', mask: String(al.value.account?.detail?.account_number ?? '').slice(-4), title: props.staff ? 'Alpaca · stocks, ETFs and crypto' : 'Stocks, ETFs and crypto', value: al.value.trading ? Number(al.value.trading.equity) : null, cur: 'USD',
+  if (al.value && alOpen.value) out.push({ key: 'alp', kind: 'invest', top: 'Trading', mask: String(al.value.account?.detail?.account_number ?? '').slice(-4), title: props.staff ? 'Alpaca · stocks, ETFs and crypto' : 'Stocks, ETFs and crypto', value: al.value.trading ? Number(al.value.trading.equity) : null, cur: 'USD',
     foot: alReady.value ? (al.value.trading ? fmt(al.value.trading.cash) + ' ready to invest' : 'Open') : alStatus.value === 'ACTION_REQUIRED' ? 'Needs information' : alStatus.value === 'REJECTED' ? 'Not approved' : 'Being checked', tab: 'inv' })
   if (fin.value) for (const c of (fin.value.currencies ?? []) as string[]) {
     const va = ((fin.value.accounts ?? []) as Record<string, any>[]).find((x) => x.currency === c && x.account?.accountNumber)
@@ -73,7 +73,7 @@ const cards = computed<Card[]>(() => [
 const areas = computed(() => {
   const usd = (cs: Card[]) => cs.filter((c) => c.value != null && (c.cur === 'USD' || isCoin(c.cur))).reduce((s, c) => s + (c.value ?? 0), 0)
   return [
-    { l: 'Investing', cls: 'a1', v: usd(investCards.value) },
+    { l: 'Trading', cls: 'a1', v: usd(investCards.value) },
     { l: 'Banks', cls: 'a2', v: usd(bankCards.value.filter((c) => c.kind === 'bank')) },
     { l: 'Elsewhere', cls: 'a3', v: elsTotal.value },
     { l: 'Stablecoins', cls: 'a4', v: coins.value.reduce((s, x) => s + x.v, 0) }
@@ -92,7 +92,7 @@ const counts = computed<Record<Tab, number>>(() => ({ ov: 0, inv: investCards.va
 // Getting set up: the steps this account can take, each done or not.
 const steps = computed(() => {
   const s: { t: string; sub: string; done: boolean; tab: Tab }[] = []
-  if (al.value) s.push({ t: props.staff ? 'Investing account opened' : 'Open your investing account', sub: alOpen.value ? 'Done' : 'About 5 minutes', done: alOpen.value, tab: 'inv' })
+  if (al.value) s.push({ t: props.staff ? 'Trading account opened' : 'Open your trading account', sub: alOpen.value ? 'Done' : 'About 5 minutes', done: alOpen.value, tab: 'inv' })
   else if (fin.value) s.push({ t: props.staff ? 'Wallet account number' : 'Get your account number', sub: 'Add money by bank transfer', done: investCards.value.some((c) => c.mask), tab: 'inv' })
   s.push({ t: props.staff ? 'Bank linked' : 'Link your bank', sub: 'Read-only, live balances', done: banks.value.length > 0, tab: 'bnk' })
   s.push({ t: props.staff ? 'Accounts elsewhere added' : 'Connect accounts elsewhere', sub: 'Schwab, Robinhood, Fidelity…', done: elsewhere.value.length > 0, tab: 'els' })
@@ -185,7 +185,7 @@ async function connect(link?: Record<string, any>) {
     }).open()
   } catch (e) { msg.value = errOf(e, 'Could not start connecting.'); busy.value = '' }
 }
-const TABS: [Tab, string, string][] = [['ov', 'Overview', 'grid'], ['inv', 'Aidi investing', 'chart'], ['bnk', 'Banks', 'bank'], ['els', 'Accounts elsewhere', 'box'], ['stb', 'Stablecoins', 'coin']]
+const TABS: [Tab, string, string][] = [['ov', 'Overview', 'grid'], ['inv', 'Trading', 'chart'], ['bnk', 'Banks', 'bank'], ['els', 'Accounts elsewhere', 'box'], ['stb', 'Stablecoins', 'coin']]
 </script>
 <template>
   <div class="wa">
@@ -249,10 +249,10 @@ const TABS: [Tab, string, string][] = [['ov', 'Overview', 'grid'], ['inv', 'Aidi
       </div>
     </template>
 
-    <!-- Aidi investing -->
+    <!-- Trading -->
     <template v-else-if="tab === 'inv'">
       <section class="pn">
-        <div class="ph"><div><b>{{ fin && !al ? 'Aidi wallet' : 'Aidi investing account' }}</b><span>{{ fin && !al ? 'Where you keep naira and dollars with us, and save.' : 'Where you buy and sell with us.' }}</span></div>
+        <div class="ph"><div><b>{{ fin && !al ? 'Aidi wallet' : 'Trading account' }}</b><span>{{ fin && !al ? 'Where you keep naira and dollars with us, and save.' : 'Where you buy and sell with us.' }}</span></div>
           <span v-if="al" class="tag" :class="alReady ? 'up' : alOpen ? 'wn' : 'wn'">{{ !alOpen ? 'Not opened yet' : alReady ? 'Open' : alStatus === 'ACTION_REQUIRED' ? 'Needs information' : alStatus === 'REJECTED' ? 'Not approved' : 'Being checked' }}</span></div>
         <div v-if="investCards.length" class="cards">
           <div v-for="c in investCards" :key="c.key" class="cd" :class="c.kind"><span class="ct"><span class="tp">{{ c.top }}</span><span v-if="c.mask" class="mk">•• {{ c.mask }}</span></span><span class="tt">{{ c.title }}</span><b class="vv">{{ c.value == null ? '—' : fmt(c.value, c.cur, 2) }}</b><span class="ft">{{ c.foot }}</span></div>

@@ -1,7 +1,7 @@
 // Admins: the BitGo vaults for stablecoins (one per asset and network), with live balances, and the key-rotation dates.
 export default defineEventHandler(async (event) => {
   await requireRole(event, 'admin')
-  const vaults = (await db().query<Vault & { active: boolean }>('SELECT id, asset, network, coin, wallet_id, wallet_type, decimals, rotate_each_deposit, active FROM wm.crypto_vaults ORDER BY asset, network')).rows
+  const vaults = (await db().query<Vault & { active: boolean }>('SELECT id, asset, network, coin, wallet_id, wallet_type, decimals, rotate_each_deposit, active, busha_network, busha_inbound FROM wm.crypto_vaults ORDER BY asset, network')).rows
   const out = []
   for (const v of vaults) {
     let balance: number | null = null, error: string | null = null

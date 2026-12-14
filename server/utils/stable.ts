@@ -4,7 +4,7 @@
 export const STABLE = ['USDT', 'USDC'] as const
 export type Stable = typeof STABLE[number]
 export async function activeVaults(): Promise<Vault[]> {
-  return (await db().query<Vault>('SELECT id, asset, network, coin, wallet_id, wallet_type, decimals, rotate_each_deposit FROM wm.crypto_vaults WHERE active ORDER BY asset, network')).rows
+  return (await db().query<Vault>('SELECT id, asset, network, coin, wallet_id, wallet_type, decimals, rotate_each_deposit, busha_network, busha_inbound FROM wm.crypto_vaults WHERE active ORDER BY asset, network')).rows
 }
 // Available per currency: confirmed money less withdrawals asked for and not yet settled.
 export async function walletAvailable(clientId: string, currency: string): Promise<number> {
@@ -21,7 +21,7 @@ export async function clientAddress(clientId: string, vaultId: string, fresh = f
   return address
 }
 // Stablecoin moved (converted in or withdrawn) in the last 24 hours, for the daily limit.
-async function movedToday(clientId: string): Promise<number> {
+export async function movedToday(clientId: string): Promise<number> {
   return Number((await db().query<{ n: string }>("SELECT coalesce(sum(amount), 0)::text AS n FROM wm.wallet_txns WHERE client_id = $1 AND currency IN ('USDT','USDC') AND status <> 'rejected' AND created_at > now() - interval '24 hours' AND (kind = 'withdrawal' OR (kind = 'deposit' AND detail ? 'conversion'))", [clientId])).rows[0]?.n ?? 0)
 }
 // Quotes are held server-side for their lifetime, so the client can only accept the rate they were shown.

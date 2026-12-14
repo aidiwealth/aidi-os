@@ -23,8 +23,8 @@ const total = computed(() => COINS.reduce((s, x) => s + Number(st.value?.balance
 const nets = (c: string) => (st.value?.networks ?? []).filter((n) => n.asset === c)
 
 const coin = ref('USDT')
-type Mode = 'recv' | 'send' | 'conv'
-const modes = computed(() => [st.value?.deposits ? ['recv', '↙', 'Receive'] : null, st.value?.deposits ? ['send', '↗', 'Send'] : null, st.value?.convert && !props.staff ? ['conv', '⇄', 'Convert'] : null].filter(Boolean) as [Mode, string, string][])
+type Mode = 'recv' | 'send' | 'conv' | 'trade' | 'naira'
+const modes = computed(() => [st.value?.deposits ? ['recv', '↙', 'Receive'] : null, st.value?.deposits ? ['send', '↗', 'Send'] : null, st.value?.convert && !props.staff ? ['conv', '⇄', 'Convert'] : null, data.value?.trade?.on && data.value.trade.open && !props.staff ? ['trade', '↗', 'Invest'] : null, data.value?.ng && !props.staff ? ['naira', '₦', 'Naira'] : null].filter(Boolean) as [Mode, string, string][])
 const mode = ref<Mode>('recv')
 watchEffect(() => { if (modes.value.length && !modes.value.some((m) => m[0] === mode.value)) mode.value = modes.value[0]![0] })
 
@@ -79,10 +79,13 @@ async function convert() { if (!cv.quote) return; const r = await act('stable_co
 const STATE: Record<string, [string, string]> = { requested: ['Waiting for approval', 'wn'], approved: ['Approved', 'wn'], sent: ['Sending', 'wn'], pending: ['Pending', 'wn'], confirmed: ['', ''], rejected: ['Rejected', 'bad'], failed: ['Failed', 'bad'] }
 const rows = computed(() => (st.value?.txns ?? []).map((t) => {
   const d = (t.detail ?? {}) as Record<string, any>, out = t.kind === 'withdrawal' || t.kind === 'fee'
-  const title = d.conversion ? (out ? 'Converted ' + t.currency + ' to ' + (d.get?.currency ?? 'naira') : 'Converted ' + (d.pay?.currency ?? 'naira') + ' to ' + t.currency) : out ? 'Sent ' + t.currency : 'Received ' + t.currency
+  const ngIn = !!d.busha && t.kind === 'deposit', ngOut = !!d.cashout
+  const title = ngIn ? 'Added naira → ' + t.currency : ngOut ? 'Cashed out to ' + d.cashout.bank + ' ••' + d.cashout.last4 : d.trade ? 'Moved to trading' + (d.trade.usd ? ' · $' + Number(d.trade.usd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') : d.conversion ? (out ? 'Converted ' + t.currency + ' to ' + (d.get?.currency ?? 'naira') : 'Converted ' + (d.pay?.currency ?? 'naira') + ' to ' + t.currency) : out ? 'Sent ' + t.currency : 'Received ' + t.currency
   const to = d.crypto?.address ? (saved.value.concat(st.value?.allowlist ?? []).find((a) => a.address === d.crypto.address)?.label ?? '') : ''
-  const sub = d.conversion ? 'at ' + Number(d.rate ?? 0).toLocaleString('en-US') : cap(String(d.network ?? d.crypto?.network ?? '')) + (d.crypto?.address ? ' · to ' + (to ? to + ' ' : '') + '…' + String(d.crypto.address).slice(-6) : '') + (t.status === 'confirmed' && !out ? ' · confirmed' : '')
-  return { t, title, sub, out, icon: d.conversion ? 'swap' : out ? 'up' : 'down', st: STATE[t.status] ?? [cap(String(t.status)), 'wn'] }
+  const bst = String(d.busha?.state ?? '')
+  const sub = ngIn ? '₦' + Number(d.busha.ngn ?? 0).toLocaleString('en-NG') : ngOut ? (d.busha?.ngn ? '≈ ₦' + Number(d.busha.ngn).toLocaleString('en-NG') : 'to ' + d.cashout.name) : d.conversion ? 'at ' + Number(d.rate ?? 0).toLocaleString('en-US') : cap(String(d.network ?? d.crypto?.network ?? '')) + (d.crypto?.address ? ' · to ' + (to ? to + ' ' : '') + '…' + String(d.crypto.address).slice(-6) : '') + (t.status === 'confirmed' && !out ? ' · confirmed' : '')
+  const stx: [string, string] | null = ngIn && t.status === 'pending' ? (bst === 'awaiting_naira' ? ['Waiting for your naira', 'wn'] : ['Arriving', 'wn']) : ngOut && t.status === 'confirmed' ? (bst === 'paid' ? ['Paid to bank', ''] : bst.startsWith('failed') ? ['Bank payment failed', 'bad'] : ['Paying your bank', 'wn']) : null
+  return { t, title, sub, out, icon: d.conversion || ngIn || ngOut ? 'swap' : out ? 'up' : 'down', st: stx ?? STATE[t.status] ?? [cap(String(t.status)), 'wn'] }
 }))
 const day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', down: '<path d="M17 7 7 17M15 17H7V9"/>', swap: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>', flow: '<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>' }
@@ -123,6 +126,13 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
         <p v-if="vault" class="warn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="M12 10v4M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg><span>Send only <b>{{ coin }} on {{ netName(vault.network) }}</b> to this address. Other coins or networks are lost and can't be recovered.</span></p>
       </section>
 
+      <!-- Invest: pay for trading from this coin -->
+      <section v-if="mode === 'trade'" class="pn">
+        <h3>Use {{ coin }} for trading</h3>
+        <p class="mut">Move {{ coin }} into your trading account to buy stocks, ETFs or crypto. 1 {{ coin }} = $1{{ data?.trade?.fee ? ', less a ' + data.trade.fee + '% fee' : '' }}.</p>
+        <TradeFund :api="api" :trade="data!.trade" :only="coin" :preview="preview" :title="false" @done="refresh()" />
+      </section>
+
       <!-- Send -->
       <section v-else-if="mode === 'send' && st.deposits" class="pn">
         <h3>Send {{ coin }}</h3>
@@ -157,13 +167,15 @@ const ICON: Record<string, string> = { up: '<path d="M7 17 17 7M9 7h8v8"/>', dow
           <span class="mut">{{ left ? 'Price held for ' + left + 's' : 'Price expired; get a new one' }}</span><button class="btn sm" type="button" :disabled="!!busy || !left" @click="convert">{{ busy === 'stable_convert' ? 'Converting…' : 'Convert' }}</button></div>
       </section>
 
+      <NairaRails v-if="mode === 'naira' && data?.ng" :api="api" :coin="coin" :ng="data.ng" :balance="st.balances?.[coin] ?? 0" :preview="preview" @changed="refresh()" />
+      <BridgeCard v-if="data?.bridge" :api="api" :b="data.bridge" :staff="staff" :preview="preview" @changed="refresh()" />
       <section class="pn">
         <h3>Activity</h3>
         <div v-for="r in rows" :key="r.t.id" class="ar">
           <span class="ai" :class="r.icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" v-html="ICON[r.icon]" /></span>
           <span class="at"><b>{{ r.title }}</b><em>{{ day(r.t.created_at) }}<template v-if="r.sub"> · {{ r.sub }}</template></em></span>
           <span class="aa"><b :class="{ pos: !r.out }">{{ r.out ? '−' : '+' }}{{ num(Number(r.t.amount)) }} {{ r.t.currency }}</b><em v-if="r.st[0]" class="sx" :class="r.st[1]">{{ r.st[0] }}</em>
-            <template v-if="staff && r.t.status === 'requested' && r.t.detail?.crypto && !r.t.detail?.bitgo"><button class="lk" type="button" :disabled="!!busy" @click="act('stable_send', { txn_id: r.t.id }, '/api/wm/wallet').then((x) => x && (ok = 'Sent to BitGo; it now waits for approval there.'))">Send via BitGo</button> · <button class="lk red" type="button" :disabled="!!busy" @click="act('reject', { txn_id: r.t.id }, '/api/wm/wallet')">Reject</button></template></span>
+            <template v-if="staff && r.t.status === 'requested' && r.t.detail?.cashout && !r.t.detail?.busha"><button class="lk" type="button" :disabled="!!busy" @click="act('ng_send', { txn_id: r.t.id }, '/api/wm/wallet').then((x) => x && (ok = 'Sent to Busha; the naira goes to their bank once it arrives.'))">Cash out via Busha</button> · <button class="lk red" type="button" :disabled="!!busy" @click="act('reject', { txn_id: r.t.id }, '/api/wm/wallet')">Reject</button></template><template v-if="staff && r.t.status === 'requested' && r.t.detail?.trade && !r.t.detail?.journal"><button class="lk" type="button" :disabled="!!busy" @click="act('trade_send', { txn_id: r.t.id }, '/api/wm/wallet').then((x) => x && (ok = 'Moved to their trading account.'))">Move to trading</button> · <button class="lk red" type="button" :disabled="!!busy" @click="act('reject', { txn_id: r.t.id }, '/api/wm/wallet')">Reject</button></template><template v-if="staff && r.t.status === 'requested' && r.t.detail?.crypto && !r.t.detail?.bitgo"><button class="lk" type="button" :disabled="!!busy" @click="act('stable_send', { txn_id: r.t.id }, '/api/wm/wallet').then((x) => x && (ok = 'Sent to BitGo; it now waits for approval there.'))">Send via BitGo</button> · <button class="lk red" type="button" :disabled="!!busy" @click="act('reject', { txn_id: r.t.id }, '/api/wm/wallet')">Reject</button></template></span>
         </div>
         <div v-if="!rows.length" class="emp"><span class="ei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" v-html="ICON.flow" /></span><b>No stablecoin activity yet</b><span>Deposits, sends and conversions show here.</span></div>
       </section>
