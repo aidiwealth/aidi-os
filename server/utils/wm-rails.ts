@@ -89,11 +89,12 @@ export async function investView(clientId: string) {
       try {
         const acct = await alpaca(`/v1/accounts/${a.external_id}`); if (acct.status && acct.status !== a.status) await saveProvider(clientId, 'alpaca', null, acct.status, {})
         out.alpaca.status = acct.status
-        out.alpaca.trading = await alpaca(`/v1/trading/accounts/${a.external_id}/account`)
-        out.alpaca.positions = await alpaca(`/v1/trading/accounts/${a.external_id}/positions`)
-        out.alpaca.orders = await alpaca(`/v1/trading/accounts/${a.external_id}/orders?status=all&limit=20`)
-        out.alpaca.banks = await alpaca(`/v1/accounts/${a.external_id}/ach_relationships`)
-        out.alpaca.transfers = await alpaca(`/v1/accounts/${a.external_id}/transfers?limit=10`)
+        // Together, not one after another: five calls to Alpaca were most of this view's wait.
+        const [trading, positions, orders, banks, transfers] = await Promise.all([
+          alpaca(`/v1/trading/accounts/${a.external_id}/account`), alpaca(`/v1/trading/accounts/${a.external_id}/positions`),
+          alpaca(`/v1/trading/accounts/${a.external_id}/orders?status=all&limit=20`), alpaca(`/v1/accounts/${a.external_id}/ach_relationships`),
+          alpaca(`/v1/accounts/${a.external_id}/transfers?limit=10`)])
+        Object.assign(out.alpaca, { trading, positions, orders, banks, transfers })
       } catch (err) { out.alpaca.error = (err as { data?: { error?: { message?: string } }; message?: string }).data?.error?.message ?? (err as Error).message }
     }
   }

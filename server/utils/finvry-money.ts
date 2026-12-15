@@ -37,8 +37,15 @@ export async function moneyFee(clientId: string, currency: string, base: number,
 }
 
 // Open: create the business client (once), start the business check, and add the monthly add-on to Finvry billing.
+// For now Aidi Money is for one company per person: the first company they created (the earliest one where they are an
+// admin or GP). Accounts already open elsewhere keep working.
+export async function firstCompanyOf(userId: string) {
+  return (await asPlatform(() => db().query<{ id: string; name: string }>("SELECT o.id, o.name FROM core.user_roles r JOIN core.organizations o ON o.id = r.organization_id WHERE r.user_id = $1 AND r.role_code IN ('admin', 'gp') AND o.kind = 'company' ORDER BY o.created_at, o.id LIMIT 1", [userId]))).rows[0] ?? null
+}
 export async function moneyOpen(event: H3Event, finvryOrgId: string, user: { userId: string; email?: string | null }) {
   const org = await orgOf(finvryOrgId)
+  const first = await firstCompanyOf(user.userId)
+  if (first && first.id !== finvryOrgId && !(await inAidi(() => moneyClient(finvryOrgId)))) throw apiError('invalid', 'For now, Aidi Money is for one company per account: ' + first.name + ', the first company you created.')
   return inAidi(async () => {
     const cfg = (await wmSettings())[org.country] as unknown as Record<string, unknown>
     if (!available(cfg, org.country)) throw apiError('off', 'This is not available.', 400)
@@ -87,10 +94,10 @@ export async function moneyDecide(clientId: string, action: 'approve' | 'pause' 
 }
 
 // What Finvry shows: the opening steps, or the balances (same shape the Stablecoins view reads) plus treasury.
-export async function moneyView(finvryOrgId: string) {
+export async function moneyView(finvryOrgId: string, userId?: string) {
   const c = await moneyClient(finvryOrgId)
   const cfgAll = await wmSettings()
-  if (!c) { const org = await orgOf(finvryOrgId); const on = available(cfgAll[org.country] as unknown as Record<string, unknown>, org.country); return { open: false, available: on, country: org.country, treasury_available: on && org.country === 'NG' && !!cfgAll.NG.treasury, pricing: pricing(cfgAll)[org.country] } }
+  if (!c) { const org = await orgOf(finvryOrgId); const first = userId ? await firstCompanyOf(userId) : null; const on = available(cfgAll[org.country] as unknown as Record<string, unknown>, org.country) && (!first || first.id === finvryOrgId); return { open: false, available: on, country: org.country, treasury_available: on && org.country === 'NG' && !!cfgAll.NG.treasury, pricing: pricing(cfgAll)[org.country] } }
   const cfgC = cfgAll[c.country] as unknown as Record<string, unknown>, bf = bizFlags(cfgC, c.is_test ? c.flags : null)
   const prov = c.country === 'US' ? (await railsFor(c.id)).provider : null
   const bridgeRow = prov === 'bridge' ? await providerRow(c.id, 'bridge') : null

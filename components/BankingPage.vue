@@ -2,7 +2,7 @@
 import type { UpAcc, LiveData } from '~/components/BankAccounts.vue'
 // Banking: every bank transaction in one ledger (bank feed and uploaded statements), where the
 // money goes by category and vendor, and the cut list — recurring payments ranked by the runway they would give back.
-// Read-only: Finvry never holds or moves money.
+// Linked banks are read-only; Aidi Money (where switched on) is run with licensed partners.
 // Finvry: the company (or its group) chosen with the switcher at the top. Aidi OS (aidi): any Aidi company or the whole
 // group, from Bank & cash statements and live banks, with the Aidi accounts list on Overview.
 const props = defineProps<{ aidi?: boolean }>()
@@ -21,7 +21,9 @@ const moneyOn = ref(false)
 const treasuryOn = ref(false)
 onMounted(async () => { if (props.aidi) return; try { const m = await $fetch<{ open?: boolean; available?: boolean; treasury_available?: boolean }>('/api/money'); moneyOn.value = !!m.open || !!m.available; treasuryOn.value = !!m.treasury_available } catch { /* not available */ } })
 const canMoveMoney = computed(() => (meUp.value?.roles ?? []).some((r: string) => r === 'admin' || r === 'gp'))
-const tabsShown = computed(() => ([['overview', 'Overview'], ['spend', 'Spend'], ['txns', 'Transactions'], ['cut', 'Cut list'], ['money', 'Money'], ['treasury', 'Treasury'], ['perks', 'Perks']] as const).filter(([k]) => (k !== 'perks' || perksOn.value) && (k !== 'money' || moneyOn.value) && (k !== 'treasury' || treasuryOn.value)))
+// Aidi Money belongs to the main company: not shown when a subsidiary is selected.
+const moneyHere = computed(() => props.aidi || co.isGroup.value || !co.entityId.value || co.companies.value.length <= 1 || !!co.companies.value.find((c) => c.id === co.entityId.value)?.main)
+const tabsShown = computed(() => ([['overview', 'Overview'], ['spend', 'Spend'], ['txns', 'Transactions'], ['cut', 'Cut list'], ['money', 'Money'], ['treasury', 'Treasury'], ['perks', 'Perks']] as const).filter(([k]) => (k !== 'perks' || perksOn.value) && (k !== 'money' || (moneyOn.value && moneyHere.value)) && (k !== 'treasury' || (treasuryOn.value && moneyHere.value))))
 const co = await useCoScope()
 const entsQ = useFetch<{ id: string; name: string }[]>('/api/entities', { key: 'aidi-entities-mine', query: { mine: '1' }, immediate: !!props.aidi, default: () => [] })
 const { data: ents } = entsQ
@@ -193,7 +195,7 @@ const today = new Date().toISOString().slice(0, 10)
 </script>
 <template>
   <section class="tr">
-    <div class="hd"><div><CompanyMenu v-if="aidi" v-model="aidiPick" :options="picks" meta="Bank & cash · live banks and uploaded statements" menu-label="Bank & cash for" /><ScopeSwitch v-else page="Banking" /><p class="lead">{{ aidi ? (isGroup ? 'Every account and payment across the group.' : 'Every account and payment for this company.') + ' Live banks update on their own; other accounts come from statements you upload.' : ('Every account and payment in one place. Read-only: ' + $biz + ' never holds or moves your money.') }}</p></div>
+    <div class="hd"><div><CompanyMenu v-if="aidi" v-model="aidiPick" :options="picks" meta="Bank & cash · live banks and uploaded statements" menu-label="Bank & cash for" /><ScopeSwitch v-else page="Banking" /><p class="lead">{{ aidi ? (isGroup ? 'Every account and payment across the group.' : 'Every account and payment for this company.') + ' Live banks update on their own; other accounts come from statements you upload.' : ('Every account and payment in one place. Linked banks are read-only' + (moneyOn ? '; Aidi Money is held with licensed partners for your company.' : '.')) }}</p></div>
       <div class="tb"><button v-if="!d?.ng" class="ic" type="button" :disabled="busy" title="Refresh bank feed" aria-label="Refresh bank feed" @click="sync"><svg :class="{ spin: busy }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg></button><template v-if="!aidi || canUp"><button class="btn secondary" :disabled="busy" @click="lk = true">Link a sheet</button><button class="btn" :disabled="busy" @click="openUpload(null)">Upload statement</button></template></div></div>
     <nav class="tabs"><button v-for="[k, l] in tabsShown" :key="k" :class="{ on: tab === k }" @click="go(k)">{{ l }}<span v-if="k === 'cut' && d?.cut_list.length" class="n">{{ d.cut_list.length }}</span><span v-if="k === 'perks' && perkHits.length" class="n">{{ perkHits.length }}</span></button></nav>
     <transition name="toast"><p v-if="ok" class="toast" role="status">{{ ok }}<button type="button" aria-label="Close" @click="ok = ''">×</button></p></transition><p v-if="msg" class="error">{{ msg }}</p>
@@ -295,8 +297,9 @@ const today = new Date().toISOString().slice(0, 10)
       </template>
 
       <template v-if="tab === 'perks'"><PerksPanel bare /></template>
-      <template v-if="tab === 'money'"><FinvryMoney :can-move="canMoveMoney" /></template>
-      <template v-if="tab === 'treasury'"><FinvryTreasury :can-move="canMoveMoney" /></template>
+      <template v-if="(tab === 'money' || tab === 'treasury') && !moneyHere"><section class="card mut">Aidi Money belongs to {{ co.companies.value.find((c) => c.main)?.name ?? 'your main company' }}. Switch to it above to use it.</section></template>
+      <template v-else-if="tab === 'money'"><FinvryMoney :can-move="canMoveMoney" /></template>
+      <template v-else-if="tab === 'treasury'"><FinvryTreasury :can-move="canMoveMoney" /></template>
 
       <template v-if="tab === 'txns'">
         <div v-if="rc?.rows.length" class="months" role="tablist" aria-label="Month">

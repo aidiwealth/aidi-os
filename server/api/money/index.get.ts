@@ -5,6 +5,6 @@ export default defineEventHandler(async (event) => {
   if (who.wealth) return wealthMoneyView(who.c.id)
   return inAidi(async () => {
     if (who.c?.status === 'active') await bushaCheck(who.c.id).catch(() => null)
-    return moneyView(who.org.id)
+    return moneyView(who.org.id, who.user.userId)
   })
 })

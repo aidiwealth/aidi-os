@@ -56,7 +56,7 @@ const lf = reactive({ firm_id: '', adviser_name: '', started_on: '' })
 async function delClient() { if (!await askConfirm('Delete this wealth client? Their holdings stay in Investments & AUM, unlinked.')) return; await act('delete'); if (!msg.value) await navigateTo('/wealth-mgmt?t=clients') }
 const fee = reactive({ kind: 'subscription', period: '', amount: '' as string | number, note: '' })
 async function feeAct(fid: string, action: string) { msg.value = ''; try { await $fetch('/api/wm/fees/' + fid, { method: 'POST', body: { action, method: 'transfer' } }); await refresh(); ok.value = action === 'paid' ? 'Marked paid: booked and receipt emailed.' : 'Invoice emailed.' } catch (e) { msg.value = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not save.' } }
-const { data: firms } = await useFetch<{ firms: { id: string; name: string }[] }>('/api/wm/overview', { key: 'wm-firms', transform: (d: any) => ({ firms: d.firms }) })
+const { data: firms } = await useFetch<{ firms: { id: string; name: string }[] }>('/api/wm/overview', { key: 'wm-firms-only', query: { only: 'firms' }, server: false })
 // What could be put towards a goal today: holdings and cash, not private stakes, secondaries or property.
 const liquidStart = computed(() => { const sm = (data.value as Record<string, any> | null)?.summary; const t = sm?.totals ?? {}; const off = ((sm?.by_class ?? []) as { label: string; value: number }[]).filter((x) => ['Private', 'Secondaries', 'Real estate'].includes(x.label)).reduce((a, x) => a + x.value, 0); return Math.max(0, (Number(t.invested) || 0) + (Number(t.cash) || 0) - off) })
 </script>
