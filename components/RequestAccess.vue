@@ -101,7 +101,7 @@ onMounted(() => { void focus() })
       </section>
     </div>
     </div>
-    <footer class="fl"><span>© {{ new Date().getFullYear() }} TAGroup. {{ $biz }} is a product of TAGroup.</span><span><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><ClientOnly><a :href="'mailto:' + SUPPORT">{{ SUPPORT }}</a><template #fallback><span>Support</span></template></ClientOnly></span></footer>
+    <footer class="fl"><span>© {{ new Date().getFullYear() }} The Aidi Group. {{ $biz }} is provided by Aidi Wealth LLC (US) and Aidi Technology Limited (Nigeria).</span><span><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><ClientOnly><a :href="'mailto:' + SUPPORT">{{ SUPPORT }}</a><template #fallback><span>Support</span></template></ClientOnly></span></footer>
   </div>
 </template>
 

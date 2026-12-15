@@ -4,7 +4,7 @@ export interface InvoicePdf { title?: string; number: string; issue_date: string
 const clean = (s: string) => String(s ?? '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u20A6/g, 'NGN ').replace(/[^\x20-\x7E\u00A0-\u00FF\n]/g, '')
 import { bizTagline, finvryEmail, finvryAddress, legalFooter } from '../../shared/invoice-brand'
 export async function invoicePdf(inv0: InvoicePdf): Promise<Uint8Array> {
-  // Business invoices: as Finvry, Finvry only ("A product of TAGroup", finvry.com contact details, the Finvry legal
+  // Business invoices: as Finvry, Finvry only ("A product of The Aidi Group", finvry.com contact details, the Finvry legal
   // line); as Aidi Business, the Aidi mark with "Business", the operating company and the seller's contact details.
   const rn = inv0.brand === 'finvry' && businessRenamed()
   const inv: InvoicePdf = inv0.brand === 'finvry' ? { ...inv0, issuer: { name: bizTagline(rn), address: finvryAddress(inv0.issuer.address, rn) || undefined, email: finvryEmail(inv0.issuer.email, rn) + (rn ? '' : '  ·  finvry.com'), phone: inv0.issuer.phone }, footer: legalFooter(inv0.footer ?? null, rn) } : inv0

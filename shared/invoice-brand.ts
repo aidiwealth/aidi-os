@@ -1,11 +1,11 @@
-// How Aidi Business (formerly Finvry) invoices present the seller. As Finvry: the Finvry logo, "A product of TAGroup"
+// How Aidi Business (formerly Finvry) invoices present the seller. As Finvry: the Finvry logo, "A product of The Aidi Group"
 // beneath it, and finvry.com contact details only (never an Aidi name or domain). Once renamed (renamed = true): the
 // Aidi mark with "Business", the operating company, and the seller's own contact details. The legal line at the bottom
 // is editable in Services settings; {year} becomes the current year, and older wording that names the other brand is
 // replaced by this one's default line.
-export const FINVRY_TAGLINE = 'A product of TAGroup'
+export const FINVRY_TAGLINE = 'A product of The Aidi Group'
 export const BUSINESS_TAGLINE = 'Aidi Business · Aidi Wealth LLC'
-export const DEFAULT_LEGAL_FOOTER = '© {year} Finvry, a product of TAGroup. All rights reserved. finvry.com'
+export const DEFAULT_LEGAL_FOOTER = '© {year} Finvry, a product of The Aidi Group. All rights reserved. finvry.com'
 export const BUSINESS_LEGAL_FOOTER = '© {year} Aidi Wealth LLC. All rights reserved. joinaidi.com'
 export const bizTagline = (renamed = false) => (renamed ? BUSINESS_TAGLINE : FINVRY_TAGLINE)
 export function legalFooter(text: string | null | undefined, renamed = false): string {

@@ -4,7 +4,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
 export const SITE_ASK_FACTS = `
 WHAT FINVRY IS
-Finvry (finvry.com, app at app.finvry.com) is software that keeps the investor side of a company in one place: investor metrics, fundraising, compliance (requirements) and investor updates, with Finvry AI drafting the work. It is a product of TAGroup. Headquarters: 6472 Camden Ave, Suite 204, San Jose, CA 95120, US. Support: support@finvry.com.
+Finvry (finvry.com, app at app.finvry.com) is software that keeps the investor side of a company in one place: investor metrics, fundraising, compliance (requirements) and investor updates, with Finvry AI drafting the work. It is a product of The Aidi Group, provided by Aidi Wealth LLC (US) and Aidi Technology Limited (Nigeria). Headquarters: 6472 Camden Ave, Suite 204, San Jose, CA 95120, US. Support: support@finvry.com.
 Finvry is software. It is not a broker-dealer, funding portal, investment adviser, bank, law firm or accounting firm, and does not offer, sell or solicit securities. Bank connections are read-only: it reads balances to show burn and runway. Aidi Money, where offered, is run with licensed partners (in the US the money is held in the company's own name; in Nigeria by Aidi Technology Limited). Documents and AI output are not legal, tax, accounting or investment advice.
 
 WHO IT IS FOR
