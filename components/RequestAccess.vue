@@ -1,10 +1,13 @@
 <script setup lang="ts">const BIZ = useNuxtApp().$biz
 
 // Request access to Finvry as a short conversation: one question at a time, answers kept as replies you can tap to
-// change, over the landing page's film. Sends the same request as before (name, email, company, country, stage, team,
+// change, beside a short introduction (the same layout as Aidi's own start page). Sends the same request as before (name, email, company, country, stage, team,
 // needs, how they heard, demo) and keeps the bot check. A partner or community code skips the queue.
 // Built in the browser so Cloudflare's email obfuscation does not turn it into "[email protected]".
 const SUPPORT = ['support', 'finvry.com'].join('@')
+const lockup = useBrand().lockup
+const avSrc = lockup ? '/brand/aidi-mark-navy.svg' : '/brand/finvry-mark.svg'
+const home = lockup ? 'https://joinaidi.com/business/' : 'https://finvry.com'
 const props = defineProps<{ mode: 'invite_only' | 'closed'; inviteFailed?: boolean }>()
 const emit = defineEmits<{ partner: [v: { code: string; ok: { partner: string; pct: number; months: number | null } }] }>()
 const COUNTRIES = ['United States', 'Nigeria', 'United Kingdom', 'Kenya', 'Ghana', 'Canada']
@@ -62,19 +65,22 @@ onMounted(() => { void focus() })
 
 <template>
   <div class="ra">
-    <header class="top"><a href="https://finvry.com" class="mk" :aria-label="$biz + ' home'"><BrandMark /></a><nav><a href="https://finvry.com/pricing/" class="si">Pricing</a><NuxtLink to="/login" class="si">Sign in</NuxtLink></nav></header>
-    <div class="box">
-    <video class="bg" autoplay muted loop playsinline preload="metadata" aria-hidden="true"><source src="https://pub-4af29fd81be44e49861e29c7da302f4a.r2.dev/hero2.mp4" type="video/mp4"></video>
-    <div class="shade" aria-hidden="true" /><div class="grid" aria-hidden="true" />
-    <div class="wrap">
-      <div class="intro"><p class="ey">Request access</p><h1>The OS for <span>every founder.</span></h1><p>We open {{ $biz }} in small groups so each company is set up properly. Answer a few questions and we'll email your invitation.</p></div>
+    <aside class="lf">
+      <a :href="home" class="br" :aria-label="$biz + ' home'"><BrandMark /></a>
+      <span class="ey">{{ done ? 'Request sent' : 'Request access' }}</span>
+      <h1>{{ done ? 'You\'re on the list.' : 'Built for resilient companies.' }}</h1>
+      <p>{{ done ? 'We\'ll email your invitation as soon as your place opens. Most companies hear from us within a few days.' : 'We open ' + $biz + ' in small groups so each company is set up properly. Answer a few questions and we\'ll email your invitation.' }}</p>
+      <ul><li>Metrics, fundraising, compliance and money</li><li>Run by AI, checked by people</li><li>A 14-day free trial on every plan</li></ul>
+      <small>© {{ new Date().getFullYear() }} The Aidi Group. {{ $biz }} is provided by Aidi Wealth LLC (US) and Aidi Technology Limited (Nigeria). <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <ClientOnly><a :href="'mailto:' + SUPPORT">{{ SUPPORT }}</a><template #fallback><span>Support</span></template></ClientOnly></small>
+    </aside>
+    <main class="rt">
       <section class="chat" aria-live="polite">
         <div ref="thread" class="thread">
           <template v-for="(x, i) in Q" :key="i">
-            <div v-if="i <= step" class="bot"><img class="av" src="/brand/finvry-mark.svg" alt="" aria-hidden="true"><p>{{ x.q }}</p></div>
+            <div v-if="i <= step" class="bot"><img class="av" :src="avSrc" alt="" aria-hidden="true"><p>{{ x.q }}</p></div>
             <button v-if="i < step && x.ans" type="button" class="me" :title="done ? '' : 'Change'" :disabled="!!done" @click="go(i)">{{ x.ans }}</button>
           </template>
-          <div v-if="done" class="bot fin"><img class="av" src="/brand/finvry-mark.svg" alt="" aria-hidden="true">
+          <div v-if="done" class="bot fin"><img class="av" :src="avSrc" alt="" aria-hidden="true">
             <p>{{ done === 'sent' ? 'Thanks, ' + first + '. You\'re on the list. I\'ve sent a confirmation to ' + a.email + ', and your invitation will follow as soon as your place opens.' : 'We already have a request from ' + a.email + '. Your invitation will follow as soon as your place opens.' }}</p></div>
         </div>
         <form v-if="!done" class="reply" @submit.prevent="next">
@@ -99,26 +105,23 @@ onMounted(() => { void focus() })
         <p v-if="code.err" class="err">{{ code.err }}</p>
         <HumanCheck ref="hc" v-model="human" v-model:ready="humanReady" />
       </section>
-    </div>
-    </div>
-    <footer class="fl"><span>© {{ new Date().getFullYear() }} The Aidi Group. {{ $biz }} is provided by Aidi Wealth LLC (US) and Aidi Technology Limited (Nigeria).</span><span><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><ClientOnly><a :href="'mailto:' + SUPPORT">{{ SUPPORT }}</a><template #fallback><span>Support</span></template></ClientOnly></span></footer>
+      <p class="si">Already have an account? <NuxtLink to="/login">Sign in</NuxtLink></p>
+    </main>
   </div>
 </template>
 
 <style scoped>
-.ra { min-height: var(--vh100, 100vh); display: flex; flex-direction: column; color: #0c1a2e; font-family: var(--font-body); background: #fff; }
+.ra { min-height: var(--vh100, 100vh); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); color: #0c1a2e; font-family: var(--font-body); background: #fff; }
 .ra * { box-sizing: border-box; border-radius: 0; }
-.top { display: flex; justify-content: space-between; align-items: center; max-width: 1376px; width: 100%; margin: 0 auto; padding: 0 32px; height: 68px; }
-.mk { color: #0c1a2e; text-decoration: none; display: flex; } .top nav { display: flex; gap: 28px; } .si { color: #3b4658; text-decoration: none; font-size: 15px; font-weight: 500; } .si:hover { color: #0c1a2e; }
-.box { position: relative; flex: 1; margin: 0 16px; max-width: 1408px; width: calc(100% - 32px); align-self: center; background: #0c1a2e; color: #fff; overflow: hidden; display: flex; align-items: center; }
-.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.shade { position: absolute; inset: 0; background: linear-gradient(100deg, rgba(5,10,20,.9) 0%, rgba(5,10,20,.78) 50%, rgba(5,10,20,.6) 100%); }
-.grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 44px 44px; }
-.wrap { position: relative; z-index: 2; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 72px; align-items: center; max-width: 1312px; margin: 0 auto; padding: 80px 48px; }
-.ey { margin: 0 0 18px; font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
-.intro h1 { font-family: var(--font-heading); color: #fff; font-size: clamp(38px, 4.6vw, 68px); line-height: 1; letter-spacing: -.04em; margin: 0 0 22px; font-weight: 600; } .intro h1 span { display: block; color: #a1bdd4; }
-.intro p { margin: 0; font-size: 18px; line-height: 1.6; color: #c3d1e4; max-width: 470px; }
-.chat { background: #fff; color: #0c1a2e; box-shadow: 0 30px 80px -30px rgba(0,0,0,.6); display: flex; flex-direction: column; max-height: min(640px, calc(var(--vh100, 100vh) - 220px)); }
+.lf { background: var(--c-paper-2, #f4f6f9); padding: 36px 48px; display: flex; flex-direction: column; gap: 18px; } .br { display: flex; align-items: center; color: var(--c-navy, #0c1a2e); text-decoration: none; width: fit-content; }
+.ey { margin-top: 48px; font-size: .72rem; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: #2675b0; }
+.lf h1 { font-family: Garamond, 'EB Garamond', 'Cormorant Garamond', serif; font-weight: 400; font-size: 44px; line-height: 1.08; color: #0c1a2e; margin: 0; max-width: 460px; }
+.lf p { color: #1f1f1f; font-size: 15px; line-height: 1.6; margin: 0; max-width: 440px; }
+.lf ul { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; } .lf li::before { content: '✓  '; color: #1c547d; }
+.lf small { font-size: 11.5px; line-height: 1.6; color: #6b7686; } .lf small a { color: inherit; }
+.rt { padding: 48px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; }
+.si { margin: 0; font-size: 14px; color: #6b7686; width: 100%; max-width: 520px; } .si a { color: #1c547d; }
+.chat { width: 100%; max-width: 520px; background: #fff; color: #0c1a2e; border: 1px solid #e4e8ee; display: flex; flex-direction: column; max-height: min(640px, calc(var(--vh100, 100vh) - 140px)); }
 .thread { flex: 1; overflow-y: auto; padding: 26px 26px 8px; display: flex; flex-direction: column; gap: 12px; }
 .bot { display: flex; gap: 10px; align-items: flex-start; max-width: 92%; animation: in .35s ease both; }
 .bot p { margin: 0; background: #f1f4f8; padding: 11px 14px; font-size: 15px; line-height: 1.5; color: #1c2a3d; }
@@ -138,11 +141,10 @@ onMounted(() => { void focus() })
 .sending { font-size: 13.5px; color: #6b7686; }
 .err { margin: 6px 26px 0; color: #b42318; font-size: 13.5px; }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 26px 18px; flex-wrap: wrap; }
-.fl { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; max-width: 1376px; width: 100%; margin: 0 auto; padding: 22px 32px; font-size: 13px; color: #6b7686; } .fl span:last-child { display: flex; gap: 20px; } .fl a { color: inherit; text-decoration: none; } .fl a:hover { color: #0c1a2e; }
 .dots { display: flex; gap: 5px; } .dots i { width: 14px; height: 3px; background: #dfe3e9; } .dots i.on { background: #0c1a2e; }
 .lnk { background: none; border: 0; padding: 0; font: inherit; font-size: 13.5px; color: #1c547d; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .code { display: flex; gap: 6px; } .code input { padding: 8px 10px; font-size: 14px; text-transform: uppercase; } .code button { font: inherit; font-size: 13.5px; padding: 0 12px; border: 0; background: #0c1a2e; color: #fff; cursor: pointer; } .code button:disabled { opacity: .5; }
 .chat :deep(.hc) { margin: 0 26px 16px; } .chat :deep(.hc .st) { margin: 0; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; }
-@media (max-width: 900px) { .top { padding: 0 20px; height: 60px; } .top nav { gap: 18px; } .box { margin: 0 8px; width: calc(100% - 16px); } .wrap { grid-template-columns: 1fr; gap: 28px; padding: 40px 18px 18px; align-items: start; } .intro h1 { font-size: 36px; } .intro p { font-size: 15.5px; } .chat { max-height: none; } .two { grid-template-columns: 1fr; } .fl { padding: 18px 20px; } }
+@media (max-width: 860px) { .ra { grid-template-columns: 1fr; } .lf { padding: 24px 16px; } .ey { margin-top: 16px; } .lf h1 { font-size: 32px; } .lf ul, .lf small { display: none; } .rt { padding: 24px 16px 40px; } .chat { max-height: none; } .two { grid-template-columns: 1fr; } }
 </style>
