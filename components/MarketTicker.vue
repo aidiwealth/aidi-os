@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// The live market strip: indices, Bitcoin and Ether, gold, the 3-month T-bill and the Fed funds rate, refreshed every
+// The live market strip: indices, Bitcoin and Ether, gold, the 3-month T-bill and the Fed funds rate (and, for Nigerian
+// clients and the team, dollar to naira and the CBN rate), refreshed every
 // 30 seconds while the page is open and in view. Shown only to people the server answers for (Wealth management team
 // members, or wealth clients in their portal); anyone else gets nothing, not an empty bar.
 const props = defineProps<{ client?: boolean }>()
-interface Item { key: string; name: string; value: number; unit: 'usd' | 'usd_oz' | 'pct'; change: number | null; change_unit: 'pct' | 'pts'; as_of: string | null; source: string; closed?: boolean }
+interface Item { key: string; name: string; value: number; unit: 'usd' | 'usd_oz' | 'pct' | 'ngn'; change: number | null; change_unit: 'pct' | 'pts'; as_of: string | null; source: string; closed?: boolean }
 const items = ref<Item[]>([]), at = ref(''), off = ref(false)
 let timer: ReturnType<typeof setInterval> | null = null
 async function load() {
@@ -16,6 +17,7 @@ onMounted(() => { void load(); timer = setInterval(load, 30_000); document.addEv
 onBeforeUnmount(() => { if (timer) clearInterval(timer); document.removeEventListener('visibilitychange', onVis) })
 const fmt = (x: Item) => {
   if (x.unit === 'pct') return x.value.toFixed(2) + '%'
+  if (x.unit === 'ngn') return '₦' + x.value.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const v = x.value >= 1000 ? Math.round(x.value).toLocaleString('en-US') : x.value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return '$' + v + (x.unit === 'usd_oz' ? '/oz' : '')
 }

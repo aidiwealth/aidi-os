@@ -3,5 +3,5 @@
 export default defineEventHandler(async (event) => {
   await requireRole(event, 'admin', 'gp', 'team')
   setResponseHeader(event, 'cache-control', 'private, max-age=10')
-  return marketTicker()
+  return marketTicker({ ng: true })
 })

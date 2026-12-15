@@ -3,7 +3,7 @@
 // Wealth already keeps), the 3-month T-bill (US Treasury's daily bill rates) and the effective Fed funds rate (New York
 // Fed). Only public market prices: nothing about any client. Each source is asked at most every few seconds to minutes
 // whoever is watching, a source that fails is simply left out, and nothing here comes from Yahoo.
-export interface TickItem { key: string; name: string; value: number; unit: 'usd' | 'usd_oz' | 'pct'; change: number | null; change_unit: 'pct' | 'pts'; as_of: string | null; source: string; closed?: boolean }
+export interface TickItem { key: string; name: string; value: number; unit: 'usd' | 'usd_oz' | 'pct' | 'ngn'; change: number | null; change_unit: 'pct' | 'pts'; as_of: string | null; source: string; closed?: boolean }
 
 const memo = new Map<string, { at: number; v: TickItem[] }>()
 async function cached(key: string, ttl: number, fn: () => Promise<TickItem[]>): Promise<TickItem[]> {
@@ -86,7 +86,26 @@ export function usMarketOpen(d: Date): boolean {
   return m >= 9 * 60 + 30 && m < 16 * 60
 }
 
-export async function marketTicker(): Promise<{ items: TickItem[]; at: string }> {
-  const parts = await Promise.all([cached('stocks', 15_000, stocks), cached('crypto', 15_000, crypto), cached('gold', 60_000, gold), cached('tbill', 3600_000, tbill), cached('effr', 3600_000, fedFunds)])
+// Nigeria (for Nigerian clients and the Aidi team): the live dollar-to-naira rate, and the Central Bank of Nigeria's
+// policy rate (MPR) as set in Wealth → Settings (it changes only at CBN meetings).
+// Dollar to naira: what one dollar of USDC sells for at Busha (the rate clients get), checked every minute, against the
+// first rate seen today; without Busha, the daily reference rate (open.er-api.com).
+let ngnDay: { day: string; open: number } | null = null
+async function usdNgn(): Promise<TickItem[]> {
+  let v = 0, source = 'Busha'
+  if (bushaReady()) { try { const q = await nairaEstimate('USDC', 'out', 1000); v = q.rate } catch { v = 0 } }
+  if (!(v > 0)) { v = (await fxRate('USD', 'NGN')) ?? 0; source = 'open.er-api.com' }
+  if (!(v > 0)) return []
+  const day = new Date().toISOString().slice(0, 10)
+  if (ngnDay?.day !== day) ngnDay = { day, open: v }
+  return [{ key: 'USDNGN', name: 'Dollar to naira', value: Math.round(v * 100) / 100, unit: 'ngn', change: pct(v, ngnDay.open), change_unit: 'pct', as_of: new Date().toISOString(), source }]
+}
+async function mpr(): Promise<TickItem[]> {
+  const ng = (await wmSettings()).NG as unknown as { mpr?: number | null; mpr_as_of?: string | null }
+  return ng.mpr != null && ng.mpr > 0 ? [{ key: 'MPR', name: 'CBN rate (MPR)', value: Number(ng.mpr), unit: 'pct', change: null, change_unit: 'pts', as_of: ng.mpr_as_of ?? null, source: 'Central Bank of Nigeria' }] : []
+}
+export async function marketTicker(opts: { ng?: boolean } = {}): Promise<{ items: TickItem[]; at: string }> {
+  const parts = await Promise.all([cached('stocks', 15_000, stocks), cached('crypto', 15_000, crypto), cached('gold', 60_000, gold), cached('tbill', 3600_000, tbill), cached('effr', 3600_000, fedFunds),
+    ...(opts.ng ? [cached('usdngn', 60_000, usdNgn), cached('mpr', 300_000, mpr)] : [])])
   return { items: parts.flat(), at: new Date().toISOString() }
 }

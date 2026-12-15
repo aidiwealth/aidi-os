@@ -48,7 +48,7 @@ async function strikesOver(ip: string): Promise<boolean> {
 }
 
 export default defineEventHandler(async (event) => {
-  if (handleCors(event, { origin: ['https://finvry.com', 'https://www.finvry.com', 'http://localhost:8080', 'http://localhost:8765'], methods: ['GET', 'POST', 'OPTIONS'] })) return
+  if (handleCors(event, { origin: ['https://finvry.com', 'https://www.finvry.com', 'https://joinaidi.com', 'https://www.joinaidi.com', 'http://localhost:8080', 'http://localhost:8765'], methods: ['GET', 'POST', 'OPTIONS'] })) return
   // GET tells the page whether a human check is on, and its Turnstile site key.
   if (getMethod(event) === 'GET') { const h = humanCheckOn(); return { human_check: h.on, site_key: h.on ? h.siteKey : null } }
   // One file for POST and the CORS preflight (OPTIONS): a .post.ts route would leave OPTIONS to the page router.
