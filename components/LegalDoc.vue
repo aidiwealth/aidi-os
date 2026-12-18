@@ -4,7 +4,11 @@
 export interface LegalSection { id: string; title: string; body: (string | string[])[] }
 const props = defineProps<{ kind: 'privacy' | 'terms'; title: string; updated: string; intro: string; sections: LegalSection[]; contact: string }>()
 const brand = useBrand()
-const home = brand.key === 'finvry' ? 'https://finvry.com' : 'https://theaidigroup.com'
+// Aidi Business pages link to business.joinaidi.com and use its scale, with Aidi Business's own addresses; Finvry keeps
+// finvry.com; Aidi links to the group.
+const home = brand.lockup ? useRuntimeConfig().public.businessBaseUrl + '/' : brand.key === 'finvry' ? 'https://finvry.com' : 'https://theaidigroup.com'
+const homeLabel = brand.lockup ? 'business.joinaidi.com' : brand.key === 'finvry' ? 'finvry.com' : 'theaidigroup.com'
+const mail = computed(() => brand.lockup ? props.contact.replace(/@finvry\.com$/, '@joinaidi.com') : props.contact)
 const active = ref(props.sections[0]?.id ?? '')
 onMounted(() => {
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) active.value = e.target.id }, { rootMargin: '-20% 0px -70% 0px' })
@@ -13,10 +17,10 @@ onMounted(() => {
 })
 </script>
 <template>
-  <div class="lg">
+  <div class="lg" :class="{ biz: brand.lockup }">
     <header class="top"><div class="in">
-      <a :href="home" class="brand" :aria-label="brand.name + ' home'"><img v-if="brand.key === 'finvry'" src="/brand/finvry-logo.svg" :alt="$biz"><span v-else class="aw"><AidiWordmark /></span></a>
-      <nav><NuxtLink to="/legal/privacy" :class="{ on: kind === 'privacy' }">Privacy</NuxtLink><NuxtLink to="/legal/terms" :class="{ on: kind === 'terms' }">Terms</NuxtLink><a :href="home" class="bk">{{ brand.key === 'finvry' ? 'finvry.com' : 'theaidigroup.com' }} ↗</a></nav>
+      <a :href="home" class="brand" :aria-label="brand.name + ' home'"><BrandMark v-if="brand.lockup" /><img v-else-if="brand.key === 'finvry'" src="/brand/finvry-logo.svg" :alt="$biz"><span v-else class="aw"><AidiWordmark /></span></a>
+      <nav><NuxtLink to="/legal/privacy" :class="{ on: kind === 'privacy' }">Privacy</NuxtLink><NuxtLink to="/legal/terms" :class="{ on: kind === 'terms' }">Terms</NuxtLink><a :href="home" class="bk">{{ homeLabel }} ↗</a></nav>
     </div></header>
     <div class="hero"><div class="in">
       <p class="eb">Legal</p><h1>{{ title }}</h1><p class="up">Last updated {{ updated }}</p><p class="lead">{{ intro }}</p>
@@ -28,17 +32,18 @@ onMounted(() => {
           <h2><span>{{ i + 1 }}.</span>{{ s.title }}</h2>
           <template v-for="(b, j) in s.body" :key="j"><ul v-if="Array.isArray(b)"><li v-for="(li, k) in b" :key="k">{{ li }}</li></ul><p v-else>{{ b }}</p></template>
         </section>
-        <div class="ask"><b>Questions?</b><span>Write to <a :href="'mailto:' + contact">{{ contact }}</a>.</span></div>
+        <div class="ask"><b>Questions?</b><span>Write to <a :href="'mailto:' + mail">{{ mail }}</a>.</span></div>
       </article>
     </div>
     <footer class="ft"><div class="in">
-      <span>© {{ new Date().getFullYear() }} {{ brand.name }}</span>
-      <nav><NuxtLink to="/legal/privacy">Privacy policy</NuxtLink><NuxtLink to="/legal/terms">Terms of use</NuxtLink><a v-if="brand.key === 'finvry'" href="/developers">API</a><a v-if="brand.key === 'finvry'" href="/status">Status</a><a :href="'mailto:' + contact">Contact</a></nav>
+      <span>© {{ new Date().getFullYear() }} {{ brand.lockup ? 'Aidi' : brand.name }}</span>
+      <nav><NuxtLink to="/legal/privacy">Privacy policy</NuxtLink><NuxtLink to="/legal/terms">Terms of use</NuxtLink><a v-if="brand.key === 'finvry'" href="/developers">API</a><a v-if="brand.key === 'finvry'" href="/status">Status</a><a :href="'mailto:' + mail">Contact</a></nav>
     </div></footer>
   </div>
 </template>
 <style scoped>
 .lg { background: #fff; min-height: 100vh; color: var(--c-ink-soft); }
+.lg.biz { zoom: .79; min-height: calc(100vh / .79); } /* the same scale as the business.joinaidi.com website */
 .in { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
 .top { border-bottom: 1px solid var(--c-rule); position: sticky; top: 0; background: #fff; z-index: 5; } .top .in { display: flex; align-items: center; justify-content: space-between; height: 68px; }
 .brand { display: flex; text-decoration: none; color: var(--c-navy); } .brand img { height: 26px; } .aw { display: flex; width: 64px; height: 26px; } .aw :deep(svg) { width: 100%; height: 100%; }

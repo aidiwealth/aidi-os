@@ -24,7 +24,7 @@ const sel = ref<Perk | null>(null)
       <ol class="how"><li><b>01</b><span><strong>Create your workspace</strong>Free to start. Your company, your numbers, your investors.</span></li><li><b>02</b><span><strong>Open Perks</strong>Every offer, with what you get and who it is for.</span></li><li><b>03</b><span><strong>Claim and save</strong>Get the code or link and redeem it with the partner.</span></li></ol>
       <PerksGrid :perks="data.perks" :categories="data.categories" cta="See offer" @open="(p) => (sel = p)" />
       <section class="band"><div><h2>Claim these with a free {{ $biz }} account.</h2><p>Investor updates, fundraising, data room, compliance and your financials in one place, plus every perk on this page.</p></div><div class="bb"><NuxtLink to="/start" class="cta big">Get started free</NuxtLink><NuxtLink to="/login" class="ghost">Sign in</NuxtLink></div></section>
-      <p class="part">Want to offer a perk to companies on {{ $biz }}? <a :href="'mailto:support@finvry.com?subject=' + $biz + '%20perks%20partner'">Talk to us</a>.</p>
+      <p class="part">Want to offer a perk to companies on {{ $biz }}? <a :href="'mailto:' + (useBrand().lockup ? useRuntimeConfig().public.businessSupport : 'support@finvry.com') + '?subject=' + $biz + '%20perks%20partner'">Talk to us</a>.</p>
     </main>
     <footer class="ft"><div class="wrap fr"><img src="/brand/finvry-mark.svg" alt="" class="fm"><span>© {{ new Date().getFullYear() }} {{ $biz }}</span><span class="sp" /><a href="https://finvry.com">finvry.com</a><NuxtLink to="/partners">Partner discounts</NuxtLink></div></footer>
     <AppModal :open="!!sel" :title="sel?.partner ?? ''" @close="sel = null">

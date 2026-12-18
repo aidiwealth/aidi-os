@@ -4,10 +4,11 @@
 // change, beside a short introduction (the same layout as Aidi's own start page). Sends the same request as before (name, email, company, country, stage, team,
 // needs, how they heard, demo) and keeps the bot check. A partner or community code skips the queue.
 // Built in the browser so Cloudflare's email obfuscation does not turn it into "[email protected]".
-const SUPPORT = ['support', 'finvry.com'].join('@')
 const lockup = useBrand().lockup
+const cfg = useRuntimeConfig().public
+const SUPPORT = lockup ? String(cfg.businessSupport) : ['support', 'finvry.com'].join('@')
 const avSrc = lockup ? '/brand/aidi-mark-navy.svg' : '/brand/finvry-mark.svg'
-const home = lockup ? 'https://joinaidi.com/business/' : 'https://finvry.com'
+const home = lockup ? cfg.businessBaseUrl + '/' : 'https://finvry.com'
 const props = defineProps<{ mode: 'invite_only' | 'closed'; inviteFailed?: boolean }>()
 const emit = defineEmits<{ partner: [v: { code: string; ok: { partner: string; pct: number; months: number | null } }] }>()
 const COUNTRIES = ['United States', 'Nigeria', 'United Kingdom', 'Kenya', 'Ghana', 'Canada']
@@ -71,7 +72,7 @@ onMounted(() => { void focus() })
       <h1>{{ done ? 'You\'re on the list.' : 'Built for resilient companies.' }}</h1>
       <p>{{ done ? 'We\'ll email your invitation as soon as your place opens. Most companies hear from us within a few days.' : 'We open ' + $biz + ' in small groups so each company is set up properly. Answer a few questions and we\'ll email your invitation.' }}</p>
       <ul><li>Metrics, fundraising, compliance and money</li><li>Run by AI, checked by people</li><li>A 14-day free trial on every plan</li></ul>
-      <small>© {{ new Date().getFullYear() }} The Aidi Group. {{ $biz }} is provided by Aidi Wealth LLC (US) and Aidi Technology Limited (Nigeria). <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <ClientOnly><a :href="'mailto:' + SUPPORT">{{ SUPPORT }}</a><template #fallback><span>Support</span></template></ClientOnly></small>
+      <small>© {{ new Date().getFullYear() }} {{ lockup ? 'Aidi' : 'Finvry' }}. {{ $biz }} is provided by Aidi Wealth LLC in the United States and Aidi Technology Limited in Nigeria. <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <ClientOnly><a :href="'mailto:' + SUPPORT">{{ SUPPORT }}</a><template #fallback><span>Support</span></template></ClientOnly></small>
     </aside>
     <main class="rt">
       <section class="chat" aria-live="polite">

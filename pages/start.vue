@@ -78,11 +78,11 @@ const gated = computed(() => (data.value?.mode ?? 'open') !== 'open' && !inv.val
   <RequestAccess v-if="brand.key === 'finvry' && gated" :mode="data?.mode === 'closed' ? 'closed' : 'invite_only'" :invite-failed="data?.invite === false" @partner="onPartner" />
   <div v-else class="su">
     <aside class="side">
-      <a class="mk" :href="brand.lockup ? 'https://joinaidi.com/business/' : 'https://finvry.com'"><BrandMark /></a>
+      <a class="mk" :href="brand.lockup ? useRuntimeConfig().public.businessBaseUrl + '/' : 'https://finvry.com'"><BrandMark /></a>
       <div class="pitch"><span class="ey">{{ step === 4 ? 'Almost there' : 'Create your account' }}</span><h2>{{ step === 1 ? 'Built for resilient companies.' : step === 2 ? 'Tell us about your company.' : step === 3 ? 'Pick the plan that fits.' : 'Check your email.' }}</h2><p>Metrics, fundraising, compliance and money, run by AI. Set up in minutes.</p></div>
       <ol v-if="!gated" class="rail"><li v-for="(s, i) in STEPS" :key="s.t" :class="{ on: step === i + 1, done: step > i + 1 }"><span class="n">{{ step > i + 1 ? '✓' : i + 1 }}</span><span><b>{{ s.t }}</b><em>{{ s.d }}</em></span></li></ol>
       <ul class="trust"><li>14-day free trial on every plan</li><li>Bring figures from QuickBooks or Google Sheets</li><li>Your data stays yours; export any time</li></ul>
-      <p class="legal"><a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a :href="brand.lockup ? 'https://joinaidi.com/business/' : 'https://finvry.com'">{{ brand.lockup ? 'joinaidi.com/business' : 'finvry.com' }}</a></p>
+      <p class="legal"><a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a :href="brand.lockup ? useRuntimeConfig().public.businessBaseUrl + '/' : 'https://finvry.com'">{{ brand.lockup ? 'business.joinaidi.com' : 'finvry.com' }}</a></p>
     </aside>
     <main class="pane">
       <div v-if="brand.key !== 'finvry'" class="form"><h1>Create an account</h1><p class="hint">Sign-up is on {{ $biz }}. <a href="https://app.finvry.com/start">Go to app.finvry.com/start →</a></p></div>

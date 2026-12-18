@@ -1,0 +1,91 @@
+/* Aidi | Business lockup (as Aidi | Group and Aidi | Wealth): the Aidi wordmark, a thin rule, "Business" in italic serif. */
+.ab-lock { display: inline-flex; align-items: center; gap: 10px; color: #0c2057; line-height: 1; }
+.ab-lock img { height: 22px; width: auto; display: block; }
+.ab-lock i { width: 1px; height: 20px; background: currentColor; opacity: .3; }
+.ab-lock em { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-weight: 500; font-size: 22px; }
+.f-ft .fa-top .ab-lock, [class*="dark"] .ab-lock { color: #fff; }
+
+/* The fade used on Aidi: a blue tint and a navy fade at the foot of every video. */
+.f-media { position: relative; } .f-media::after, .f-hero-v::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(135deg, rgba(38,117,176,.22), rgba(12,26,46,.40)), linear-gradient(to top, rgba(12,26,46,.80) 0%, rgba(12,26,46,.30) 35%, rgba(12,26,46,0) 65%); }
+.f-media .f-chip, .f-media .f-ghost { z-index: 2; }
+/* Five jobs. */
+.f-cols4.ab5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .f-cols4.ab5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Aidi Money: the account at the centre, money moving in and out. */
+.ab-money { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; }
+.ab-mtx { display: flex; flex-direction: column; gap: 16px; }
+.ab-chips { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #56606f; } .ab-chips b { color: #0b1424; }
+.ab-chips span::before { content: "✓"; color: #2e7d4f; font-weight: 700; margin-right: 10px; }
+.ab-hub { position: relative; height: 420px; background: #f3f8fc; border: 1px solid #e4e8ee; overflow: hidden; }
+.ab-hub svg { position: absolute; inset: 0; width: 100%; height: 100%; } .ab-hub path { fill: none; stroke: #9dbfdc; stroke-width: 1.5; stroke-dasharray: 5 7; animation: ab-dash 2s linear infinite; }
+.ab-pulse { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; border: 1px solid #9dbfdc; animation: ab-pulse 3s ease-out infinite; } .ab-pulse.b { animation-delay: 1.5s; }
+.ab-dot { position: absolute; left: 0; top: 0; width: 9px; height: 9px; border-radius: 50%; background: #1f4e79; box-shadow: 0 0 10px #9dbfdc; animation: ab-move 3.2s linear infinite; }
+.ab-dot.d1 { offset-path: path("M110 70 C 200 90, 240 160, 280 210"); } .ab-dot.d2 { offset-path: path("M280 210 C 320 160, 380 110, 450 80"); animation-delay: .8s; }
+.ab-dot.d3 { offset-path: path("M280 210 C 240 260, 190 330, 120 360"); animation-delay: 1.6s; } .ab-dot.d4 { offset-path: path("M280 210 C 320 260, 380 330, 450 360"); animation-delay: 2.4s; }
+.ab-n { position: absolute; background: #fff; border: 1px solid #e4e8ee; padding: 10px 14px; font-size: 13px; box-shadow: 0 10px 24px -12px rgba(12,32,87,.25); z-index: 1; }
+.ab-n b { display: block; font-size: 15px; } .ab-n em { font-style: normal; color: #6b7686; font-size: 11.5px; }
+.ab-n.n1 { left: 6%; top: 9%; } .ab-n.n2 { right: 6%; top: 9%; } .ab-n.n4 { left: 6%; bottom: 9%; } .ab-n.n5 { right: 6%; bottom: 9%; }
+.ab-n.n3 { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #0c2057; border-color: #0c2057; color: #fff; text-align: center; padding: 16px 22px; } .ab-n.n3 em { color: #9dbfdc; }
+@keyframes ab-dash { to { stroke-dashoffset: -24; } } @keyframes ab-pulse { from { transform: scale(.6); opacity: .8; } to { transform: scale(2.2); opacity: 0; } }
+@keyframes ab-move { from { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ab-hub path, .ab-pulse, .ab-dot { animation: none; } }
+@media (max-width: 900px) { .ab-money { grid-template-columns: 1fr; } .ab-hub { height: 340px; } }
+
+/* Hero, calmer: one question and answer at a time, no faded history, a stronger fade behind the words. */
+.f-ai { -webkit-mask-image: none !important; mask-image: none !important; padding: 0 !important; max-width: 400px !important; }
+.f-ai .prev, .f-ai .note { display: none !important; }
+.f-ai .ans { background: rgba(12,26,46,.55) !important; }
+.f-ai .tabs { justify-content: flex-start !important; }
+.f-hero { position: relative; z-index: 2; }
+.f-hero .f-h1 { font-size: 66px !important; line-height: 1.02 !important; }
+.ab-vids { padding-top: 26px !important; }
+.f-scrim { background: linear-gradient(90deg, rgba(8,16,30,.92) 0%, rgba(8,16,30,.72) 45%, rgba(8,16,30,.35) 100%) !important; }
+/* Landing extras: a live strip of the company, video cards with the Aidi fade, and Aidi Money with a world of payments. */
+.ab-live { padding: 8px 0 64px; background: #fff; } .ab-lw { overflow: hidden; display: flex; flex-direction: column; gap: 12px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.lv-r { display: flex; gap: 22px; width: max-content; animation: lvmove 70s linear infinite; } .lv-r.rv { animation-direction: reverse; animation-duration: 52s; }
+.lv-c { display: inline-flex; align-items: center; gap: 12px; padding: 12px 18px 12px 12px; background: #fff; border: 1px solid #e4e8ee; box-shadow: 0 14px 30px -22px rgba(12,32,87,.45); white-space: nowrap; }
+.lv-c i { width: 34px; height: 34px; border-radius: 50%; background: #e6eef6; color: #1c547d; display: grid; place-items: center; } .lv-c i svg { width: 17px; height: 17px; }
+.lv-c em { display: block; font-style: normal; font-size: 12px; color: #6b7686; } .lv-c b { font-size: 15px; color: #0c1a2e; font-weight: 600; }
+@keyframes lvmove { to { transform: translateX(-50%); } }
+.ab-vids { padding: 10px 0 70px; } .ab-vids .f-w { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.vfc { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #1d2b46; box-shadow: 0 40px 60px -40px rgba(12,32,87,.5); }
+.vfc video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 6s ease; } .vfc:hover video { transform: scale(1.07); }
+.vfc .t { position: absolute; inset: 0; background: linear-gradient(135deg, rgba(38,117,176,.30), rgba(12,26,46,.55)); }
+.vfc .s { position: absolute; inset: 0; background: linear-gradient(to top, rgba(12,26,46,.85) 0%, rgba(12,26,46,.3) 38%, rgba(12,26,46,0) 65%); }
+.vfc .tg { position: absolute; top: 22px; left: 22px; background: rgba(245,242,236,.94); padding: 9px 14px; font-size: 11.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #0c1a2e; display: flex; align-items: center; gap: 8px; }
+.vfc .tg::before { content: ""; width: 6px; height: 6px; background: #4f7fa8; animation: abblink 2.4s ease-in-out infinite; }
+.vfc p { position: absolute; left: 24px; right: 24px; bottom: 22px; margin: 0; color: #fff; font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 28px; line-height: 1.2; }
+@keyframes abblink { 50% { opacity: .3; } }
+.ab-money { padding: 90px 0; background: #f4f6f9; border-top: 1px solid #e4e8ee; border-bottom: 1px solid #e4e8ee; }
+.ab-mg { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; } .ab-mg .f-h2 { margin: 12px 0 26px; }
+.ab-k { display: flex; gap: 28px; margin: 0 0 28px; flex-wrap: wrap; } .ab-k span { display: flex; flex-direction: column; font-size: 13px; color: #6b7686; } .ab-k b { font-size: 17px; color: #0c1a2e; }
+.ab-globe { position: relative; aspect-ratio: 5 / 4; background: #0c1a2e; overflow: hidden; }
+.ab-globe .gw { position: absolute; inset: 0; background-image: radial-gradient(rgba(161,189,212,.35) 1px, transparent 1.4px); background-size: 14px 14px; -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 55%, transparent 100%); }
+.ab-globe svg { position: absolute; inset: 0; width: 100%; height: 100%; } .ab-globe path { fill: none; stroke: #a1bdd4; stroke-width: .35; stroke-dasharray: 1.2 1.6; opacity: 0; animation: abarc 4s ease-in-out infinite; }
+@keyframes abarc { 0% { opacity: 0; stroke-dashoffset: 20; } 30% { opacity: .9; } 100% { opacity: 0; stroke-dashoffset: 0; } }
+.gc { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fff; padding: 12px 18px; text-align: center; z-index: 2; box-shadow: 0 20px 40px -20px rgba(0,0,0,.6); } .gc b { display: block; font-size: 20px; color: #0c1a2e; } .gc em { font-style: normal; font-size: 12px; color: #6b7686; }
+.pl { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 1px solid #a1bdd4; animation: abpulse 3.2s ease-out infinite; } .pl.b { animation-delay: 1.6s; }
+@keyframes abpulse { from { transform: scale(.7); opacity: .8; } to { transform: scale(2.6); opacity: 0; } }
+.gp { position: absolute; transform: translate(-50%, -50%); font-size: 11.5px; color: #dbe6f1; display: flex; align-items: center; gap: 6px; white-space: nowrap; opacity: .35; animation: abpin 4s ease-in-out infinite; }
+.gp i { width: 7px; height: 7px; border-radius: 50%; background: #a1bdd4; box-shadow: 0 0 10px #a1bdd4; }
+@keyframes abpin { 0%, 100% { opacity: .35; } 35% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lv-r, .ab-globe path, .pl, .gp, .vfc .tg::before { animation: none !important; } .ab-globe path { opacity: .6; } .gp { opacity: 1; } }
+@media (max-width: 860px) { .ab-vids .f-w { grid-template-columns: 1fr; } .vfc p { font-size: 24px; } }
+
+/* Footer: Funding column (Aidi Ventures, as Mercury lists Venture Debt). */
+@media (min-width: 1101px) { .f-fcols { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+.av-x { font-size: 12px; color: #8a94a3; }
+
+/* Type as on theaidigroup.com: Cormorant Garamond headings (regular, accent words in italic blue), Instrument Sans text. */
+.f-h1, .f-h2, .f-h3, .f-cta h2, .phd h1, .ab-lead h2, .ab2-end h2 { font-family: "Cormorant Garamond", Georgia, serif !important; font-weight: 400 !important; letter-spacing: -.02em !important; }
+.f-h1, .phd h1 { font-size: clamp(2.8rem, 5.4vw, 4.6rem) !important; line-height: 1.04 !important; }
+.f-h2, .f-cta h2, .ab-lead h2, .ab2-end h2 { font-size: clamp(2.4rem, 5vw, 4.2rem) !important; line-height: 1.1 !important; white-space: normal !important; }
+.f-h3 { font-size: clamp(1.8rem, 2.6vw, 2.3rem) !important; line-height: 1.15 !important; }
+.f-em, .f-emd { font-style: italic !important; }
+.f-lab { font-size: .72rem; font-weight: 500; letter-spacing: .14em; }
+.f-sub { line-height: 1.75; }
+
+/* Top bar as on joinaidi.com */
+.f-nav > a { padding: 6px 0; border-bottom: 1px solid transparent; } .f-nav > a.cur { color: var(--f-navy); border-bottom-color: var(--f-navy); font-weight: 500; }
+.f-ddm hr { border: 0; border-top: 1px solid #e2e5eb; margin: 6px 10px; }

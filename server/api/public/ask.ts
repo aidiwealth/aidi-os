@@ -1,4 +1,4 @@
-// "Ask Finvry AI" on finvry.com, "Aidi Business AI" on joinaidi.com/business (site: business) and "Aidi AI" on joinaidi.com
+// "Ask Finvry AI" on finvry.com, "Aidi Business AI" on business.joinaidi.com (site: business) and "Aidi AI" on joinaidi.com
 // (site: aidi). Each answers questions about its own product only, from the facts in server/utils/site-ask.ts and the
 // live price list. People who want a person are pointed to support@finvry.com. No sign-in; limited per visitor and per day.
 import { z } from 'zod'
@@ -62,7 +62,7 @@ export default defineEventHandler(async (event) => {
   if (!b.success || b.data.messages[b.data.messages.length - 1]!.role !== 'user') throw apiError('invalid', 'Type a question.')
   const site: AskSite = b.data.site ?? 'finvry'
   const R = replies(site), NAME = site === 'aidi' ? 'Aidi AI' : site === 'business' ? 'Aidi Business AI' : 'Finvry AI'
-  const WHO = site === 'aidi' ? 'book a call at cal.com/joinaidi/30min' : 'email support@finvry.com'
+  const WHO = site === 'aidi' ? 'book a call at cal.com/joinaidi/30min' : site === 'business' ? 'email ' + asBusiness('support@finvry.com') : 'email support@finvry.com'
   const ip = clientIp(event)
   const said = (reply: string, kind: string, pass?: string) => ({ answer: reply, kind, ...(pass ? { pass } : {}) })
 
