@@ -4,7 +4,8 @@ import { shortAmount } from '~/shared/compact'
 useHead({ title: 'My wealth' })
 const route = useRoute()
 const q = computed(() => (route.query.client ? '?client=' + route.query.client : ''))
-const { data, error, refresh } = await useFetch<Record<string, any>>(() => '/api/w/me' + q.value, { key: 'w-me' })
+// Lazy: moving here from another page shows the Overview's shimmer at once instead of waiting on the server.
+const { data, error, refresh } = await useFetch<Record<string, any>>(() => '/api/w/me' + q.value, { key: 'w-me', lazy: true })
 const router = useRouter()
 // The tour: on a client's first visit (not in staff preview), and again from the Overview whenever they like.
 const tourOn = ref(false)
@@ -17,10 +18,10 @@ const tab = computed({ get: () => String(route.query.t ?? 'home'), set: (v: stri
 const opening = ref(false)
 async function openAccount() { opening.value = true; try { await $fetch('/api/w/onboard', { method: 'POST', body: { open_account: true } }); await navigateTo('/w/start') } catch { opening.value = false } }
 // Still in the onboarding conversation (or waiting for approval): that comes first.
-if (!route.query.client && data.value?.onboarding && data.value.onboarding !== 'done') await navigateTo('/w/start', { replace: true })
+watch(data, (d) => { if (!route.query.client && d?.onboarding && d.onboarding !== 'done') void navigateTo('/w/start', { replace: true }) }, { immediate: true })
 // Private deals the Aidi team is offering clients: say you are interested, with an amount.
 interface Deal { website: string | null; logo_doc_id: string | null; about: string | null; id: string; company: string; title: string; sector: string | null; stage: string | null; lead: string | null; co_investors: string | null; min_investment: number | null; valuation: string | null; currency: string; received: string; closes_at: string | null; closed: boolean; my_status: string | null; my_amount: number | null }
-const { data: deals, refresh: refreshDeals } = await useFetch<{ deals: Deal[]; room?: { accredited: boolean; cap: number; now_pct: number; room: number; level: string | null } }>(() => '/api/w/secondaries' + q.value, { key: 'w-deals', default: () => ({ deals: [] }) })
+const { data: deals, refresh: refreshDeals } = await useFetch<{ deals: Deal[]; room?: { accredited: boolean; cap: number; now_pct: number; room: number; level: string | null } }>(() => '/api/w/secondaries' + q.value, { key: 'w-deals', lazy: true, default: () => ({ deals: [] }) })
 const di = reactive({ id: '', amount: '' as string | number, note: '', busy: false, msg: '' })
 // "Not for me": this viewer's own choice, kept in their browser; passed deals sink to the end, dimmed.
 const hidden = ref<string[]>([])
@@ -30,23 +31,26 @@ const shownDeals = computed(() => [...(deals.value?.deals ?? [])].sort((a, b) =>
 function wantIn(d: Deal) { Object.assign(di, { id: d.id, amount: d.my_amount ?? d.min_investment ?? '', note: '', busy: false, msg: '' }) }
 async function sendInterest(action: 'interested' | 'withdraw', id = di.id) { if (route.query.client) { di.msg = 'Preview only.'; return } di.busy = true; di.msg = ''; try { await $fetch('/api/w/secondaries', { method: 'POST', body: { id, action, amount: di.amount, note: di.note } }); di.id = ''; await refreshDeals() } catch (e) { di.msg = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not send.' } finally { di.busy = false } }
 const closesTxt = (d: Deal) => { if (d.closed) return 'Closed'; if (!d.closes_at) return ''; const n = Math.round((new Date(d.closes_at + 'T00:00:00Z').getTime() - new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z').getTime()) / 86400e3); return n <= 0 ? 'Closes today' : 'Closes in ' + n + ' day' + (n === 1 ? '' : 's') }
+// The greeting follows the viewer's own clock, so it is set in the browser.
+const greeting = ref('Welcome back')
+onMounted(() => { const h = new Date().getHours(); greeting.value = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' })
 const usd0 = (v: number | null) => (v == null ? '—' : shortAmount(v))
 // Trades our team proposes for this client (only while advice is switched on for their country).
-const { data: advice } = await useFetch<{ on: boolean; trades: { id: string; account: string; symbol: string; name: string | null; side: string; qty: number; limit_price: number | null; amount: number; reason: string; status: string; date: string }[] }>(() => '/api/w/advice' + q.value, { default: () => ({ on: false, trades: [] }) })
+const { data: advice } = await useFetch<{ on: boolean; trades: { id: string; account: string; symbol: string; name: string | null; side: string; qty: number; limit_price: number | null; amount: number; reason: string; status: string; date: string }[] }>(() => '/api/w/advice' + q.value, { lazy: true, default: () => ({ on: false, trades: [] }) })
 const TABS = computed(() => [['home', 'Overview'], ['plan', 'Financial plan'], ['holdings', 'Holdings'], ...(advice.value?.on ? [['advice', 'Recommendations']] : []), ...(deals.value?.deals.length ? [['deals', 'Deal flow']] : []), ['accounts', 'Accounts'], ['identity', 'Identity'], ['statements', 'Statements'], ['docs', 'Documents'], ['family', 'Family'], ['billing', 'Invoices'], ['calculator', 'Calculator']])
 const investing = computed(() => !!(data.value?.features?.savings || data.value?.features?.trading || data.value?.features?.wallet))
 const investApi = computed(() => (preview.value ? '/api/wm/clients/' + route.query.client + '/invest' : '/api/w/invest'))
 // Fetched together, not one after another (each wait is a round trip to the server).
 const [__p3472_0, __p3472_1] = await Promise.all([
-  useFetch<{ id: string; label: string; period_kind: string; ending: number }[]>('/api/w/statements', { key: 'w-stm', default: () => [], immediate: !route.query.client }),
-  useFetch<{ id: string; title: string; status: string; has_signed: boolean; created_at: string }[]>('/api/w/docs', { key: 'w-docs', default: () => [], immediate: !route.query.client })])
+  useFetch<{ id: string; label: string; period_kind: string; ending: number }[]>('/api/w/statements', { key: 'w-stm', lazy: true, default: () => [], immediate: !route.query.client }),
+  useFetch<{ id: string; title: string; status: string; has_signed: boolean; created_at: string }[]>('/api/w/docs', { key: 'w-docs', lazy: true, default: () => [], immediate: !route.query.client })])
 const { data: statements } = __p3472_0
 const { data: docs, refresh: refreshDocs } = __p3472_1
-const { data: taxDocs } = await useFetch<{ id: string; tax_year: number; form_type: string; issuer: string | null }[]>('/api/w/tax-docs', { key: 'w-tax', default: () => [], immediate: !route.query.client })
+const { data: taxDocs } = await useFetch<{ id: string; tax_year: number; form_type: string; issuer: string | null }[]>('/api/w/tax-docs', { key: 'w-tax', lazy: true, default: () => [], immediate: !route.query.client })
 const sg = reactive({ doc: null as { id: string; title: string } | null, name: '', sig: '', agree: false, busy: false, msg: '' })
 async function sign() { sg.busy = true; sg.msg = ''; try { await $fetch('/api/w/docs', { method: 'POST', body: { action: 'sign', doc_id: sg.doc!.id, name: sg.name, signature: sg.sig, agree: sg.agree } }); sg.doc = null; await refreshDocs() } catch (e) { sg.msg = (e as { data?: { data?: { error?: { message?: string } } } }).data?.data?.error?.message ?? 'Could not sign.' } finally { sg.busy = false } }
 async function decline() { const reason = await askPrompt('Tell us why you are declining (optional):') ?? ''; await $fetch('/api/w/docs', { method: 'POST', body: { action: 'decline', doc_id: sg.doc!.id, reason } }); sg.doc = null; await refreshDocs() }
-const { data: fees } = await useFetch<{ id: string; number: string; kind: string; period: string | null; amount: number; currency: string; status: string; paid_on: string | null; invoice_doc_id: string | null; receipt_doc_id: string | null; pay_url: string | null }[]>('/api/w/fees', { key: 'w-fees', default: () => [] })
+const { data: fees } = await useFetch<{ id: string; number: string; kind: string; period: string | null; amount: number; currency: string; status: string; paid_on: string | null; invoice_doc_id: string | null; receipt_doc_id: string | null; pay_url: string | null }[]>('/api/w/fees', { key: 'w-fees', lazy: true, default: () => [] })
 const money = (v: number | string | null, c: string) => (v == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(Number(v)))
 const msg = ref('')
 const preview = computed(() => !!route.query.client)
@@ -57,15 +61,13 @@ async function linkBank() { msg.value = ''; try { await loadScript(); const { li
 <template>
   <section>
     <p v-if="error" class="mut">{{ errMsg }}</p>
-    <template v-else-if="data">
+    <div v-else-if="!data" class="wld"><i class="sk sh1" /><i class="sk sh2" /><i class="sk tk" /><ClientOverview loading /></div>
+    <template v-else>
       <p v-if="preview" class="pv">Preview of {{ data.client.name }}'s portal</p>
-      <p class="label">Aidi</p><h1>{{ data.client.name }}</h1>
-      <ClientTour v-if="tourOn" :ai="data?.client_ai" @close="tourOn = false" /><MarketTicker client data-tour="ticker" /><h2 v-if="!preview && tab !== 'deals'" class="stl">{{ tab === 'accounts' ? 'Where your money is' : TABS.find((x) => x[0] === tab)?.[1] ?? (tab === 'deals' ? 'Deal flow' : 'Overview') }}</h2><nav v-if="preview" class="sub"><button v-for="[k, l] in TABS" :key="k" :class="{ on: tab === k }" @click="tab = k">{{ l }}</button></nav>
+      <div class="hd"><div><p class="label">{{ tab === 'home' && !preview ? greeting : 'Aidi' }}</p><h1>{{ data.client.name }}</h1></div><div v-if="tab === 'home' && !preview" class="hda"><a class="btn secondary" href="https://cal.com/joinaidi/30min" target="_blank" rel="noopener">Talk to your adviser</a><button v-if="investing" class="btn" @click="tab = 'accounts'">Add money</button></div></div>
+      <ClientTour v-if="tourOn" :ai="data?.client_ai" @close="tourOn = false" /><MarketTicker client data-tour="ticker" /><h2 v-if="!preview && tab !== 'deals' && tab !== 'home'" class="stl">{{ tab === 'accounts' ? 'Where your money is' : TABS.find((x) => x[0] === tab)?.[1] ?? (tab === 'deals' ? 'Deal flow' : 'Overview') }}</h2><nav v-if="preview" class="sub"><button v-for="[k, l] in TABS" :key="k" :class="{ on: tab === k }" @click="tab = k">{{ l }}</button></nav>
       <div v-if="tab === 'home' && data.account_later && !preview" class="card acl"><div><b>{{ data.client.country === 'NG' ? 'Set up your wallet and savings' : 'Open your trading account' }}</b><span class="mut">Your plan is ready. When you'd like to invest through Aidi, open your account here; it takes about five minutes.</span></div><button class="btn" :disabled="opening" @click="openAccount">{{ opening ? 'Opening…' : 'Open it now' }}</button></div>
-      <template v-if="tab === 'home'"><RiskCard v-if="!data.client.risk_profile" data-tour="risk" :fit="data.summary.risk" mode="client" :preview="preview" @saved="refresh(); refreshDeals()" /><WealthSummary :s="data.summary" data-tour="summary" /><ClientSetup v-if="setupOpen" data-tour="setup" :steps="data.setup" :name="data.client.contact_name || data.client.name" :preview="preview" @tour="tourOn = true" /><RiskCard v-if="data.client.risk_profile" data-tour="risk" :fit="data.summary.risk" :set-by="data.client.risk_set_by" :set-at="data.client.risk_set_at" mode="client" :preview="preview" @saved="refresh(); refreshDeals()" />
-        <div v-if="deals?.deals.length" class="card dfh"><div class="ch"><h3>Deal flow</h3><button class="lk" @click="tab = 'deals'">See all {{ deals.deals.length }} →</button></div>
-          <div v-for="d in deals.deals.slice(0, 3)" :key="d.id" class="dr"><span><b>{{ d.company ? d.company + ' · ' : '' }}{{ d.title }}</b><em>{{ [d.sector, d.stage].filter(Boolean).join(' · ') }}{{ d.min_investment ? ' · from ' + usd0(d.min_investment) : '' }}{{ closesTxt(d) ? ' · ' + closesTxt(d) : '' }}</em></span><span class="mut">{{ d.my_status === 'invested' ? 'Invested' : d.my_status === 'interested' ? 'You are interested' : '' }}</span></div></div>
-        <MarketWidget :country="data.client.country" /></template>
+      <template v-if="tab === 'home'"><RiskCard v-if="!data.client.risk_profile" data-tour="risk" :fit="data.summary.risk" mode="client" :preview="preview" @saved="refresh(); refreshDeals()" /><ClientSetup v-if="setupOpen" data-tour="setup" :steps="data.setup" :name="data.client.contact_name || data.client.name" :preview="preview" @tour="tourOn = true" /><ClientOverview :s="data.summary" :client="data.client" :liquid="liquidStart" :deals="deals?.deals ?? []" :statements="statements ?? []" :docs="docs ?? []" :fees="fees ?? []" :preview="preview" :closes="(id: string) => { const d = deals?.deals.find((x) => x.id === id); return d ? closesTxt(d) : '' }" @tab="(t) => tab = t" @saved="refresh(); refreshDeals()" /></template>
       <div v-else-if="tab === 'advice'" class="card adv"><h3>Recommendations</h3><p class="mut">Trades our team proposes for your accounts under your plan and risk level. We approve and place them for you; each shows why.</p>
         <div v-for="t in advice?.trades ?? []" :key="t.id" class="rw adr"><span><b>{{ t.side === 'buy' ? 'Buy' : 'Sell' }} {{ t.qty }} {{ t.symbol }}</b><span class="mut"> · {{ t.name ?? '' }} · {{ t.account }}</span><br><span class="mut sm">{{ t.reason }}</span></span><span class="ar"><b>${{ t.amount.toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) }}</b><span class="mut sm">{{ t.status }} · {{ t.date }}</span></span></div>
         <EmptyState v-if="!(advice?.trades ?? []).length" compact icon="analytics" title="No recommendations yet" text="They appear here after the market closes on weekdays." /></div>
@@ -96,11 +98,14 @@ async function linkBank() { msg.value = ''; try { await loadScript(); const { li
   </section>
 </template>
 <style scoped>
+.hd { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; } .hda { display: flex; gap: 8px; margin-bottom: 6px; } .hda a.btn { text-decoration: none; }
+.wld .sk { display: block; background: linear-gradient(90deg, #e8ecf1 0%, #f6f8fb 40%, #e8ecf1 80%); background-size: 200% 100%; animation: wshim 1.3s ease-in-out infinite; } .wld .sh1 { width: 90px; height: 12px; } .wld .sh2 { width: 280px; height: 30px; margin: 10px 0 18px; } .wld .tk { height: 40px; margin-bottom: 16px; }
+@keyframes wshim { from { background-position: 100% 0; } to { background-position: -100% 0; } } @media (prefers-reduced-motion: reduce) { .wld .sk { animation: none; } }
 .acl { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; } .acl > div { display: flex; flex-direction: column; gap: 2px; }
 .room { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; } .room b { font-size: 14px; } .room .mut { font-size: 12.5px; } .rb { display: block; height: 8px; background: #e6ecf2; max-width: 420px; } .rb i { display: block; height: 100%; background: var(--c-blue-deep); }
 .dcs { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; } .ab2 { font-size: 13px; color: var(--c-ink-soft); margin: 12px 0 0; } .dcs .dif { margin-top: 12px; }
 .dlg { display: block; width: 36px; height: 36px; margin-bottom: 6px; } .dlg:empty { display: none; } .dlg img { width: 100%; height: 100%; object-fit: contain; border: 1px solid var(--c-rule); background: #fff; } .dt .ab { display: block; font-size: 13px; color: var(--c-ink-soft); margin: 2px 0; } .dt .ws { font-size: 12.5px; color: var(--c-blue-deep); text-decoration: none; }
-.dfh .dr { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--c-rule); font-size: 13.5px; } .dfh .dr:last-child { border-bottom: 0; } .dr em, .dt em { display: block; font-style: normal; font-size: 12.5px; color: var(--c-muted); }
+.dt em { display: block; font-style: normal; font-size: 12.5px; color: var(--c-muted); }
 .dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--c-rule); } .dl:last-child { border-bottom: 0; } .dt b { font-weight: 500; font-size: 14.5px; } .dt .mut { font-size: 12.5px; }
 .da { display: flex; gap: 12px; align-items: center; } .dif { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .dif input { font: inherit; font-size: 13.5px; padding: 7px 9px; border: 1px solid var(--c-rule-strong); } .dif input:nth-child(2) { flex: 1; min-width: 200px; }
 .lk { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--c-blue-deep); cursor: pointer; } .ch { display: flex; justify-content: space-between; align-items: center; } .error { color: var(--c-danger); font-size: 13px; }
